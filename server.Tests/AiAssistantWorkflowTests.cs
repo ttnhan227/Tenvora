@@ -1279,5 +1279,55 @@ public sealed class AiAssistantWorkflowTests
         Assert.Equal(70_000m, afterArchive.CostPrice);
         Assert.True(afterArchive.TrackInventory);
     }
+
+    [Fact]
+    public async Task ConfirmAsync_WhenExecutionFails_PersistsFailedStatusAndErrorResult()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = Db();
+        var (_, actions, business, tenantId, userId) = Setup(db);
+
+        var customer = (await business.CreateCustomerAsync(tenantId, new("Khách A", null, null, null, null))).Data!;
+        var product = (await business.CreateProductAsync(tenantId,
+            new("Limited Item", null, "pcs", 50_000m, null, StockQuantity: 1m, TrackInventory: true))).Data!;
+
+        var action = new AiAction
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            UserId = userId,
+            Intent = "sale",
+            RiskLevel = "Financial",
+            Status = AiActionStatuses.PendingConfirmation,
+            RequiresConfirmation = true,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(15),
+            SourceText = "Sell 5 Limited Item to Khách A",
+            IdempotencyKey = $"fail-sale-{Guid.NewGuid():N}",
+            PayloadJson = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                customerId = customer.Id,
+                customerName = customer.Name,
+                productId = product.Id,
+                productName = product.Name,
+                quantity = 5m,
+                unitPrice = 50_000m,
+                amount = 250_000m,
+                paidAmount = 0m
+            })
+        };
+        db.AiActions.Add(action);
+        await db.SaveChangesAsync(ct);
+
+        var result = await actions.ConfirmAsync(tenantId, userId, action.Id, confirmed: true, ct: ct);
+
+        Assert.False(result.Success);
+        Assert.Contains("Insufficient stock", result.Message);
+        Assert.Empty(await db.Sales.Where(s => s.TenantId == tenantId).ToListAsync(ct));
+
+        var stored = await db.AiActions.AsNoTracking().SingleAsync(a => a.Id == action.Id, ct);
+        Assert.Equal(AiActionStatuses.Failed, stored.Status);
+        Assert.False(stored.RequiresConfirmation);
+        Assert.Contains("Insufficient stock", stored.ResultJson ?? string.Empty);
+    }
 }
 

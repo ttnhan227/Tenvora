@@ -28,7 +28,8 @@ internal static class FinancialWriteScope
         if (db.Database.CurrentTransaction != null)
         {
             activity?.SetTag("tenvora.lock.reused_tx", true);
-            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({tenantId.ToString()}))");
+            await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '5s'");
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({tenantId.ToString()}, 0))");
             sw.Stop();
             activity?.SetTag("tenvora.lock.acquired", true);
             activity?.SetTag("tenvora.lock.wait_ms", sw.ElapsedMilliseconds);
@@ -39,7 +40,8 @@ internal static class FinancialWriteScope
         var transaction = await db.Database.BeginTransactionAsync();
         try
         {
-            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({tenantId.ToString()}))");
+            await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '5s'");
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({tenantId.ToString()}, 0))");
             sw.Stop();
             activity?.SetTag("tenvora.lock.acquired", true);
             activity?.SetTag("tenvora.lock.wait_ms", sw.ElapsedMilliseconds);

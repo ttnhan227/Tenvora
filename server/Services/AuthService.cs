@@ -330,6 +330,7 @@ public sealed class AuthService : IAuthService
             return ApiResult.Fail("Password must contain uppercase, lowercase, and numeric characters.");
         }
 
+        await using var write = await FinancialWriteScope.BeginAsync(_context, Guid.Empty);
         var user = await _userRepository.GetByIdAsync(userId);
         if (user is null || !user.IsActive)
         {
@@ -348,7 +349,6 @@ public sealed class AuthService : IAuthService
             }
         }
 
-        await using var write = await FinancialWriteScope.BeginAsync(_context, Guid.Empty);
         user.PasswordHash = PasswordHasher.Hash(request.NewPassword);
         user.HasPassword = true;
         user.UpdatedAt = DateTime.UtcNow;

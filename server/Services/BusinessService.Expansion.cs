@@ -339,8 +339,6 @@ public sealed partial class BusinessService
 
     public async Task<ApiResult<BusinessExpenseDto>> UpdateBusinessExpenseAsync(Guid tenantId, Guid expenseId, UpdateBusinessExpenseRequest request)
     {
-        var expense = await db.BusinessExpenses.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == expenseId);
-        if (expense == null) return ApiResult<BusinessExpenseDto>.Fail("Expense not found.");
         var category = request.Category?.Trim();
         if (string.IsNullOrWhiteSpace(category)) return ApiResult<BusinessExpenseDto>.Fail("Expense category is required.");
         if (request.Amount <= 0 || Scale(request.Amount) > 4) return ApiResult<BusinessExpenseDto>.Fail("Expense amount must be positive with at most four decimal places.");
@@ -348,6 +346,8 @@ public sealed partial class BusinessService
         if (receiptImageError != null) return ApiResult<BusinessExpenseDto>.Fail(receiptImageError);
 
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
+        var expense = await db.BusinessExpenses.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == expenseId);
+        if (expense == null) return ApiResult<BusinessExpenseDto>.Fail("Expense not found.");
         var date = Utc(request.ExpenseDate ?? expense.ExpenseDate);
         if (date > DateTime.UtcNow.AddDays(1)) return ApiResult<BusinessExpenseDto>.Fail("Expense date cannot be in the future.");
 
@@ -510,14 +510,21 @@ public sealed partial class BusinessService
         var requestHash = Hash(new { supplierId, request.Amount, request.Method, request.Reference, request.Notes, request.PaidAt });
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
 
-        var existingPayments = await db.PurchasePayments.AsNoTracking()
-            .Where(p => p.TenantId == tenantId && p.SupplierId == supplierId && p.IdempotencyKey != null && p.IdempotencyKey.StartsWith($"{idempotencyKey}:"))
+        var prefix = $"{idempotencyKey}:";
+        var candidatePayments = await db.PurchasePayments.AsNoTracking()
+            .Where(p => p.TenantId == tenantId
+                && p.IdempotencyKey != null
+                && (p.IdempotencyKey == idempotencyKey || p.IdempotencyKey.StartsWith(prefix)))
             .OrderBy(p => p.IdempotencyKey)
             .ToListAsync();
 
+        var existingPayments = candidatePayments
+            .Where(p => IsAccountPaymentAllocationKey(p.IdempotencyKey, idempotencyKey))
+            .ToList();
+
         if (existingPayments.Count > 0)
         {
-            if (existingPayments.First().RequestHash != requestHash)
+            if (existingPayments.Any(p => p.SupplierId != supplierId || p.RequestHash != requestHash))
                 return ApiResult<SupplierAccountPaymentResultDto>.Fail("This idempotency key was already used for a different payment.");
 
             var purchaseIds = existingPayments.Select(p => p.PurchaseId).Distinct().ToList();

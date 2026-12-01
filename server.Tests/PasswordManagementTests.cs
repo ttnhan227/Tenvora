@@ -245,4 +245,43 @@ public sealed class PasswordManagementTests
         var apiResult = Assert.IsAssignableFrom<ApiResult>(okResult.Value);
         Assert.True(apiResult.Success);
     }
+
+    [Fact]
+    public async Task SetPassword_RejectsMissingAndInactiveUsers_InsideWriteScope()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var db = Db();
+        var authService = CreateAuthService(db);
+
+        var tenant = new Tenant
+        {
+            Id = Guid.NewGuid(),
+            CompanyName = "Scope Corp",
+            ApiKey = "key5",
+            PlanType = "Business",
+            BaseCurrency = "USD",
+            Status = "Active"
+        };
+        var inactiveUser = new User
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenant.Id,
+            Email = "inactive@example.com",
+            PasswordHash = PasswordHasher.Hash("ExistingPass123!"),
+            HasPassword = true,
+            Role = "TenantAdmin",
+            IsActive = false
+        };
+        db.Tenants.Add(tenant);
+        db.Users.Add(inactiveUser);
+        await db.SaveChangesAsync(ct);
+
+        var missingResult = await authService.SetPasswordAsync(Guid.NewGuid(), new SetPasswordRequest(null, "NewStrongPassword123!"));
+        Assert.False(missingResult.Success);
+        Assert.Equal("User not found.", missingResult.Message);
+
+        var inactiveResult = await authService.SetPasswordAsync(inactiveUser.Id, new SetPasswordRequest("ExistingPass123!", "NewStrongPassword123!"));
+        Assert.False(inactiveResult.Success);
+        Assert.Equal("User not found.", inactiveResult.Message);
+    }
 }

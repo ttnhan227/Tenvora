@@ -338,14 +338,21 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
         var requestHash = Hash(new { customerId, request.Amount, request.Method, request.Reference, request.Notes, request.PaidAt });
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
 
-        var existingPayments = await db.BusinessPayments.AsNoTracking()
-            .Where(p => p.TenantId == tenantId && p.CustomerId == customerId && p.IdempotencyKey != null && p.IdempotencyKey.StartsWith($"{idempotencyKey}:"))
+        var prefix = $"{idempotencyKey}:";
+        var candidatePayments = await db.BusinessPayments.AsNoTracking()
+            .Where(p => p.TenantId == tenantId
+                && p.IdempotencyKey != null
+                && (p.IdempotencyKey == idempotencyKey || p.IdempotencyKey.StartsWith(prefix)))
             .OrderBy(p => p.IdempotencyKey)
             .ToListAsync();
 
+        var existingPayments = candidatePayments
+            .Where(p => IsAccountPaymentAllocationKey(p.IdempotencyKey, idempotencyKey))
+            .ToList();
+
         if (existingPayments.Count > 0)
         {
-            if (existingPayments.First().RequestHash != requestHash)
+            if (existingPayments.Any(p => p.CustomerId != customerId || p.RequestHash != requestHash))
                 return ApiResult<CustomerAccountPaymentResultDto>.Fail("This idempotency key was already used for a different payment.");
 
             var saleIds = existingPayments.Select(p => p.SaleId).Distinct().ToList();
@@ -751,6 +758,26 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
         if (string.IsNullOrWhiteSpace(unit)) return "Unit is required.";
         if (price < 0 || Scale(price) > 4) return "Default price cannot be negative and may have at most four decimal places.";
         return null;
+    }
+
+    private static bool IsAccountPaymentAllocationKey(string? storedKey, string idempotencyKey)
+    {
+        if (string.IsNullOrEmpty(storedKey)) return false;
+        if (string.Equals(storedKey, idempotencyKey, StringComparison.Ordinal)) return true;
+        if (storedKey.Length <= idempotencyKey.Length + 1
+            || !storedKey.StartsWith(idempotencyKey, StringComparison.Ordinal)
+            || storedKey[idempotencyKey.Length] != ':')
+        {
+            return false;
+        }
+
+        var suffix = storedKey.AsSpan(idempotencyKey.Length + 1);
+        for (var i = 0; i < suffix.Length; i++)
+        {
+            if (!char.IsAsciiDigit(suffix[i])) return false;
+        }
+
+        return true;
     }
 
     private static string? ValidateKey(string key) => string.IsNullOrWhiteSpace(key) || key.Trim().Length > 80

@@ -223,6 +223,12 @@ public sealed class AiActionService(
         SetAiAuditContext(action.Id, action.UserId);
         await db.SaveChangesAsync(ct);
 
+        const string executeSavepoint = "before_ai_execute";
+        if (write != null)
+        {
+            await write.CreateSavepointAsync(executeSavepoint, ct);
+        }
+
         ApiResult<AiActionExecutionResponse> execution;
         try
         {
@@ -252,6 +258,15 @@ public sealed class AiActionService(
 
         if (!execution.Success || execution.Data == null)
         {
+            if (write != null)
+            {
+                await write.RollbackToSavepointAsync(executeSavepoint, ct);
+            }
+
+            db.ChangeTracker.Clear();
+            action = await db.AiActions.FirstAsync(
+                a => a.Id == actionId && a.TenantId == tenantId, ct);
+
             action.Status = AiActionStatuses.Failed;
             action.RequiresConfirmation = false;
             action.ResultJson = JsonSerializer.Serialize(new { error = execution.Message }, JsonOptions);

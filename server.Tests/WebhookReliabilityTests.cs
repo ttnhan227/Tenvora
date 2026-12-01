@@ -717,4 +717,105 @@ public sealed class WebhookReliabilityTests
 
         Assert.False(hasDifferences, "AppDbContext has pending EF Core model changes not captured in AppDbContextModelSnapshot.");
     }
+
+    [Fact]
+    public async Task StaleDeliveringRows_AreRecoveredAfterLeaseTimeout_RetriedOrDeadLettered()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = CreateInMemoryDb($"wh_stale_lease_{Guid.NewGuid():N}");
+        var tenantId = Guid.NewGuid();
+        var startUtc = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+        var clock = new MutableTimeProvider(startUtc);
+
+        var endpoint = new WebhookEndpoint
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Url = "https://hooks.example.com/lease-recovery",
+            SigningSecret = WebhookSignature.GenerateSecret(),
+            EventTypes = WebhookEventTypes.SaleRecorded,
+            IsActive = true,
+            CreatedAt = startUtc.UtcDateTime,
+            UpdatedAt = startUtc.UtcDateTime
+        };
+
+        var activeLease = new WebhookOutboxEvent
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EndpointId = endpoint.Id,
+            EventType = WebhookEventTypes.SaleRecorded,
+            DeliveryId = "whd_active_lease_001",
+            PayloadJson = """{"eventType":"sale.recorded","id":"active"}""",
+            Status = WebhookOutboxStatuses.Delivering,
+            AttemptCount = 1,
+            MaxAttempts = 5,
+            NextAttemptAt = startUtc.UtcDateTime.AddSeconds(60),
+            CreatedAt = startUtc.UtcDateTime.AddMinutes(-1)
+        };
+
+        var expiredRetryable = new WebhookOutboxEvent
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EndpointId = endpoint.Id,
+            EventType = WebhookEventTypes.SaleRecorded,
+            DeliveryId = "whd_expired_retry_001",
+            PayloadJson = """{"eventType":"sale.recorded","id":"retry"}""",
+            Status = WebhookOutboxStatuses.Delivering,
+            AttemptCount = 1,
+            MaxAttempts = 5,
+            NextAttemptAt = startUtc.UtcDateTime.AddSeconds(-1),
+            CreatedAt = startUtc.UtcDateTime.AddMinutes(-5)
+        };
+
+        var expiredExhausted = new WebhookOutboxEvent
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EndpointId = endpoint.Id,
+            EventType = WebhookEventTypes.SaleRecorded,
+            DeliveryId = "whd_expired_dlq_001",
+            PayloadJson = """{"eventType":"sale.recorded","id":"dlq"}""",
+            Status = WebhookOutboxStatuses.Delivering,
+            AttemptCount = 5,
+            MaxAttempts = 5,
+            NextAttemptAt = startUtc.UtcDateTime.AddSeconds(-1),
+            CreatedAt = startUtc.UtcDateTime.AddMinutes(-10)
+        };
+
+        db.WebhookEndpoints.Add(endpoint);
+        db.WebhookOutboxEvents.AddRange(activeLease, expiredRetryable, expiredExhausted);
+        await db.SaveChangesAsync(ct);
+
+        using var handler = new StubHttpMessageHandler((_, _) => new HttpResponseMessage(HttpStatusCode.OK));
+        using var httpClient = new HttpClient(handler);
+        var deliveryService = new WebhookDeliveryService(
+            db,
+            new StaticHttpClientFactory(httpClient),
+            new WebhookUrlValidator(resolveDns: false),
+            NullLogger<WebhookDeliveryService>.Instance,
+            clock,
+            Options.Create(new WebhookOptions { DeliveringLeaseTimeoutSeconds = 120 }));
+
+        var processed = await deliveryService.ProcessPendingBatchAsync(20, ct);
+
+        Assert.Equal(1, processed);
+        Assert.Single(handler.Requests);
+        Assert.Equal("whd_expired_retry_001", handler.Requests[0].Headers["X-Tenvora-Delivery-Id"]);
+
+        var activeAfter = await db.WebhookOutboxEvents.AsNoTracking().SingleAsync(e => e.Id == activeLease.Id, ct);
+        Assert.Equal(WebhookOutboxStatuses.Delivering, activeAfter.Status);
+        Assert.Equal(1, activeAfter.AttemptCount);
+
+        var retriedAfter = await db.WebhookOutboxEvents.AsNoTracking().SingleAsync(e => e.Id == expiredRetryable.Id, ct);
+        Assert.Equal(WebhookOutboxStatuses.Delivered, retriedAfter.Status);
+        Assert.Equal(2, retriedAfter.AttemptCount);
+        Assert.NotNull(retriedAfter.DeliveredAt);
+
+        var dlqAfter = await db.WebhookOutboxEvents.AsNoTracking().SingleAsync(e => e.Id == expiredExhausted.Id, ct);
+        Assert.Equal(WebhookOutboxStatuses.DeadLettered, dlqAfter.Status);
+        Assert.Equal(5, dlqAfter.AttemptCount);
+        Assert.NotNull(dlqAfter.DeadLetteredAt);
+    }
 }

@@ -1,5 +1,14 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
+using Tenvora.Api.Common;
 using Tenvora.Api.Data;
 using Tenvora.Api.Controllers;
 using Tenvora.Api.Dtos;
@@ -768,5 +777,138 @@ public sealed class BusinessWorkflowTests
         Assert.True(result.Success);
         Assert.True(result.Data!.Archived);
         Assert.Equal("Archived", (await db.Suppliers.SingleAsync(s => s.Id == supplier.Id, TestContext.Current.CancellationToken)).Status);
+    }
+
+    [Fact]
+    public async Task UpdateBusinessExpense_ValidatesInputAndReadsExpenseInsideWriteScope()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = Db();
+        var (service, tenantId) = await Setup(db, "USD");
+
+        var created = await service.CreateBusinessExpenseAsync(
+            tenantId,
+            "exp-update-scope-1",
+            new("Utilities", 75m, DateTime.UtcNow.AddDays(-1), "Initial bill"));
+        Assert.True(created.Success);
+
+        var missing = await service.UpdateBusinessExpenseAsync(
+            tenantId,
+            Guid.NewGuid(),
+            new("Utilities", 80m, DateTime.UtcNow, "Missing"));
+        Assert.False(missing.Success);
+        Assert.Equal("Expense not found.", missing.Message);
+
+        var badAmount = await service.UpdateBusinessExpenseAsync(
+            tenantId,
+            created.Data!.Id,
+            new("Utilities", 0m, DateTime.UtcNow, "Zero"));
+        Assert.False(badAmount.Success);
+
+        var futureDate = await service.UpdateBusinessExpenseAsync(
+            tenantId,
+            created.Data.Id,
+            new("Utilities", 80m, DateTime.UtcNow.AddDays(5), "Future"));
+        Assert.False(futureDate.Success);
+
+        var updated = await service.UpdateBusinessExpenseAsync(
+            tenantId,
+            created.Data.Id,
+            new("Rent", 95.5m, null, "Adjusted"));
+        Assert.True(updated.Success, updated.Message);
+        Assert.Equal("Rent", updated.Data!.Category);
+        Assert.Equal(95.5m, updated.Data.Amount);
+        Assert.Equal("Adjusted", updated.Data.Description);
+        Assert.Equal(created.Data.ExpenseDate, updated.Data.ExpenseDate);
+
+        var stored = await db.BusinessExpenses.AsNoTracking().SingleAsync(e => e.Id == created.Data.Id, ct);
+        Assert.Equal("Rent", stored.Category);
+        Assert.Equal(95.5m, stored.Amount);
+    }
+
+    [Fact]
+    public async Task AccountPayments_RejectCrossEntityIdempotencyReuse_AndDoNotFalseMatchColonPrefixes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = Db();
+        var (service, tenantId) = await Setup(db, "USD");
+
+        // 1. Customer account payments: cross-customer key reuse + prefix non-collision
+        var customerA = (await service.CreateCustomerAsync(tenantId, new("Customer A", null, null, null, null))).Data!;
+        var customerB = (await service.CreateCustomerAsync(tenantId, new("Customer B", null, null, null, null))).Data!;
+        var product = (await service.CreateProductAsync(tenantId, new("Item", null, "pcs", 100m, null))).Data!;
+
+        Assert.True((await service.CreateSaleAsync(tenantId, "sale-a", new(customerA.Id, [new(product.Id, 1m, 100m)]))).Success);
+        Assert.True((await service.CreateSaleAsync(tenantId, "sale-b", new(customerB.Id, [new(product.Id, 1m, 100m)]))).Success);
+
+        var custFirst = await service.RecordCustomerAccountPaymentAsync(
+            tenantId, customerA.Id, "pay:batch", new(40m, "Cash", "REF-A", null));
+        Assert.True(custFirst.Success, custFirst.Message);
+
+        // Same key reused for a DIFFERENT customer must fail deterministically (not throw 23505)
+        var custCross = await service.RecordCustomerAccountPaymentAsync(
+            tenantId, customerB.Id, "pay:batch", new(40m, "Cash", "REF-A", null));
+        Assert.False(custCross.Success);
+        Assert.Contains("already used for a different payment", custCross.Message);
+
+        // Prefix key "pay" must NOT false-match existing "pay:batch:1"
+        var custPrefix = await service.RecordCustomerAccountPaymentAsync(
+            tenantId, customerA.Id, "pay", new(20m, "Cash", "REF-PREFIX", null));
+        Assert.True(custPrefix.Success, custPrefix.Message);
+        Assert.Equal(40m, custPrefix.Data!.RemainingBalance);
+
+        // 2. Supplier account payments: cross-supplier key reuse + prefix non-collision
+        var supplierA = (await service.CreateSupplierAsync(tenantId, new("Supplier A", null, null, null, null))).Data!;
+        var supplierB = (await service.CreateSupplierAsync(tenantId, new("Supplier B", null, null, null, null))).Data!;
+
+        Assert.True((await service.CreatePurchaseAsync(tenantId, "pur-a", new(supplierA.Id, [new("Stock", "pcs", 1m, 100m)]))).Success);
+        Assert.True((await service.CreatePurchaseAsync(tenantId, "pur-b", new(supplierB.Id, [new("Stock", "pcs", 1m, 100m)]))).Success);
+
+        var supFirst = await service.RecordSupplierAccountPaymentAsync(
+            tenantId, supplierA.Id, "sup:batch", new(30m, "Cash", "SREF-A", null));
+        Assert.True(supFirst.Success, supFirst.Message);
+
+        var supCross = await service.RecordSupplierAccountPaymentAsync(
+            tenantId, supplierB.Id, "sup:batch", new(30m, "Cash", "SREF-A", null));
+        Assert.False(supCross.Success);
+        Assert.Contains("already used for a different payment", supCross.Message);
+
+        var supPrefix = await service.RecordSupplierAccountPaymentAsync(
+            tenantId, supplierA.Id, "sup", new(25m, "Cash", "SREF-PREFIX", null));
+        Assert.True(supPrefix.Success, supPrefix.Message);
+        Assert.Equal(45m, supPrefix.Data!.RemainingBalance);
+
+        Assert.Equal(2, await db.BusinessPayments.CountAsync(p => p.TenantId == tenantId, ct));
+        Assert.Equal(2, await db.PurchasePayments.CountAsync(p => p.TenantId == tenantId, ct));
+    }
+
+    [Fact]
+    public void WorkflowExceptionFilter_MapsPostgresLockTimeout55P03_To503ServiceUnavailable()
+    {
+        var filter = new WorkflowExceptionFilter(NullLogger<WorkflowExceptionFilter>.Instance);
+        var directLockTimeout = new PostgresException("canceling statement due to lock timeout", "ERROR", "ERROR", PostgresErrorCodes.LockNotAvailable);
+
+        foreach (var exception in new Exception[]
+        {
+            directLockTimeout,
+            new DbUpdateException("Wrapped lock timeout", directLockTimeout)
+        })
+        {
+            var httpContext = new DefaultHttpContext
+            {
+                RequestServices = new ServiceCollection().BuildServiceProvider()
+            };
+            var actionContext = new ActionContext(httpContext, new RouteData(), new ActionDescriptor());
+            var context = new ExceptionContext(actionContext, []) { Exception = exception };
+
+            filter.OnException(context);
+
+            Assert.True(context.ExceptionHandled);
+            var objectResult = Assert.IsType<ObjectResult>(context.Result);
+            Assert.Equal(StatusCodes.Status503ServiceUnavailable, objectResult.StatusCode);
+            var apiResult = Assert.IsType<ApiResult>(objectResult.Value);
+            Assert.False(apiResult.Success);
+            Assert.Equal("write_lock_timeout", apiResult.Code);
+        }
     }
 }

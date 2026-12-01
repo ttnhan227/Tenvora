@@ -16,7 +16,15 @@ public sealed class WorkflowExceptionFilter(ILogger<WorkflowExceptionFilter> log
 
         ApiResult body;
         int status;
-        switch (context.Exception)
+        if (FindLockNotAvailable(context.Exception) is { } lockTimeout)
+        {
+            logger.LogWarning(lockTimeout, "A database lock timeout rejected request {TraceId}.", context.HttpContext.TraceIdentifier);
+            status = StatusCodes.Status503ServiceUnavailable;
+            body = Failure(
+                Msg("error.write_lock_timeout", "The workspace is busy processing another update. Please try again in a moment."),
+                "write_lock_timeout");
+        }
+        else switch (context.Exception)
         {
             case ValidationException validation:
                 status = StatusCodes.Status400BadRequest;
@@ -94,6 +102,17 @@ public sealed class WorkflowExceptionFilter(ILogger<WorkflowExceptionFilter> log
         }
         context.Result = new ObjectResult(body) { StatusCode = status };
         context.ExceptionHandled = true;
+    }
+
+    private static PostgresException? FindLockNotAvailable(Exception exception)
+    {
+        for (var current = exception; current != null; current = current.InnerException)
+        {
+            if (current is PostgresException pg && pg.SqlState == PostgresErrorCodes.LockNotAvailable)
+                return pg;
+        }
+
+        return null;
     }
 
     private static ApiResult Failure(string message, string code)

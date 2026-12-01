@@ -1,6 +1,14 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Moq;
 using Npgsql;
+using System.Net;
+using System.Text.Json;
+using Tenvora.Api.Common;
 using Tenvora.Api.Data;
+using Tenvora.Api.Domain.Entities;
 using Tenvora.Api.Models;
 using Tenvora.Api.Services;
 using Xunit;
@@ -286,5 +294,309 @@ public sealed class PostgresWorkflowTests
             await db.Database.ExecuteSqlRawAsync("RESET ROLE");
             await db.Database.CloseConnectionAsync();
         }
+    }
+
+    [PostgresFact]
+    public async Task ConfirmAsync_PostgreSql_RollsBackPartialMultiStepMutationsOnFailure()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = new Database();
+        await fixture.Initialize();
+        var (tenantId, _, _) = await Seed(fixture);
+
+        var userId = Guid.NewGuid();
+        var purchaseActionId = Guid.NewGuid();
+        var batchProductActionId = Guid.NewGuid();
+
+        await using (var seed = fixture.Open())
+        {
+            seed.Users.Add(new User
+            {
+                Id = userId,
+                TenantId = tenantId,
+                Email = "savepoint-owner@tenvora.test",
+                PasswordHash = "hash",
+                Role = "TenantAdmin",
+                IsActive = true,
+                PreferredCurrency = "VND"
+            });
+
+            // 1. Purchase action with an unknown supplier (auto-created via SaveChangesAsync)
+            //    followed by CreatePurchaseAsync failing because TotalAmount == 0.
+            seed.AiActions.Add(new AiAction
+            {
+                Id = purchaseActionId,
+                TenantId = tenantId,
+                UserId = userId,
+                Intent = "purchase",
+                RiskLevel = "Financial",
+                Status = AiActionStatuses.PendingConfirmation,
+                RequiresConfirmation = true,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(15),
+                SourceText = "Buy from Rollback Supplier",
+                IdempotencyKey = $"pg-sp-purchase-{Guid.NewGuid():N}",
+                PayloadJson = JsonSerializer.Serialize(new
+                {
+                    supplierName = "Rollback Supplier",
+                    productName = "Zero Cost Item",
+                    unit = "kg",
+                    quantity = 2m,
+                    unitPrice = 0m
+                })
+            });
+
+            // 2. Batch create_product action where item #1 succeeds (SaveChangesAsync)
+            //    and item #2 fails CreateProductAsync scale validation (> 4 decimal places).
+            seed.AiActions.Add(new AiAction
+            {
+                Id = batchProductActionId,
+                TenantId = tenantId,
+                UserId = userId,
+                Intent = "create_product",
+                RiskLevel = "Low",
+                Status = AiActionStatuses.PendingConfirmation,
+                RequiresConfirmation = true,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(15),
+                SourceText = "Add two products",
+                IdempotencyKey = $"pg-sp-batch-{Guid.NewGuid():N}",
+                PayloadJson = JsonSerializer.Serialize(new
+                {
+                    products = new[]
+                    {
+                        new { name = "Rollback Batch Item 1", unit = "pcs", unitPrice = 10m },
+                        new { name = "Rollback Batch Item 2", unit = "pcs", unitPrice = 10.12345m }
+                    }
+                })
+            });
+
+            await seed.SaveChangesAsync(ct);
+        }
+
+        await using (var execDb = fixture.Open())
+        {
+            var actions = new AiActionService(
+                execDb,
+                Mock.Of<IAiAssistantService>(),
+                new BusinessService(execDb),
+                new HttpContextAccessor { HttpContext = new DefaultHttpContext() });
+
+            var purchaseResult = await actions.ConfirmAsync(tenantId, userId, purchaseActionId, confirmed: true, ct: ct);
+            Assert.False(purchaseResult.Success);
+
+            var batchResult = await actions.ConfirmAsync(tenantId, userId, batchProductActionId, confirmed: true, ct: ct);
+            Assert.False(batchResult.Success);
+        }
+
+        await using var verify = fixture.Open();
+        Assert.False(await verify.Suppliers.AnyAsync(s => s.TenantId == tenantId && s.Name == "Rollback Supplier", ct));
+        Assert.False(await verify.Products.AnyAsync(p => p.TenantId == tenantId && p.Name == "Rollback Batch Item 1", ct));
+        Assert.False(await verify.Products.AnyAsync(p => p.TenantId == tenantId && p.Name == "Rollback Batch Item 2", ct));
+
+        var failedPurchase = await verify.AiActions.SingleAsync(a => a.Id == purchaseActionId, ct);
+        Assert.Equal(AiActionStatuses.Failed, failedPurchase.Status);
+        Assert.False(failedPurchase.RequiresConfirmation);
+        Assert.Contains("error", failedPurchase.ResultJson ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+
+        var failedBatch = await verify.AiActions.SingleAsync(a => a.Id == batchProductActionId, ct);
+        Assert.Equal(AiActionStatuses.Failed, failedBatch.Status);
+        Assert.False(failedBatch.RequiresConfirmation);
+        Assert.Contains("error", failedBatch.ResultJson ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed class StubWebhookHandler : HttpMessageHandler
+    {
+        public List<(Uri? Uri, string DeliveryId, string Signature, long Timestamp, string Body)> Requests { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = request.Content != null ? await request.Content.ReadAsStringAsync(cancellationToken) : string.Empty;
+            var deliveryId = request.Headers.GetValues("X-Tenvora-Delivery-Id").Single();
+            var signature = request.Headers.GetValues("X-Tenvora-Signature").Single();
+            var timestamp = long.Parse(request.Headers.GetValues("X-Tenvora-Timestamp").Single());
+            Requests.Add((request.RequestUri, deliveryId, signature, timestamp, body));
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
+    }
+
+    private sealed class FixedHttpClientFactory(HttpClient client) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => client;
+    }
+
+    [PostgresFact]
+    public async Task WebhookDelivery_PostgreSql_DeliversUnderNonSuperuserFailClosedRls_AndRecoversStaleLease()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = new Database();
+        await fixture.Initialize();
+        var (tenantA, _, _) = await Seed(fixture);
+        var (tenantB, _, _) = await Seed(fixture);
+
+        var secretA = WebhookSignature.GenerateSecret();
+        var secretB = WebhookSignature.GenerateSecret();
+        var now = DateTime.UtcNow;
+
+        Guid pendingAId = Guid.NewGuid();
+        Guid staleAId = Guid.NewGuid();
+        Guid pendingBId = Guid.NewGuid();
+
+        await using (var seed = fixture.Open())
+        {
+            var endpointA = new WebhookEndpoint
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantA,
+                Url = "https://hooks.tenant-a.example/webhook",
+                SigningSecret = secretA,
+                EventTypes = WebhookEventTypes.SaleRecorded,
+                IsActive = true,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            var endpointB = new WebhookEndpoint
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantB,
+                Url = "https://hooks.tenant-b.example/webhook",
+                SigningSecret = secretB,
+                EventTypes = WebhookEventTypes.PaymentReceived,
+                IsActive = true,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            seed.WebhookEndpoints.AddRange(endpointA, endpointB);
+            seed.WebhookOutboxEvents.AddRange(
+                new WebhookOutboxEvent
+                {
+                    Id = pendingAId,
+                    TenantId = tenantA,
+                    EndpointId = endpointA.Id,
+                    EventType = WebhookEventTypes.SaleRecorded,
+                    DeliveryId = "whd_pg_rls_a_pending",
+                    PayloadJson = """{"eventType":"sale.recorded","tenant":"A"}""",
+                    Status = WebhookOutboxStatuses.Pending,
+                    AttemptCount = 0,
+                    MaxAttempts = 5,
+                    NextAttemptAt = now.AddSeconds(-5),
+                    CreatedAt = now.AddSeconds(-10)
+                },
+                new WebhookOutboxEvent
+                {
+                    Id = staleAId,
+                    TenantId = tenantA,
+                    EndpointId = endpointA.Id,
+                    EventType = WebhookEventTypes.SaleRecorded,
+                    DeliveryId = "whd_pg_rls_a_stale",
+                    PayloadJson = """{"eventType":"sale.recorded","tenant":"A-stale"}""",
+                    Status = WebhookOutboxStatuses.Delivering,
+                    AttemptCount = 1,
+                    MaxAttempts = 5,
+                    NextAttemptAt = now.AddMinutes(-5),
+                    CreatedAt = now.AddMinutes(-10)
+                },
+                new WebhookOutboxEvent
+                {
+                    Id = pendingBId,
+                    TenantId = tenantB,
+                    EndpointId = endpointB.Id,
+                    EventType = WebhookEventTypes.PaymentReceived,
+                    DeliveryId = "whd_pg_rls_b_pending",
+                    PayloadJson = """{"eventType":"payment.received","tenant":"B"}""",
+                    Status = WebhookOutboxStatuses.Pending,
+                    AttemptCount = 0,
+                    MaxAttempts = 5,
+                    NextAttemptAt = now.AddSeconds(-5),
+                    CreatedAt = now.AddSeconds(-10)
+                });
+            await seed.SaveChangesAsync(ct);
+
+            await seed.Database.ExecuteSqlRawAsync(@"
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tenvora_app_user') THEN
+                        CREATE ROLE tenvora_app_user;
+                    END IF;
+                    GRANT USAGE ON SCHEMA public TO tenvora_app_user;
+                    GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO tenvora_app_user;
+                END $$;", ct);
+        }
+
+        using var handler = new StubWebhookHandler();
+        using var httpClient = new HttpClient(handler);
+
+        await using (var workerDb = fixture.Open())
+        {
+            await workerDb.Database.OpenConnectionAsync(ct);
+            try
+            {
+                await workerDb.Database.ExecuteSqlRawAsync("SET ROLE tenvora_app_user", ct);
+                await workerDb.Database.ExecuteSqlRawAsync("RESET app.current_tenant_id", ct);
+
+                // Verify fail-closed RLS hides outbox rows when tenant GUC is unset.
+                Assert.Equal(0, await workerDb.WebhookOutboxEvents.CountAsync(ct));
+
+                var deliveryService = new WebhookDeliveryService(
+                    workerDb,
+                    new FixedHttpClientFactory(httpClient),
+                    new WebhookUrlValidator(resolveDns: false),
+                    NullLogger<WebhookDeliveryService>.Instance,
+                    TimeProvider.System,
+                    Options.Create(new WebhookOptions { DeliveringLeaseTimeoutSeconds = 120 }));
+
+                var processed = await deliveryService.ProcessPendingBatchAsync(20, ct);
+                Assert.Equal(3, processed);
+
+                // Transaction-local set_config must leave the connection fail-closed afterward.
+                Assert.Equal(0, await workerDb.WebhookOutboxEvents.CountAsync(ct));
+            }
+            finally
+            {
+                await workerDb.Database.ExecuteSqlRawAsync("RESET ROLE", CancellationToken.None);
+                await workerDb.Database.CloseConnectionAsync();
+            }
+        }
+
+        Assert.Equal(3, handler.Requests.Count);
+        var reqA = handler.Requests.Where(r => r.Uri?.Host == "hooks.tenant-a.example").ToList();
+        var reqB = handler.Requests.Where(r => r.Uri?.Host == "hooks.tenant-b.example").ToList();
+        Assert.Equal(2, reqA.Count);
+        Assert.Single(reqB);
+        Assert.All(reqA, r => Assert.True(WebhookSignature.Verify(secretA, r.Timestamp, r.Body, r.Signature)));
+        Assert.True(WebhookSignature.Verify(secretB, reqB[0].Timestamp, reqB[0].Body, reqB[0].Signature));
+
+        await using var verify = fixture.Open();
+        var allEvents = await verify.WebhookOutboxEvents.AsNoTracking().ToListAsync(ct);
+        Assert.Equal(3, allEvents.Count);
+        Assert.All(allEvents, e =>
+        {
+            Assert.Equal(WebhookOutboxStatuses.Delivered, e.Status);
+            Assert.NotNull(e.DeliveredAt);
+        });
+        Assert.Equal(2, allEvents.Single(e => e.Id == staleAId).AttemptCount);
+    }
+
+    [PostgresFact]
+    public async Task FinancialWriteScope_PostgreSql_Uses64BitAdvisoryLockAndLocalLockTimeout()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = new Database();
+        await fixture.Initialize();
+        var (tenantId, _, _) = await Seed(fixture);
+
+        await using var db = fixture.Open();
+        await using var tx = await FinancialWriteScope.BeginAsync(db, tenantId);
+        Assert.NotNull(tx);
+
+        await using var cmd = db.Database.GetDbConnection().CreateCommand();
+        cmd.CommandText = "SHOW lock_timeout";
+        var localTimeout = (string?)await cmd.ExecuteScalarAsync(ct);
+        Assert.Equal("5s", localTimeout);
+
+        await tx!.CommitAsync(ct);
+
+        await using var afterCmd = db.Database.GetDbConnection().CreateCommand();
+        afterCmd.CommandText = "SHOW lock_timeout";
+        var resetTimeout = (string?)await afterCmd.ExecuteScalarAsync(ct);
+        Assert.NotEqual("5s", resetTimeout);
     }
 }
