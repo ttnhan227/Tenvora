@@ -594,6 +594,7 @@ public sealed class PostgresWorkflowTests
 
         await tx!.CommitAsync(ct);
 
+        await db.Database.OpenConnectionAsync(ct);
         await using var afterCmd = db.Database.GetDbConnection().CreateCommand();
         afterCmd.CommandText = "SHOW lock_timeout";
         var resetTimeout = (string?)await afterCmd.ExecuteScalarAsync(ct);
