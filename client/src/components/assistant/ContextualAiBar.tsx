@@ -101,17 +101,17 @@ export function ContextualAiBar({
 
   return (
     <section className="relative mb-6 overflow-hidden rounded-lg border border-primary/25 bg-accent/35 p-4 sm:p-5">
-      <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 items-start gap-3">
+      <div className="relative flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-primary/20 bg-card text-primary">
             <NotebookPen className="h-4 w-4" />
           </span>
-          <div>
+          <div className="min-w-0">
             <p className="text-sm font-bold tracking-tight">{content.title}</p>
             <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted-foreground sm:text-sm">{content.description}</p>
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2 lg:justify-end">
+        <div className="flex flex-wrap gap-2 xl:max-w-[48%] xl:justify-end">
           {content.prompts.map((prompt) => (
             <button
               key={prompt}
