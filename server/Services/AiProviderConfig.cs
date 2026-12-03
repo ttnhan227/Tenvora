@@ -100,7 +100,7 @@ public static class AiProviderConfig
             case AiProviderType.Gemini:
             default:
                 endpoint = string.IsNullOrWhiteSpace(endpoint) ? "https://generativelanguage.googleapis.com/v1beta/models" : endpoint;
-                model = string.IsNullOrWhiteSpace(model) ? "gemini-1.5-flash" : model;
+                model = string.IsNullOrWhiteSpace(model) ? "gemini-2.5-flash" : model;
                 return new AiProviderSettings(type, apiKey, endpoint, model, "Google Gemini");
         }
     }

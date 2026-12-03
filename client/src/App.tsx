@@ -119,6 +119,11 @@ function RouteLanguageProvider({ children }: { children: ReactNode }) {
   return <LanguageProvider fixedLanguage={publicPage ? "en" : undefined}>{children}</LanguageProvider>;
 }
 
+function RedirectWithSearch({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search}`} replace />;
+}
+
 export default function App() {
   return <QueryClientProvider client={queryClient}><AuthProvider><BrowserRouter><RouteLanguageProvider><TooltipProvider>
     <Toaster /><Sonner /><RequestActivityIndicator /><AiDataConsent />
@@ -136,6 +141,7 @@ export default function App() {
         <Route path="/agent" element={<ProtectedRoute><AgentChatPage /></ProtectedRoute>} />
         <Route path="/review" element={<ProtectedRoute requiredRole={["TenantAdmin", "OperationsManager"]}><ReviewQueuePage /></ProtectedRoute>} />
         <Route path="/imports" element={<ProtectedRoute requiredRole={["TenantAdmin", "OperationsManager"]}><DataImportsPage /></ProtectedRoute>} />
+        <Route path="/settings/import" element={<RedirectWithSearch to="/imports" />} />
         <Route path="/customers" element={<ProtectedRoute><CustomersPage /></ProtectedRoute>} />
         <Route path="/customers/:id" element={<ProtectedRoute><CustomerDetailPage /></ProtectedRoute>} />
         <Route path="/products" element={<ProtectedRoute><ProductsPage /></ProtectedRoute>} />

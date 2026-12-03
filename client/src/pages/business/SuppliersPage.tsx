@@ -58,6 +58,7 @@ export default function SuppliersPage() {
   const [deletingSupplier, setDeletingSupplier] = useState<Supplier | null>(null);
   const [payingSupplier, setPayingSupplier] = useState<Supplier | null>(null);
   const [form, setForm] = useState(empty);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const { data: pagedData, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["suppliers-paged", search, statusFilter, page],
@@ -72,12 +73,30 @@ export default function SuppliersPage() {
   const suppliers = pagedData?.items ?? [];
   const totalCount = pagedData?.totalCount ?? 0;
 
+  const sanitizeOptional = (value?: string | null) => {
+    const trimmed = value?.trim();
+    return trimmed ? trimmed : undefined;
+  };
+
+  const buildSupplierPayload = () => ({
+    name: form.name.trim(),
+    phone: sanitizeOptional(form.phone),
+    email: sanitizeOptional(form.email),
+    address: sanitizeOptional(form.address),
+    notes: sanitizeOptional(form.notes),
+    status: form.status,
+    paymentTermsDays: form.paymentTermsDays,
+  });
+
   const save = useMutation({
-    mutationFn: () =>
-      editing
-        ? businessService.updateSupplier(editing.id, form)
-        : businessService.createSupplier(form),
+    mutationFn: () => {
+      const payload = buildSupplierPayload();
+      return editing
+        ? businessService.updateSupplier(editing.id, payload)
+        : businessService.createSupplier(payload);
+    },
     onSuccess: () => {
+      setFormError(null);
       queryClient.invalidateQueries({ queryKey: ["suppliers"] });
       queryClient.invalidateQueries({ queryKey: ["suppliers-paged"] });
       queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
@@ -85,7 +104,11 @@ export default function SuppliersPage() {
       toast.success(editing ? (isVietnamese ? "Đã cập nhật nhà cung cấp" : "Supplier updated") : (isVietnamese ? "Đã thêm nhà cung cấp" : "Supplier added"));
       if (!editing && returnTo?.startsWith("/") && !returnTo.startsWith("//")) navigate(returnTo);
     },
-    onError: (e) => toast.error(apiError(e, isVietnamese ? "Không thể lưu nhà cung cấp." : "Could not save the supplier.")),
+    onError: (e) => {
+      const msg = apiError(e, isVietnamese ? "Không thể lưu nhà cung cấp." : "Could not save the supplier.");
+      setFormError(msg);
+      toast.error(msg);
+    },
   });
 
   const remove = useMutation({
@@ -112,11 +135,13 @@ export default function SuppliersPage() {
       status: s.status,
       paymentTermsDays: s.paymentTermsDays,
     });
+    setFormError(null);
     setOpen(true);
   };
   const create = () => {
     setEditing(null);
     setForm(empty);
+    setFormError(null);
     setOpen(true);
   };
 
@@ -311,6 +336,7 @@ export default function SuppliersPage() {
             className="space-y-4"
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
+              setFormError(null);
               save.mutate();
             }}
           >
@@ -365,6 +391,11 @@ export default function SuppliersPage() {
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
               />
             </div>
+            {formError && (
+              <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm font-medium text-destructive">
+                {formError}
+              </div>
+            )}
             <DialogFooter>
               <Button
                 type="button"

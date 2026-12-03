@@ -197,6 +197,13 @@ export function SupplierPaymentModal({
               onChange={(e) => setAmount(e.target.value === "" ? 0 : Number(e.target.value))}
               placeholder="0"
             />
+            {activeSupplier && activeSupplier.outstandingBalance > 0 && amount > effectiveMaxAmount && (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                {isVietnamese
+                  ? `Số tiền nhập không được vượt quá công nợ hiện tại (${businessMoney(effectiveMaxAmount, currency)}).`
+                  : `Amount cannot exceed the current outstanding debt (${businessMoney(effectiveMaxAmount, currency)}).`}
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -241,7 +248,7 @@ export function SupplierPaymentModal({
             </Button>
             <Button
               type="submit"
-              disabled={mutation.isPending || !targetSupplierId || amount <= 0}
+              disabled={mutation.isPending || !targetSupplierId || amount <= 0 || (activeSupplier != null && activeSupplier.outstandingBalance > 0 && amount > effectiveMaxAmount)}
             >
               {mutation.isPending ? t("Allocating…") : t("Confirm payment")}
             </Button>

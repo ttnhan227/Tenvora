@@ -187,17 +187,29 @@ public sealed class AiAgentService : IAiAgentService
 
             if (provider.HasApiKey)
             {
-                if (provider.IsGemini)
+                try
                 {
-                    agentResult = await RunGeminiAgentLoopAsync(
-                        tenantId, userId, userRole, tenant, currency, history, rawText, request.UiContext,
-                        provider.ApiKey!, provider.Endpoint, provider.Model, ct);
+                    if (provider.IsGemini)
+                    {
+                        agentResult = await RunGeminiAgentLoopAsync(
+                            tenantId, userId, userRole, tenant, currency, history, rawText, request.UiContext,
+                            provider.ApiKey!, provider.Endpoint, provider.Model, ct);
+                    }
+                    else if (provider.IsOpenAiCompatible)
+                    {
+                        agentResult = await RunOpenAiCompatibleAgentLoopAsync(
+                            tenantId, userId, userRole, tenant, currency, history, rawText, request.UiContext,
+                            provider.ApiKey ?? "", provider.Endpoint, provider.Model, ct);
+                    }
                 }
-                else if (provider.IsOpenAiCompatible)
+                catch (Exception ex) when (!ct.IsCancellationRequested)
                 {
-                    agentResult = await RunOpenAiCompatibleAgentLoopAsync(
-                        tenantId, userId, userRole, tenant, currency, history, rawText, request.UiContext,
-                        provider.ApiKey ?? "", provider.Endpoint, provider.Model, ct);
+                    _logger.LogWarning(
+                        ex,
+                        "AI agent provider {Provider} ({Model}) failed; falling back to local agent.",
+                        provider.DisplayName,
+                        provider.Model);
+                    agentResult = null;
                 }
             }
 
@@ -205,6 +217,7 @@ public sealed class AiAgentService : IAiAgentService
             {
                 agentResult = await RunLocalAgentAsync(tenantId, userId, userRole, tenant, currency, rawText, request.UiContext, ct);
                 providerName = "Tenvora Local Agent";
+                model = "rule-grounded-agent";
                 isFallback = true;
             }
 

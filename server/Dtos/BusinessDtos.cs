@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Tenvora.Api.Common;
 
 namespace Tenvora.Api.Dtos;
 
@@ -27,7 +28,7 @@ public record BusinessCustomerDetailDto(
 public record CreateBusinessCustomerRequest(
     [Required, MaxLength(200)] string Name,
     [MaxLength(50)] string? Phone,
-    [EmailAddress, MaxLength(200)] string? Email,
+    [OptionalEmailAddress, MaxLength(200)] string? Email,
     [MaxLength(300)] string? Address,
     [MaxLength(1000)] string? Notes
 );
@@ -35,7 +36,7 @@ public record CreateBusinessCustomerRequest(
 public record UpdateBusinessCustomerRequest(
     [Required, MaxLength(200)] string Name,
     [MaxLength(50)] string? Phone,
-    [EmailAddress, MaxLength(200)] string? Email,
+    [OptionalEmailAddress, MaxLength(200)] string? Email,
     [MaxLength(300)] string? Address,
     [MaxLength(1000)] string? Notes,
     [RegularExpression("Active|Archived")] string Status = "Active"
@@ -179,11 +180,11 @@ public record SupplierDto(Guid Id, string Name, string? Phone, string? Email, st
 public record SupplierDetailDto(SupplierDto Supplier, List<PurchaseDto> Purchases, List<PurchasePaymentDto> Payments);
 
 public record CreateSupplierRequest([Required, MaxLength(200)] string Name, [MaxLength(50)] string? Phone = null,
-    [EmailAddress, MaxLength(200)] string? Email = null, [MaxLength(300)] string? Address = null, [MaxLength(1000)] string? Notes = null,
+    [OptionalEmailAddress, MaxLength(200)] string? Email = null, [MaxLength(300)] string? Address = null, [MaxLength(1000)] string? Notes = null,
     int? PaymentTermsDays = null);
 
 public record UpdateSupplierRequest([Required, MaxLength(200)] string Name, [MaxLength(50)] string? Phone = null,
-    [EmailAddress, MaxLength(200)] string? Email = null, [MaxLength(300)] string? Address = null, [MaxLength(1000)] string? Notes = null,
+    [OptionalEmailAddress, MaxLength(200)] string? Email = null, [MaxLength(300)] string? Address = null, [MaxLength(1000)] string? Notes = null,
     [RegularExpression("Active|Archived")] string Status = "Active", int? PaymentTermsDays = null);
 
 public record CreatePurchaseItemRequest([MaxLength(200)] string Description, [MaxLength(40)] string Unit,

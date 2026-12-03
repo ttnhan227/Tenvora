@@ -314,7 +314,10 @@ export default function ReportsPage() {
                 index="04"
                 label={isVietnamese ? "Tổng chi tiêu & nhập hàng" : "Spend & Purchases"}
                 value={money(totalExpenses + totalPurchases)}
-                detail={`${money(totalExpenses)} chi + ${money(totalPurchases)} nhập`}
+                detail={t("reports.expenses_plus_purchases", {
+                  expenses: money(totalExpenses),
+                  purchases: money(totalPurchases),
+                })}
                 tone="out"
               />
             </section>

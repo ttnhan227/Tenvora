@@ -121,10 +121,10 @@ export default function Index() {
   ];
 
   return (
-    <div id="top" className="flex min-h-screen flex-col bg-background text-foreground transition-colors selection:bg-primary/20">
+    <div id="top" className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-background text-foreground transition-colors selection:bg-primary/20">
       <Navbar />
 
-      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+      <main id="main-content" tabIndex={-1} className="w-full max-w-full min-w-0 flex-1 overflow-x-clip focus:outline-none">
         {/* =========================================================================
             1. HERO SECTION: High-impact SaaS Headline & Value Proposition
         ========================================================================= */}
@@ -243,7 +243,7 @@ export default function Index() {
                   </div>
 
                   {/* Interactive Tab Switcher */}
-                  <div className="flex items-center gap-1 rounded-md border border-border bg-background/80 p-1 text-xs font-semibold">
+                  <div className="flex max-w-full flex-wrap items-center gap-1 rounded-md border border-border bg-background/80 p-1 text-xs font-semibold">
                     <button
                       onClick={() => setActiveTab("demo")}
                       className={`rounded-lg px-2.5 py-1 transition-all flex items-center gap-1.5 ${
@@ -856,8 +856,8 @@ export default function Index() {
         {/* =========================================================================
             8. COMPARISON MATRIX: Traditional vs Tenvora
         ========================================================================= */}
-        <section className="py-20 sm:py-28">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <section className="w-full max-w-full overflow-x-clip py-20 sm:py-28">
+          <div className="mx-auto w-full max-w-6xl min-w-0 px-4 sm:px-6">
             <div className="text-center max-w-3xl mx-auto">
               <span className="micro-label text-primary font-bold">{isVietnamese ? "So sánh thực tế" : "Honest comparison"}</span>
               <h2 className="display-type mt-3 text-3xl font-bold sm:text-4xl">
@@ -867,8 +867,8 @@ export default function Index() {
               </h2>
             </div>
 
-            <div className="mt-12 overflow-x-auto rounded-2xl border border-border/70 bg-card shadow-sm">
-              <table className="w-full text-left text-sm">
+            <div className="mt-12 w-full max-w-full min-w-0 overflow-x-auto rounded-2xl border border-border/70 bg-card shadow-sm">
+              <table className="w-full min-w-[600px] text-left text-sm">
                 <thead className="border-b border-border/80 bg-muted/40 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="p-4 sm:p-5">{isVietnamese ? "Tính năng / Nhu cầu" : "Capability"}</th>

@@ -41,7 +41,7 @@ export function BusinessReportModal({
   defaultPeriod = "month",
 }: BusinessReportModalProps) {
   const { user } = useAuth();
-  const { isVietnamese } = useLanguage();
+  const { isVietnamese, t } = useLanguage();
   const [selectedPeriod, setSelectedPeriod] = useState<ReportPeriodKey>(defaultPeriod);
   const [activeTab, setActiveTab] = useState<"summary" | "sales" | "expenses" | "debts">("summary");
 
@@ -381,7 +381,10 @@ export function BusinessReportModal({
                     {money(totalExpenses + totalPurchases)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {money(totalExpenses)} chi + {money(totalPurchases)} nhập
+                    {t("reports.expenses_plus_purchases", {
+                      expenses: money(totalExpenses),
+                      purchases: money(totalPurchases),
+                    })}
                   </p>
                 </div>
 

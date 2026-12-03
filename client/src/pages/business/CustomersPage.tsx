@@ -63,6 +63,7 @@ export default function CustomersPage() {
   const [dialogOpen, setDialogOpen] = useState(params.get("create") === "1");
   const [editing, setEditing] = useState<BusinessCustomer | null>(null);
   const [deletingCustomer, setDeletingCustomer] = useState<BusinessCustomer | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [form, setForm] = useState<CustomerInput>(emptyCustomer);
   const [quickRepayCustomer, setQuickRepayCustomer] = useState<BusinessCustomer | null>(null);
   const [repayAmount, setRepayAmount] = useState(0);
@@ -159,10 +160,27 @@ export default function CustomersPage() {
   const totalOutstanding = rawCustomers.reduce((acc, curr) => acc + curr.outstandingBalance, 0);
   const currency = rawCustomers[0]?.currency ?? "USD";
 
+  const sanitizeOptional = (value?: string | null) => {
+    const trimmed = value?.trim();
+    return trimmed ? trimmed : undefined;
+  };
+
+  const buildCustomerPayload = (input: CustomerInput): CustomerInput => ({
+    name: input.name.trim(),
+    phone: sanitizeOptional(input.phone),
+    email: sanitizeOptional(input.email),
+    address: sanitizeOptional(input.address),
+    notes: sanitizeOptional(input.notes),
+    status: input.status,
+  });
+
   const save = useMutation({
-    mutationFn: () =>
-      editing ? businessService.updateCustomer(editing.id, form) : businessService.createCustomer(form),
+    mutationFn: () => {
+      const payload = buildCustomerPayload(form);
+      return editing ? businessService.updateCustomer(editing.id, payload) : businessService.createCustomer(payload);
+    },
     onSuccess: () => {
+      setFormError(null);
       queryClient.invalidateQueries({ queryKey: ["business-customers"] });
       queryClient.invalidateQueries({ queryKey: ["business-customers-paged"] });
       setDialogOpen(false);
@@ -179,8 +197,11 @@ export default function CustomersPage() {
         navigate(returnTo);
       }
     },
-    onError: (error) =>
-      toast.error(apiError(error, isVietnamese ? "Không thể lưu khách hàng." : "Could not save the customer.")),
+    onError: (error) => {
+      const msg = apiError(error, isVietnamese ? "Không thể lưu khách hàng." : "Could not save the customer.");
+      setFormError(msg);
+      toast.error(msg);
+    },
   });
 
   const remove = useMutation({
@@ -237,6 +258,7 @@ export default function CustomersPage() {
   const openCreate = () => {
     setEditing(null);
     setForm(emptyCustomer);
+    setFormError(null);
     setDialogOpen(true);
   };
 
@@ -250,11 +272,13 @@ export default function CustomersPage() {
       notes: customer.notes ?? "",
       status: customer.status,
     });
+    setFormError(null);
     setDialogOpen(true);
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    setFormError(null);
     save.mutate();
   };
 
@@ -590,6 +614,12 @@ export default function CustomersPage() {
               />
             </div>
 
+            {formError && (
+              <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm font-medium text-destructive">
+                {formError}
+              </div>
+            )}
+
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
                 {t("common.cancel")}
@@ -669,6 +699,13 @@ export default function CustomersPage() {
                   required
                   autoFocus
                 />
+                {repayAmount > quickRepayCustomer.outstandingBalance && (
+                  <p role="alert" className="text-xs font-medium text-destructive">
+                    {isVietnamese
+                      ? `Số tiền nhập không được vượt quá công nợ hiện tại (${businessMoney(quickRepayCustomer.outstandingBalance, quickRepayCustomer.currency)}).`
+                      : `Amount cannot exceed the current outstanding debt (${businessMoney(quickRepayCustomer.outstandingBalance, quickRepayCustomer.currency)}).`}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-2">

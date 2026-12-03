@@ -144,11 +144,10 @@ export default function Footer() {
             <span>· {isVietnamese ? "Ghi một lần. Rõ ràng mãi mãi." : "Record it once. Know it forever."}</span>
           </div>
 
-          <div className="flex items-center gap-6">
-            <span className="flex items-center gap-1 text-muted-foreground/80">
-              {isVietnamese ? "Đồng hành cùng" : "Made with"}{" "}
-              <Heart className="h-3 w-3 text-red-500 fill-red-500" />{" "}
-              {isVietnamese ? "các doanh nghiệp độc lập" : "for independent businesses"}
+          <div className="flex flex-wrap items-center gap-6">
+            <span className="flex items-center gap-1.5 text-muted-foreground/80">
+              <Heart className="h-3.5 w-3.5 shrink-0 text-red-500 fill-red-500" aria-hidden="true" />
+              <span>{isVietnamese ? "Đồng hành cùng các doanh nghiệp độc lập" : "Built with care for independent businesses"}</span>
             </span>
             <a href="#top" className="hover:text-foreground transition-colors">
               {isVietnamese ? "Về đầu trang ↑" : "Back to top ↑"}

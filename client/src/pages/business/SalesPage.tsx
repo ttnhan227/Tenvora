@@ -733,13 +733,17 @@ export default function SalesPage() {
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader><span className="notebook-label w-fit">{isVietnamese ? "Phiếu bán hàng" : "Digital sales slip"}</span><DialogTitle className="mt-2">{isVietnamese ? "Đơn bán mới" : "New sale"}</DialogTitle><DialogDescription>{isVietnamese ? "Chọn người mua, hàng hoá, số tiền và tình trạng thanh toán." : "Just answer: who bought what, how much, and did they pay?"}</DialogDescription></DialogHeader>
+          <DialogHeader className="pr-10 text-left">
+            <span className="notebook-label w-fit">{isVietnamese ? "Phiếu bán hàng" : "Digital sales slip"}</span>
+            <DialogTitle className="mt-2">{isVietnamese ? "Đơn bán mới" : "New sale"}</DialogTitle>
+            <DialogDescription>{isVietnamese ? "Chọn người mua, hàng hoá, số tiền và tình trạng thanh toán." : "Just answer: who bought what, how much, and did they pay?"}</DialogDescription>
+          </DialogHeader>
           {customersQuery.isError || productsQuery.isError ? (
             <QueryErrorState error={customersQuery.error ?? productsQuery.error} retrying={customersQuery.isFetching || productsQuery.isFetching} onRetry={() => { void customersQuery.refetch(); void productsQuery.refetch(); }} />
           ) : customersQuery.isPending || productsQuery.isPending ? <LoadingState /> : (
           <form onSubmit={submit} className="space-y-5">
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label>{isVietnamese ? "Ai mua hàng?" : "Who bought it?"} *</Label>
                 <Button
                   type="button"
@@ -894,26 +898,34 @@ export default function SalesPage() {
                 return (
                   <div
                     key={index}
-                    className="grid gap-3 rounded-2xl border bg-background/35 p-4 sm:grid-cols-[1fr_110px_140px_auto]"
+                    className="grid gap-3 rounded-2xl border bg-background/35 p-4 sm:grid-cols-[1fr_110px_140px_auto] sm:items-end"
                   >
-                    <Select
-                      value={item.productId}
-                      onValueChange={(value) => chooseProduct(index, value)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder={isVietnamese ? "Chọn hàng hoá" : "Choose a product"} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {products.map((option) => (
-                          <SelectItem key={option.id} value={option.id}>
-                            {option.name} / {option.unit} · {option.trackInventory ? `${isVietnamese ? "Kho" : "Stock"}: ${option.stockQuantity}` : (isVietnamese ? "Dịch vụ" : "Service")} · {businessMoney(option.defaultPrice, option.currency)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <div>
-                      <Label className="sr-only">{isVietnamese ? "Số lượng" : "Quantity"}</Label>
+                    <div className="space-y-1">
+                      <Label htmlFor={`sale-item-product-${index}`} className="text-xs font-medium text-muted-foreground">
+                        {isVietnamese ? "Hàng hoá" : "Product"}
+                      </Label>
+                      <Select
+                        value={item.productId}
+                        onValueChange={(value) => chooseProduct(index, value)}
+                      >
+                        <SelectTrigger id={`sale-item-product-${index}`}>
+                          <SelectValue placeholder={isVietnamese ? "Chọn hàng hoá" : "Choose a product"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {products.map((option) => (
+                            <SelectItem key={option.id} value={option.id}>
+                              {option.name} / {option.unit} · {option.trackInventory ? `${isVietnamese ? "Kho" : "Stock"}: ${option.stockQuantity}` : (isVietnamese ? "Dịch vụ" : "Service")} · {businessMoney(option.defaultPrice, option.currency)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor={`sale-item-qty-${index}`} className="text-xs font-medium text-muted-foreground">
+                        {isVietnamese ? "Số lượng" : "Qty"}
+                      </Label>
                       <Input
+                        id={`sale-item-qty-${index}`}
                         aria-label={isVietnamese ? "Số lượng" : "Quantity"}
                         type="number"
                         min="0.0001"
@@ -926,9 +938,12 @@ export default function SalesPage() {
                         }
                       />
                     </div>
-                    <div>
-                      <Label className="sr-only">{isVietnamese ? "Đơn giá" : "Unit price"}</Label>
+                    <div className="space-y-1">
+                      <Label htmlFor={`sale-item-price-${index}`} className="text-xs font-medium text-muted-foreground">
+                        {isVietnamese ? "Đơn giá" : "Unit price"}
+                      </Label>
                       <Input
+                        id={`sale-item-price-${index}`}
                         aria-label={isVietnamese ? "Đơn giá" : "Unit price"}
                         type="number"
                         min="0"
@@ -945,6 +960,7 @@ export default function SalesPage() {
                       type="button"
                       size="icon"
                       variant="ghost"
+                      className="justify-self-end"
                       disabled={items.length === 1}
                       onClick={() =>
                         setItems(items.filter((_, i) => i !== index))

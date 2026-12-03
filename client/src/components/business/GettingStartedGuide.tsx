@@ -140,7 +140,7 @@ export function GettingStartedGuide({
           </div>
           <div className="flex items-center gap-2 self-stretch sm:self-auto shrink-0">
             <Button asChild size="sm" variant="default" className="h-7 text-xs font-semibold gap-1.5 shadow-xs">
-              <Link to="/settings/import?type=products">
+              <Link to="/imports?type=products">
                 <Upload className="w-3.5 h-3.5" />
                 {t("onboarding.import_catalog", undefined, "Import CSV / Excel")}
               </Link>
