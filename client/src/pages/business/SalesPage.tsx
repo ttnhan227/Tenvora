@@ -134,7 +134,7 @@ export default function SalesPage() {
   const [customerId, setCustomerId] = useState(params.get("customer") ?? "");
   const [items, setItems] = useState<DraftItem[]>([newItem()]);
   const [paymentAmount, setPaymentAmount] = useState(0);
-  const [paymentChoice, setPaymentChoice] = useState<"paid" | "partial" | "unpaid">("unpaid");
+  const [paymentChoice, setPaymentChoice] = useState<"paid" | "partial" | "unpaid">("paid");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [notes, setNotes] = useState("");
   const [payingSale, setPayingSale] = useState<Sale | null>(null);
@@ -322,7 +322,7 @@ export default function SalesPage() {
     setCustomerId("");
     setItems([newItem()]);
     setPaymentAmount(0);
-    setPaymentChoice("unpaid");
+    setPaymentChoice("paid");
     setPaymentMethod("Cash");
     setNotes("");
   }
@@ -459,7 +459,7 @@ export default function SalesPage() {
     setCustomerId(held.customerId);
     setItems(held.items);
     setNotes(held.notes);
-    setPaymentChoice("unpaid");
+    setPaymentChoice("paid");
     setPaymentAmount(0);
     setHeldOrders((prev) => prev.filter((o) => o.id !== held.id));
     setHeldOrdersOpen(false);
@@ -732,7 +732,7 @@ export default function SalesPage() {
       </div>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto overflow-x-hidden sm:max-w-2xl">
           <DialogHeader className="pr-10 text-left">
             <span className="notebook-label w-fit">{isVietnamese ? "Phiếu bán hàng" : "Digital sales slip"}</span>
             <DialogTitle className="mt-2">{isVietnamese ? "Đơn bán mới" : "New sale"}</DialogTitle>
@@ -741,7 +741,7 @@ export default function SalesPage() {
           {customersQuery.isError || productsQuery.isError ? (
             <QueryErrorState error={customersQuery.error ?? productsQuery.error} retrying={customersQuery.isFetching || productsQuery.isFetching} onRetry={() => { void customersQuery.refetch(); void productsQuery.refetch(); }} />
           ) : customersQuery.isPending || productsQuery.isPending ? <LoadingState /> : (
-          <form onSubmit={submit} className="space-y-5">
+          <form onSubmit={submit} className="min-w-0 max-w-full space-y-5">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label>{isVietnamese ? "Ai mua hàng?" : "Who bought it?"} *</Label>
@@ -801,18 +801,18 @@ export default function SalesPage() {
                 </div>
               )}
             </div>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
+            <div className="min-w-0 max-w-full space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label>{isVietnamese ? "Họ mua gì?" : "What did they buy?"} *</Label>
-                {products.length > 0 && <div className="flex gap-2">
+                {products.length > 0 && <div className="flex flex-wrap items-center gap-2">
                   <Button type="button" size="sm" variant="ghost" asChild><Link to="/products?create=1&returnTo=%2Fsales%3Fcreate%3D1"><Plus className="mr-1 h-3 w-3" />{isVietnamese ? "Hàng mới" : "New product"}</Link></Button>
                   <Button type="button" size="sm" variant="outline" onClick={() => setItems([...items, newItem()])}><Plus className="mr-1 h-3 w-3" />{isVietnamese ? "Thêm dòng" : "Add line"}</Button>
                 </div>}
               </div>
 
               {products.length > 0 && (
-                <div className="rounded-xl border bg-muted/40 p-2.5 space-y-2">
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0 max-w-full overflow-hidden rounded-xl border bg-muted/40 p-2.5 space-y-2">
+                  <div className="flex min-w-0 max-w-full items-center gap-2">
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                       <ScanBarcode className="h-4 w-4" />
                     </div>
@@ -834,7 +834,7 @@ export default function SalesPage() {
                           ? "Quét mã vạch / SKU hoặc gõ tên sản phẩm rồi Enter…"
                           : "Scan barcode / SKU or type name & hit Enter…"
                       }
-                      className="h-8 border-0 bg-background/90 shadow-none text-xs"
+                      className="h-8 min-w-0 flex-1 border-0 bg-background/90 shadow-none text-xs"
                     />
                     {barcodeQuery && (
                       <Button

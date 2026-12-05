@@ -45,7 +45,7 @@ export default function AgentChatPage() {
   const { isVietnamese, t } = useLanguage();
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const endRef = useRef<HTMLDivElement>(null);
+  const messagesScrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const syncSource = useRef(crypto.randomUUID()).current;
   const conversationLoad = useRef(0);
@@ -84,7 +84,12 @@ export default function AgentChatPage() {
   }, [initialPrompt]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    const container = messagesScrollRef.current;
+    if (!container) return;
+    container.scrollTo?.({
+      top: container.scrollHeight,
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
   }, [messages, isBusy]);
 
   const loadConversations = useLatestCallback(async (preferredId?: string | null, reloadMessages = true) => {
@@ -334,6 +339,54 @@ export default function AgentChatPage() {
     }
   };
 
+  const handleUndo = async (
+    messageId: string,
+    proposal: AiActionProposalResponse,
+  ): Promise<boolean> => {
+    if (!proposal.actionId || isBusy || decisionInFlight.current) return false;
+    decisionInFlight.current = true;
+    setIsBusy(true);
+    try {
+      const response = await aiAssistantService.undoAction(proposal.actionId);
+      if (response.success && response.data) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === messageId
+              ? {
+                  ...m,
+                  proposal: applyActionExecutionToProposal(proposal, response.data!),
+                }
+              : m
+          )
+        );
+        publishAiConversationSync({ activeConversationId: activeId, reason: "changed", source: syncSource });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["sales"] }),
+          queryClient.invalidateQueries({ queryKey: ["sales-paged"] }),
+          queryClient.invalidateQueries({ queryKey: ["products"] }),
+          queryClient.invalidateQueries({ queryKey: ["products-paged"] }),
+          queryClient.invalidateQueries({ queryKey: ["customers"] }),
+          queryClient.invalidateQueries({ queryKey: ["business-customers"] }),
+          queryClient.invalidateQueries({ queryKey: ["suppliers"] }),
+          queryClient.invalidateQueries({ queryKey: ["purchases"] }),
+          queryClient.invalidateQueries({ queryKey: ["business-expenses"] }),
+          queryClient.invalidateQueries({ queryKey: ["business-dashboard"] }),
+          queryClient.invalidateQueries({ queryKey: ["review-queue"] }),
+        ]);
+        toast.success(response.data.message || (isVietnamese ? "Đã hoàn tác thao tác!" : "Action undone."));
+        return true;
+      }
+      toast.error(response.message || (isVietnamese ? "Không thể hoàn tác thao tác." : "Could not undo this action."));
+      return false;
+    } catch {
+      toast.error(isVietnamese ? "Không thể hoàn tác thao tác. Vui lòng thử lại." : "Could not undo this action. Please try again.");
+      return false;
+    } finally {
+      decisionInFlight.current = false;
+      setIsBusy(false);
+    }
+  };
+
   const suggestions = isVietnamese
     ? [
         "Hôm nay bán được bao nhiêu và lợi nhuận ước tính là bao nhiêu?",
@@ -350,7 +403,7 @@ export default function AgentChatPage() {
 
   return (
     <DashboardLayout>
-      <div className="flex h-[calc(100vh-7.5rem)] gap-4">
+      <div className="flex h-[calc(100dvh-11rem)] min-h-[26rem] gap-4 md:h-[calc(100dvh-8rem)]">
         {/* Left Column: Conversation Threads & Store Pulse */}
         <aside aria-label="Conversation history" className="hidden w-72 shrink-0 flex-col rounded-2xl border bg-card p-3 shadow-sm md:flex lg:w-80">
           <div className="flex items-center justify-between pb-3 border-b">
@@ -448,8 +501,12 @@ export default function AgentChatPage() {
           </header>
 
           {/* Messages Flow */}
-          <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
-            {messages.map((m) => (
+          <div ref={messagesScrollRef} className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+            {messages.map((m) => {
+              const visibleToolCalls = (m.toolCalls ?? []).filter(
+                (tc) => tc.summary && tc.summary.trim() !== m.content.trim()
+              );
+              return (
               <div
                 key={m.id}
                 className={`flex items-start gap-3 ${m.role === "user" ? "flex-row-reverse" : ""}`}
@@ -465,22 +522,22 @@ export default function AgentChatPage() {
                 </span>
 
                 <div
-                  className={`max-w-[85%] sm:max-w-[78%] rounded-2xl p-4 text-sm shadow-sm ${
+                  className={`min-w-0 max-w-[85%] sm:max-w-[78%] rounded-2xl p-4 text-sm shadow-sm ${
                     m.role === "user"
                       ? "bg-primary text-primary-foreground"
                       : "border bg-card text-card-foreground"
                   }`}
                 >
                   {/* Tool execution badges */}
-                  {m.toolCalls && m.toolCalls.length > 0 && (
+                  {visibleToolCalls.length > 0 && (
                     <div className="mb-3 flex flex-wrap gap-1.5">
-                      {m.toolCalls.map((tc, idx) => (
+                      {visibleToolCalls.map((tc, idx) => (
                         <span
                           key={idx}
-                          className="inline-flex items-center gap-1 rounded-md bg-secondary/80 px-2.5 py-1 text-xs font-medium text-muted-foreground border border-border/40"
+                          className="inline-flex max-w-full items-center gap-1 rounded-md bg-secondary/80 px-2.5 py-1 text-xs font-medium text-muted-foreground border border-border/40"
                         >
-                          <Wrench className="h-3 w-3 text-primary" />
-                          {tc.summary}
+                          <Wrench className="h-3 w-3 shrink-0 text-primary" />
+                          <span className="truncate">{tc.summary.replace(/\*\*/g, "")}</span>
                         </span>
                       ))}
                     </div>
@@ -498,12 +555,14 @@ export default function AgentChatPage() {
                       onDecision={(confirmed, actionInput) =>
                         handleDecision(m.id, m.proposal!, confirmed, actionInput)
                       }
+                      onUndo={() => handleUndo(m.id, m.proposal!)}
                       onReply={(text) => handleSend(text)}
                     />
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
 
             {isBusy && (
               <div className="flex items-center gap-2 text-xs text-muted-foreground p-2">
@@ -511,8 +570,6 @@ export default function AgentChatPage() {
                 <span>{currentTool || (isVietnamese ? "Tenvora Agent đang suy nghĩ…" : "Tenvora Agent is thinking…")}</span>
               </div>
             )}
-
-            <div ref={endRef} />
           </div>
 
           {/* Sticky Bottom Input Bar */}
@@ -559,8 +616,8 @@ export default function AgentChatPage() {
                     : "Ask or tell Tenvora Agent what to check or record (Enter to send)…"
                 }
                 disabled={isBusy}
-                rows={1}
-                className="max-h-36 min-h-[48px] resize-none py-3 text-sm rounded-xl"
+                rows={2}
+                className="max-h-36 min-h-[56px] resize-none py-2.5 leading-snug text-sm rounded-xl"
               />
               <Button
                 type="submit"

@@ -9,6 +9,7 @@ import {
   Receipt,
   Send,
   Truck,
+  Undo2,
   User,
   X,
 } from "lucide-react";
@@ -17,12 +18,24 @@ import { Input } from "@/components/ui/input";
 import { AiActionInputOverrides, AiActionProposalResponse } from "@/services/aiService";
 import { useLanguage } from "@/contexts/LanguageContext";
 
+const UNDOABLE_INTENTS = new Set([
+  "sale",
+  "purchase",
+  "expense",
+  "create_customer",
+  "create_product",
+  "create_supplier",
+  "debt_payment",
+  "supplier_payment",
+]);
+
 export interface InteractiveProposalCardProps {
   proposal: AiActionProposalResponse;
   busy: boolean;
   isVietnamese?: boolean;
   currency?: string;
   onDecision: (confirmed: boolean, input?: AiActionInputOverrides) => Promise<boolean> | boolean;
+  onUndo?: () => Promise<boolean> | boolean;
   onReply?: (text: string) => void;
 }
 
@@ -157,13 +170,15 @@ export function InteractiveProposalCard({
   isVietnamese: isVietnameseProp,
   currency = "VND",
   onDecision,
+  onUndo,
   onReply,
 }: InteractiveProposalCardProps) {
   const { t, isVietnamese: contextIsVi } = useLanguage();
   const isVietnamese = isVietnameseProp ?? contextIsVi;
-  const isTerminal = ["Executed", "Cancelled", "Expired", "Failed"].includes(proposal.status);
+  const isTerminal = ["Executed", "Cancelled", "Expired", "Failed", "Undone"].includes(proposal.status);
   const isProcessing = proposal.status === "Executing";
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUndoing, setIsUndoing] = useState(false);
   const [locallyDismissed, setLocallyDismissed] = useState(false);
 
   // Product Form State
@@ -337,35 +352,74 @@ export function InteractiveProposalCard({
     const resultMessage = detail(proposal, "Result");
     const statusMessage = proposal.status === "Executed"
       ? (resultMessage || proposal.summary)
-      : proposal.status === "Cancelled"
-        ? (t("proposal.actionCancelled", "Action was cancelled."))
-        : proposal.status === "Expired"
-          ? (t("proposal.actionExpired", "This proposal expired. Ask Tenvora to prepare it again."))
-          : proposal.status === "Failed"
-            ? (t("proposal.actionFailed", "This action could not be completed. Review it and try a new request."))
-            : (t("proposal.actionProcessing", "This action is being processed…"));
+      : proposal.status === "Undone"
+        ? (resultMessage || (isVietnamese ? "Thao tác đã được hoàn tác." : "Action has been undone."))
+        : proposal.status === "Cancelled"
+          ? (t("proposal.actionCancelled", "Action was cancelled."))
+          : proposal.status === "Expired"
+            ? (t("proposal.actionExpired", "This proposal expired. Ask Tenvora to prepare it again."))
+            : proposal.status === "Failed"
+              ? (t("proposal.actionFailed", "This action could not be completed. Review it and try a new request."))
+              : (t("proposal.actionProcessing", "This action is being processed…"));
     const context = proposal.status === "Executed" ? completedContext(proposal, t) : [];
+    const canUndo = Boolean(
+      proposal.status === "Executed" &&
+      proposal.actionId &&
+      UNDOABLE_INTENTS.has(proposal.intent) &&
+      onUndo
+    );
     return (
-      <div className="mt-3.5 rounded-xl border border-border/60 bg-muted/30 p-3.5 text-xs">
+      <div className="mt-3.5 min-w-0 max-w-full overflow-hidden rounded-xl border border-border/60 bg-muted/30 p-3.5 text-xs">
         <div className="flex items-start gap-2.5">
           {proposal.status === "Executed" ? (
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          ) : proposal.status === "Undone" ? (
+            <Undo2 className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
           ) : proposal.status === "Executing" ? (
             <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-primary" />
           ) : (
             <X className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
           )}
           <div className="min-w-0 flex-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              {proposal.status === "Executed"
-                ? (t("proposal.completed", "Completed"))
-                : proposal.status}
-            </span>
-            <p className="mt-0.5 font-semibold text-foreground">{statusMessage}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                {proposal.status === "Executed"
+                  ? (t("proposal.completed", "Completed"))
+                  : proposal.status === "Undone"
+                    ? (isVietnamese ? "Đã hoàn tác" : "Undone")
+                    : proposal.status}
+              </span>
+              {canUndo && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy || isUndoing}
+                  onClick={async () => {
+                    if (!onUndo) return;
+                    setIsUndoing(true);
+                    try {
+                      await onUndo();
+                    } finally {
+                      setIsUndoing(false);
+                    }
+                  }}
+                  className="h-7 gap-1 px-2.5 text-[11px] font-semibold"
+                >
+                  {isUndoing ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Undo2 className="h-3 w-3" />
+                  )}
+                  {isVietnamese ? "Hoàn tác" : "Undo"}
+                </Button>
+              )}
+            </div>
+            <p className="mt-0.5 font-semibold text-foreground break-words">{statusMessage}</p>
             {context.length > 0 && (
               <dl className="mt-2 grid gap-1.5 sm:grid-cols-2">
                 {context.map(([label, value]) => (
-                  <div key={`${label}-${value}`} className="rounded-md border border-border/40 bg-background/70 px-2 py-1.5">
+                  <div key={`${label}-${value}`} className="min-w-0 rounded-md border border-border/40 bg-background/70 px-2 py-1.5">
                     <dt className="text-[10px] text-muted-foreground">{label}</dt>
                     <dd className="truncate font-semibold text-foreground">{value}</dd>
                   </div>
@@ -382,7 +436,7 @@ export function InteractiveProposalCard({
   if (proposal.intent === "create_product" && detail(proposal, "Total products")) {
     const totalCount = detail(proposal, "Total products");
     return (
-      <div className="mt-3.5 rounded-xl border border-emerald-300/70 bg-emerald-50/70 p-3.5 dark:border-emerald-900/60 dark:bg-emerald-950/25">
+      <div className="mt-3.5 min-w-0 max-w-full overflow-hidden rounded-xl border border-emerald-300/70 bg-emerald-50/70 p-3.5 dark:border-emerald-900/60 dark:bg-emerald-950/25">
         <div className="flex items-start gap-2.5">
           <Package className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
           <div className="min-w-0 flex-1">
@@ -407,16 +461,16 @@ export function InteractiveProposalCard({
                 ))}
             </div>
 
-            <div className="mt-3.5 flex items-center justify-end gap-2">
+            <div className="mt-3.5 flex flex-wrap items-center justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={busy || isSubmitting}
                 onClick={handleDismiss}
-                className="h-8 text-xs gap-1"
+                className="min-h-8 h-auto py-1.5 text-xs gap-1 max-w-full whitespace-normal"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5 shrink-0" />
                 {t("proposal.dismiss", "Dismiss")}
               </Button>
               <Button
@@ -431,12 +485,12 @@ export function InteractiveProposalCard({
                     setIsSubmitting(false);
                   }
                 }}
-                className="h-8 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm"
+                className="min-h-8 h-auto py-1.5 text-xs gap-1 max-w-full whitespace-normal bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm"
               >
                 {isSubmitting ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                 ) : (
-                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 )}
                 {t("proposal.confirmCreateProducts", { count: totalCount }, `Confirm & Create ${totalCount} Products`)}
               </Button>
@@ -452,7 +506,7 @@ export function InteractiveProposalCard({
     return (
       <form
         onSubmit={handleCreateProduct}
-        className="mt-3.5 rounded-xl border border-emerald-300/70 bg-emerald-50/70 p-3.5 dark:border-emerald-900/60 dark:bg-emerald-950/25"
+        className="mt-3.5 min-w-0 max-w-full overflow-hidden rounded-xl border border-emerald-300/70 bg-emerald-50/70 p-3.5 dark:border-emerald-900/60 dark:bg-emerald-950/25"
       >
         <div className="flex items-start gap-2.5">
           <Package className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -486,7 +540,7 @@ export function InteractiveProposalCard({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
                   <label className="text-[11px] font-medium text-muted-foreground block mb-1">
                     {isVietnamese ? "Đơn vị tính" : "Unit"}
@@ -521,28 +575,28 @@ export function InteractiveProposalCard({
               </div>
             </div>
 
-            <div className="mt-3.5 flex items-center justify-end gap-2">
+            <div className="mt-3.5 flex flex-wrap items-center justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={isSubmitting || busy}
                 onClick={handleDismiss}
-                className="h-8 text-xs gap-1"
+                className="min-h-8 h-auto py-1.5 text-xs gap-1 max-w-full whitespace-normal"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5 shrink-0" />
                 {t("proposal.dismiss", "Dismiss")}
               </Button>
               <Button
                 type="submit"
                 size="sm"
                 disabled={!productName.trim() || (productPriceRequired && productPrice <= 0) || isSubmitting || busy}
-                className="h-8 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm"
+                className="min-h-8 h-auto py-1.5 text-xs gap-1 max-w-full whitespace-normal bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm"
               >
                 {isSubmitting ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                 ) : (
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-3.5 w-3.5 shrink-0" />
                 )}
                 {proposal.intent === "update_product"
                   ? (isVietnamese ? "Lưu thay đổi" : "Save Changes")
@@ -560,7 +614,7 @@ export function InteractiveProposalCard({
     return (
       <form
         onSubmit={handleCreateCustomer}
-        className="mt-3.5 rounded-xl border border-sky-300/70 bg-sky-50/70 p-3.5 dark:border-sky-900/60 dark:bg-sky-950/25"
+        className="mt-3.5 min-w-0 max-w-full overflow-hidden rounded-xl border border-sky-300/70 bg-sky-50/70 p-3.5 dark:border-sky-900/60 dark:bg-sky-950/25"
       >
         <div className="flex items-start gap-2.5">
           <User className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
@@ -635,28 +689,28 @@ export function InteractiveProposalCard({
               </div>
             </div>
 
-            <div className="mt-3.5 flex items-center justify-end gap-2">
+            <div className="mt-3.5 flex flex-wrap items-center justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={isSubmitting || busy}
                 onClick={handleDismiss}
-                className="h-8 text-xs gap-1"
+                className="min-h-8 h-auto py-1.5 text-xs gap-1 max-w-full whitespace-normal"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5 shrink-0" />
                 {t("proposal.dismiss", "Dismiss")}
               </Button>
               <Button
                 type="submit"
                 size="sm"
                 disabled={!customerName.trim() || isSubmitting || busy}
-                className="h-8 text-xs gap-1 bg-sky-600 hover:bg-sky-700 text-white font-semibold shadow-sm"
+                className="min-h-8 h-auto py-1.5 text-xs gap-1 max-w-full whitespace-normal bg-sky-600 hover:bg-sky-700 text-white font-semibold shadow-sm"
               >
                 {isSubmitting ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                 ) : (
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-3.5 w-3.5 shrink-0" />
                 )}
                 {proposal.intent === "update_customer"
                   ? (isVietnamese ? "Lưu thay đổi" : "Save Changes")
@@ -674,7 +728,7 @@ export function InteractiveProposalCard({
     return (
       <form
         onSubmit={handleCreateSupplier}
-        className="mt-3.5 rounded-xl border border-violet-300/70 bg-violet-50/70 p-3.5 dark:border-violet-900/60 dark:bg-violet-950/25"
+        className="mt-3.5 min-w-0 max-w-full overflow-hidden rounded-xl border border-violet-300/70 bg-violet-50/70 p-3.5 dark:border-violet-900/60 dark:bg-violet-950/25"
       >
         <div className="flex items-start gap-2.5">
           <Truck className="mt-0.5 h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" />
@@ -749,28 +803,28 @@ export function InteractiveProposalCard({
               </div>
             </div>
 
-            <div className="mt-3.5 flex items-center justify-end gap-2">
+            <div className="mt-3.5 flex flex-wrap items-center justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={isSubmitting || busy}
                 onClick={handleDismiss}
-                className="h-8 text-xs gap-1"
+                className="min-h-8 h-auto py-1.5 text-xs gap-1 max-w-full whitespace-normal"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5 shrink-0" />
                 {t("proposal.dismiss", "Dismiss")}
               </Button>
               <Button
                 type="submit"
                 size="sm"
                 disabled={!supplierName.trim() || isSubmitting || busy}
-                className="h-8 text-xs gap-1 bg-violet-600 hover:bg-violet-700 text-white font-semibold shadow-sm"
+                className="min-h-8 h-auto py-1.5 text-xs gap-1 max-w-full whitespace-normal bg-violet-600 hover:bg-violet-700 text-white font-semibold shadow-sm"
               >
                 {isSubmitting ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                 ) : (
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-3.5 w-3.5 shrink-0" />
                 )}
                 {proposal.intent === "update_supplier"
                   ? (isVietnamese ? "Lưu thay đổi" : "Save Changes")
@@ -788,7 +842,7 @@ export function InteractiveProposalCard({
     return (
       <form
         onSubmit={handleCreateExpense}
-        className="mt-3.5 rounded-xl border border-rose-300/70 bg-rose-50/70 p-3.5 dark:border-rose-900/60 dark:bg-rose-950/25"
+        className="mt-3.5 min-w-0 max-w-full overflow-hidden rounded-xl border border-rose-300/70 bg-rose-50/70 p-3.5 dark:border-rose-900/60 dark:bg-rose-950/25"
       >
         <div className="flex items-start gap-2.5">
           <Receipt className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
@@ -804,7 +858,7 @@ export function InteractiveProposalCard({
             <p className="mt-1 text-xs text-muted-foreground">{proposal.summary}</p>
 
             <div className="mt-3 space-y-2.5">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
                   <label className="text-[11px] font-medium text-muted-foreground block mb-1">
                     {isVietnamese ? "Danh mục chi" : "Category"}
@@ -851,28 +905,28 @@ export function InteractiveProposalCard({
               </div>
             </div>
 
-            <div className="mt-3.5 flex items-center justify-end gap-2">
+            <div className="mt-3.5 flex flex-wrap items-center justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={isSubmitting || busy}
                 onClick={handleDismiss}
-                className="h-8 text-xs gap-1"
+                className="min-h-8 h-auto py-1.5 text-xs gap-1 max-w-full whitespace-normal"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5 shrink-0" />
                 {t("proposal.dismiss", "Dismiss")}
               </Button>
               <Button
                 type="submit"
                 size="sm"
                 disabled={expenseAmount <= 0 || isSubmitting || busy}
-                className="h-8 text-xs gap-1 bg-rose-600 hover:bg-rose-700 text-white font-semibold shadow-sm"
+                className="min-h-8 h-auto py-1.5 text-xs gap-1 max-w-full whitespace-normal bg-rose-600 hover:bg-rose-700 text-white font-semibold shadow-sm"
               >
                 {isSubmitting ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                 ) : (
-                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 )}
                 {t("proposal.confirmRecordExpense", "Confirm & Record Expense")}
               </Button>
@@ -961,7 +1015,7 @@ export function InteractiveProposalCard({
 
   // 7. General Financial Proposal (Sale, Debt Payment, Purchase, Supplier Payment, etc.)
   return (
-    <div className="mt-3.5 rounded-xl border border-amber-300/60 bg-amber-50/70 p-3.5 dark:border-amber-900/50 dark:bg-amber-950/20">
+    <div className="mt-3.5 min-w-0 max-w-full overflow-hidden rounded-xl border border-amber-300/60 bg-amber-50/70 p-3.5 dark:border-amber-900/50 dark:bg-amber-950/20">
       <div className="flex items-start gap-2">
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
         <div className="min-w-0 flex-1">
@@ -1024,16 +1078,16 @@ export function InteractiveProposalCard({
                 ? "Bấm nút hoặc gõ 'đồng ý' / 'hủy' trong ô chat."
                 : "Click a button or reply 'yes' / 'cancel' in chat."}
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
                 disabled={busy}
                 onClick={handleDismiss}
-                className="h-8 gap-1 text-xs"
+                className="min-h-8 h-auto py-1.5 gap-1 text-xs max-w-full whitespace-normal"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5 shrink-0" />
                 {t("proposal.dismiss", "Dismiss")}
               </Button>
               <Button
@@ -1041,9 +1095,9 @@ export function InteractiveProposalCard({
                 size="sm"
                 disabled={busy}
                 onClick={() => onDecision(true)}
-                className="h-8 gap-1 bg-emerald-600 text-white hover:bg-emerald-700 text-xs shadow-sm font-semibold"
+                className="min-h-8 h-auto py-1.5 gap-1 bg-emerald-600 text-white hover:bg-emerald-700 text-xs shadow-sm font-semibold max-w-full whitespace-normal"
               >
-                <CheckCircle2 className="h-3.5 w-3.5" />
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 {t("proposal.approveRecord", "Approve & Record")}
               </Button>
             </div>

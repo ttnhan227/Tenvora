@@ -345,6 +345,51 @@ export function AiChatDrawer({
     }
   };
 
+  const handleUndo = async (
+    messageId: string,
+    proposal: AiActionProposalResponse,
+  ): Promise<boolean> => {
+    if (!proposal.actionId || isBusy || decisionInFlight.current) return false;
+    decisionInFlight.current = true;
+    setIsBusy(true);
+    try {
+      const response = await aiAssistantService.undoAction(proposal.actionId);
+      if (response.success && response.data) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === messageId
+              ? {
+                  ...m,
+                  proposal: applyActionExecutionToProposal(proposal, response.data!),
+                }
+              : m
+          )
+        );
+        publishAiConversationSync({ activeConversationId, reason: "changed", source: syncSource });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["sales"] }),
+          queryClient.invalidateQueries({ queryKey: ["products"] }),
+          queryClient.invalidateQueries({ queryKey: ["customers"] }),
+          queryClient.invalidateQueries({ queryKey: ["suppliers"] }),
+          queryClient.invalidateQueries({ queryKey: ["purchases"] }),
+          queryClient.invalidateQueries({ queryKey: ["business-expenses"] }),
+          queryClient.invalidateQueries({ queryKey: ["business-dashboard"] }),
+          queryClient.invalidateQueries({ queryKey: ["review-queue"] }),
+        ]);
+        toast.success(response.data.message || (isVietnamese ? "Đã hoàn tác thao tác!" : "Action undone."));
+        return true;
+      }
+      toast.error(response.message || (isVietnamese ? "Không thể hoàn tác thao tác." : "Could not undo this action."));
+      return false;
+    } catch {
+      toast.error(isVietnamese ? "Không thể hoàn tác thao tác. Vui lòng thử lại." : "Could not undo this action. Please try again.");
+      return false;
+    } finally {
+      decisionInFlight.current = false;
+      setIsBusy(false);
+    }
+  };
+
   const handleExpandToFullPage = () => {
     onOpenChange(false);
     const query = new URLSearchParams();
@@ -507,7 +552,11 @@ export function AiChatDrawer({
 
         {/* Message Stream */}
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
-          {messages.map((m) => (
+          {messages.map((m) => {
+            const visibleToolCalls = (m.toolCalls ?? []).filter(
+              (tc) => tc.summary && tc.summary.trim() !== m.content.trim()
+            );
+            return (
             <div
               key={m.id}
               className={`flex items-start gap-2.5 ${m.role === "user" ? "flex-row-reverse" : ""}`}
@@ -523,22 +572,22 @@ export function AiChatDrawer({
               </span>
 
               <div
-                className={`max-w-[85%] rounded-2xl p-3.5 text-sm shadow-sm ${
+                className={`min-w-0 max-w-[85%] rounded-2xl p-3.5 text-sm shadow-sm ${
                   m.role === "user"
                     ? "bg-primary text-primary-foreground"
                     : "border bg-card text-card-foreground"
                 }`}
               >
                 {/* Tool calls execution pills */}
-                {m.toolCalls && m.toolCalls.length > 0 && (
+                {visibleToolCalls.length > 0 && (
                   <div className="mb-2.5 flex flex-wrap gap-1.5">
-                    {m.toolCalls.map((tc, idx) => (
+                    {visibleToolCalls.map((tc, idx) => (
                       <span
                         key={idx}
-                        className="inline-flex items-center gap-1 rounded-md bg-secondary/80 px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                        className="inline-flex max-w-full items-center gap-1 rounded-md bg-secondary/80 px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
                       >
-                        <Wrench className="h-3 w-3 text-primary" />
-                        {tc.summary}
+                        <Wrench className="h-3 w-3 shrink-0 text-primary" />
+                        <span className="truncate">{tc.summary.replace(/\*\*/g, "")}</span>
                       </span>
                     ))}
                   </div>
@@ -556,12 +605,14 @@ export function AiChatDrawer({
                     onDecision={(confirmed, actionInput) =>
                       handleDecision(m.id, m.proposal!, confirmed, actionInput)
                     }
+                    onUndo={() => handleUndo(m.id, m.proposal!)}
                     onReply={(text) => handleSend(text)}
                   />
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
 
           {/* Real-time thinking / tool execution indicator */}
           {isBusy && (

@@ -119,17 +119,18 @@ export default function ReportsPage() {
   const money = (val: number) => businessMoney(val, currency);
 
   const salesList = salesQuery.data || [];
+  const completedSales = salesList.filter((s) => s.status !== "Voided");
   const expensesList = expensesQuery.data || [];
   const purchasesList = purchasesQuery.data || [];
 
-  const totalSales = dash?.periodSales ?? salesList.reduce((acc, s) => acc + s.totalAmount, 0);
-  const totalCollected = dash?.periodPayments ?? salesList.reduce((acc, s) => acc + s.paidAmount, 0);
+  const totalSales = dash?.periodSales ?? completedSales.reduce((acc, s) => acc + s.totalAmount, 0);
+  const totalCollected = dash?.periodPayments ?? completedSales.reduce((acc, s) => acc + s.paidAmount, 0);
   const totalExpenses = dash?.periodExpenses ?? expensesList.reduce((acc, e) => acc + e.amount, 0);
   const totalPurchases = dash?.periodPurchases ?? purchasesList.reduce((acc, p) => acc + p.totalAmount, 0);
   const totalSupplierPaid = dash?.periodSupplierPayments ?? purchasesList.reduce((acc, p) => acc + p.paidAmount, 0);
-  const totalCogs = dash?.periodCogs ?? salesList.flatMap(s => s.items).reduce((acc, i) => acc + (i.unitCost != null ? (i.quantity * i.unitCost) : 0), 0);
+  const totalCogs = dash?.periodCogs ?? completedSales.flatMap(s => s.items).reduce((acc, i) => acc + (i.unitCost != null ? (i.quantity * i.unitCost) : 0), 0);
   const netProfit = dash?.periodNetProfit ?? (totalSales - totalCogs - totalExpenses);
-  const outstandingCustomers = dash?.outstandingCustomers ?? salesList.reduce((acc, s) => acc + s.outstandingBalance, 0);
+  const outstandingCustomers = dash?.outstandingCustomers ?? completedSales.reduce((acc, s) => acc + s.outstandingBalance, 0);
   const outstandingSuppliers = dash?.outstandingSuppliers ?? purchasesList.reduce((acc, p) => acc + p.outstandingBalance, 0);
 
   const reportPayload: BusinessReportData = {
@@ -142,7 +143,7 @@ export default function ReportsPage() {
     dateRangeLabel: dateRange.rangeLabel,
     isVietnamese,
     totalSales,
-    salesCount: salesList.length,
+    salesCount: completedSales.length,
     totalCollected,
     totalPurchases,
     purchasesCount: purchasesList.length,
@@ -282,8 +283,8 @@ export default function ReportsPage() {
                 label={isVietnamese ? "Tổng doanh thu bán hàng" : "Gross Revenue"}
                 value={money(totalSales)}
                 detail={
-                  salesList.length > 0
-                    ? `${salesList.length} ${isVietnamese ? "đơn hàng ghi nhận" : "sales completed"}`
+                  completedSales.length > 0
+                    ? `${completedSales.length} ${isVietnamese ? "đơn hàng ghi nhận" : "sales completed"}`
                     : isVietnamese ? "Chưa có đơn bán trong kỳ" : "No sales in this period"
                 }
                 tone="good"
@@ -438,14 +439,14 @@ export default function ReportsPage() {
             </div>
 
             {/* Sales Table Preview */}
-            <div className="paper-card overflow-hidden">
-              <div className="border-b p-5 flex items-center justify-between bg-card">
+            <div className="paper-card w-full max-w-full overflow-hidden">
+              <div className="border-b p-5 flex flex-wrap items-center justify-between gap-3 bg-card">
                 <div>
                   <h3 className="font-bold font-serif text-base">
                     {isVietnamese ? "Danh sách đơn bán hàng" : "Sales Ledger"}
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    {salesList.length} {isVietnamese ? "đơn hàng trong kỳ" : "sales in selected period"}
+                    {completedSales.length} {isVietnamese ? "đơn hàng hoàn thành trong kỳ" : "completed sales in selected period"}
                   </p>
                 </div>
                 <Button variant="outline" size="sm" onClick={handleDownloadHtml} className="gap-1.5">
@@ -458,8 +459,8 @@ export default function ReportsPage() {
                   {isVietnamese ? "Không có đơn bán nào trong kỳ này." : "No sales in this period."}
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left">
+                <div className="w-full max-w-full overflow-x-auto">
+                  <table className="w-full min-w-[600px] text-xs text-left">
                     <thead className="bg-muted/40 text-muted-foreground font-bold border-b">
                       <tr>
                         <th className="py-2.5 px-4">{isVietnamese ? "Mã đơn" : "Invoice #"}</th>
@@ -493,14 +494,18 @@ export default function ReportsPage() {
                             <span
                               className={cn(
                                 "inline-block px-2 py-0.5 rounded-full text-[11px] font-bold",
-                                s.paymentStatus === "Paid"
+                                s.status === "Voided"
+                                  ? "bg-muted text-muted-foreground line-through"
+                                  : s.paymentStatus === "Paid"
                                   ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
                                   : s.paymentStatus === "Partially paid"
                                   ? "bg-amber-500/10 text-amber-700 dark:text-amber-400"
                                   : "bg-destructive/10 text-destructive"
                               )}
                             >
-                              {isVietnamese
+                              {s.status === "Voided"
+                                ? (isVietnamese ? "Đã hủy" : "Voided")
+                                : isVietnamese
                                 ? s.paymentStatus === "Paid"
                                   ? "Đã thu"
                                   : s.paymentStatus === "Partially paid"

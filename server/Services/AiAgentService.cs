@@ -1097,7 +1097,11 @@ RULES:
         CancellationToken ct)
     {
         var lower = prompt.ToLowerInvariant();
-        var vietnamese = _localizer.CurrentCultureCode == "vi" || Regex.IsMatch(prompt, "[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]");
+        var isViPrompt = Regex.IsMatch(prompt, "[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]")
+            || Regex.IsMatch(lower, @"\b(hom nay|ban duoc|doanh thu|ai no|tien no|chi tieu|cua hang|toi|giup|ton kho|nha cung cap|khach hang|san pham|tra no|tien dien|tien nuoc|tien xang|mua da|ban cho)\b");
+        var isEnPrompt = !isViPrompt && Regex.IsMatch(lower, @"\b(how|what|who|which|show|list|check|add|create|record|update|delete|void|expense|expenses|spent|spend|sale|sales|sell|sold|today|week|month|profit|revenue|stock|inventory|product|products|customer|customers|supplier|suppliers|debt|owe|owes|paid|unpaid|summary)\b");
+        var replyCulture = isViPrompt ? "vi" : (isEnPrompt ? "en" : _localizer.CurrentCultureCode);
+        var vietnamese = replyCulture == "vi";
         string Money(decimal amount) => $"{amount.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)} {currency}";
         var toolCalls = new List<AiAgentToolCallInfo>();
 
@@ -1111,17 +1115,16 @@ RULES:
             {
                 var p = propResult.Data;
                 var isClarification = p.Status == AiActionStatuses.NeedsClarification || p.ActionId == null;
-                var isVi = vietnamese;
 
                 if (isClarification)
                 {
-                    toolCalls.Add(new AiAgentToolCallInfo("prepare_action", _localizer.GetString("agent.need_info", p.Summary), p));
-                    var question = _localizer.GetString("agent.need_info", p.Summary);
+                    toolCalls.Add(new AiAgentToolCallInfo("prepare_action", vietnamese ? "Cần bổ sung thông tin" : "Needs more details", p));
+                    var question = _localizer.GetStringForCulture(replyCulture, "agent.need_info", p.Summary);
                     return new AgentTurnResult(question, p, toolCalls);
                 }
 
-                toolCalls.Add(new AiAgentToolCallInfo("prepare_action", _localizer.GetString("agent.prepared_action", p.Summary), p));
-                var confirmMsg = _localizer.GetString("agent.prepared_action", p.Summary);
+                toolCalls.Add(new AiAgentToolCallInfo("prepare_action", vietnamese ? "Đã chuẩn bị thao tác" : "Prepared action", p));
+                var confirmMsg = _localizer.GetStringForCulture(replyCulture, "agent.prepared_action", p.Summary);
                 return new AgentTurnResult(confirmMsg, p, toolCalls);
             }
         }

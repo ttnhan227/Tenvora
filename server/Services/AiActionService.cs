@@ -480,18 +480,35 @@ public sealed class AiActionService(
         return ApiResult<AiActionExecutionResponse>.Ok(response);
     }
 
+    private string ResolvePromptCulture(string source)
+    {
+        var lower = source.ToLowerInvariant();
+        if (Regex.IsMatch(source, "[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]")
+            || Regex.IsMatch(lower, @"\b(chi |mua |ban cho|tra no|tien dien|tien nuoc|tien xang|mua da|chi tieu)\b"))
+        {
+            return "vi";
+        }
+        if (Regex.IsMatch(lower, @"\b(add|create|record|update|delete|void|expense|expenses|spent|spend|sale|sales|sell|sold|bought|purchase|paid|customer|product|supplier|for|ice|rent|utilities|transport|fuel|supplies)\b"))
+        {
+            return "en";
+        }
+        return _localizer.CurrentCultureCode;
+    }
+
     private async Task<ApiResult<AiActionProposalResponse>> ProposeExpense(
         Guid tenantId, Guid userId, string source, AiUiContext? uiContext,
         AiInterpretedAction parsed, string currency, CancellationToken ct)
     {
+        var culture = ResolvePromptCulture(source);
         if (parsed.Amount <= 0)
-            return ApiResult<AiActionProposalResponse>.Ok(Clarification("expense", _localizer.GetClarification("expense_amount")));
+            return ApiResult<AiActionProposalResponse>.Ok(Clarification("expense", _localizer.GetStringForCulture(culture, "clarification.expense_amount")));
 
+        var defaultCategory = culture == "vi" ? "Chi phí vận hành" : "Operating Expenses";
         var payload = new ActionPayload(
             Amount: parsed.Amount,
-            Category: string.IsNullOrWhiteSpace(parsed.Category) ? "Other" : parsed.Category.Trim(),
+            Category: string.IsNullOrWhiteSpace(parsed.Category) ? defaultCategory : parsed.Category.Trim(),
             Description: parsed.Notes);
-        var summary = _localizer.GetProposalSummary("expense", FormatAmount(parsed.Amount, currency), payload.Category);
+        var summary = _localizer.GetProposalSummaryForCulture(culture, "expense", FormatAmount(parsed.Amount, currency), payload.Category);
         return ApiResult<AiActionProposalResponse>.Ok(await PersistProposal(
             tenantId, userId, "expense", source, uiContext, payload, summary,
             new Dictionary<string, string?>

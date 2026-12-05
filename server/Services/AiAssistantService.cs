@@ -10,6 +10,7 @@ using Tenvora.Api.Common;
 using Tenvora.Api.Data;
 using Tenvora.Api.Domain.Entities;
 using Tenvora.Api.Dtos;
+using Tenvora.Api.Localization;
 using Tenvora.Api.Models;
 
 namespace Tenvora.Api.Services;
@@ -21,19 +22,22 @@ public class AiAssistantService : IAiAssistantService
     private readonly IConfiguration _config;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<AiAssistantService> _logger;
+    private readonly IAppLocalizer _localizer;
 
     public AiAssistantService(
         AppDbContext context,
         IBusinessService businessService,
         IConfiguration config,
         IHttpClientFactory httpClientFactory,
-        ILogger<AiAssistantService> logger)
+        ILogger<AiAssistantService> logger,
+        IAppLocalizer? localizer = null)
     {
         _context = context;
         _businessService = businessService;
         _config = config;
         _httpClientFactory = httpClientFactory;
         _logger = logger;
+        _localizer = localizer ?? new AppLocalizer();
     }
 
     public async Task<ApiResult<AiChatResponse>> ChatAsync(Guid tenantId, string message, AiUiContext? uiContext = null, CancellationToken ct = default)
@@ -325,7 +329,7 @@ Output JSON only.";
 
                 if (!string.IsNullOrWhiteSpace(rawJson))
                 {
-                    var parsed = ParseGeminiJsonResult(rawJson, currency, provider.DisplayName, provider.Model);
+                    var parsed = ParseGeminiJsonResult(rawJson, currency, ResolveIsVietnamese(text), provider.DisplayName, provider.Model);
                     if (parsed != null)
                     {
                         return ApiResult<AiParseRecordResponse>.Ok(parsed);
@@ -339,7 +343,7 @@ Output JSON only.";
         }
 
         // Local Resilient Fallback Parser
-        var fallbackParsed = ParseRecordLocally(text, currency);
+        var fallbackParsed = ParseRecordLocally(text, currency, ResolveIsVietnamese(text));
         return ApiResult<AiParseRecordResponse>.Ok(fallbackParsed);
     }
 
@@ -728,10 +732,23 @@ Output JSON only.";
                 .Any(token => token.Length >= 5 && word.Length >= 5 && token[..5] == word[..5]));
     }
 
+    private bool ResolveIsVietnamese(string text)
+    {
+        var lower = text.ToLowerInvariant();
+        if (IsLikelyVietnamese(lower)) return true;
+        if (IsLikelyEnglish(lower)) return false;
+        return _localizer.CurrentCultureCode == "vi";
+    }
+
     private static bool IsLikelyVietnamese(string text)
     {
         return Regex.IsMatch(text, "[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]")
-            || Regex.IsMatch(text, @"\b(hom nay|ban duoc|doanh thu|ai no|tien no|chi tieu|cua hang|toi|giup)\b");
+            || Regex.IsMatch(text, @"\b(hom nay|ban duoc|doanh thu|ai no|tien no|chi tieu|cua hang|toi|giup|tra no|tien dien|tien nuoc|tien xang|mua da|ban cho)\b");
+    }
+
+    private static bool IsLikelyEnglish(string text)
+    {
+        return Regex.IsMatch(text, @"\b(add|create|record|update|delete|void|expense|expenses|spent|spend|sale|sales|sell|sold|bought|purchase|paid|unpaid|today|week|month|profit|revenue|how|what|who|which|show|list|check|summary|customer|customers|product|products|supplier|suppliers|stock|inventory|debt|owe|owes|for|ice|rent|utilities|transport|fuel|supplies)\b");
     }
 
     private static bool IsMultipleProductRequest(string text)
@@ -886,7 +903,7 @@ Output JSON only.";
             : 1m;
     }
 
-    private static AiParseRecordResponse? ParseGeminiJsonResult(string json, string currency, string providerName = "Google Gemini", string modelName = "gemini-1.5-flash")
+    private static AiParseRecordResponse? ParseGeminiJsonResult(string json, string currency, bool isVietnamese = false, string providerName = "Google Gemini", string modelName = "gemini-1.5-flash")
     {
         try
         {
@@ -896,7 +913,8 @@ Output JSON only.";
             var summary = root.TryGetProperty("summary", out var sumEl) ? sumEl.GetString() ?? "" : "";
             var customerName = root.TryGetProperty("customerName", out var cEl) && cEl.ValueKind == JsonValueKind.String ? cEl.GetString() : null;
             var desc = root.TryGetProperty("description", out var dEl) && dEl.ValueKind == JsonValueKind.String ? dEl.GetString() : null;
-            var category = root.TryGetProperty("category", out var catEl) && catEl.ValueKind == JsonValueKind.String ? catEl.GetString() : "Chi phí vận hành";
+            var defaultCategory = isVietnamese ? "Chi phí vận hành" : "Operating Expenses";
+            var category = root.TryGetProperty("category", out var catEl) && catEl.ValueKind == JsonValueKind.String ? catEl.GetString() : defaultCategory;
 
             decimal totalAmount = 0;
             if (root.TryGetProperty("totalAmount", out var totEl) && totEl.TryGetDecimal(out var tVal)) totalAmount = tVal;
@@ -914,11 +932,11 @@ Output JSON only.";
             }
             else if (intent == "expense")
             {
-                expense = new AiExpenseExtraction(category ?? "Chi phí", totalAmount, desc);
+                expense = new AiExpenseExtraction(string.IsNullOrWhiteSpace(category) ? defaultCategory : category, totalAmount, desc);
             }
             else if (intent == "debt_payment")
             {
-                debtPayment = new AiPaymentExtraction(customerName ?? "Khách hàng", totalAmount, desc);
+                debtPayment = new AiPaymentExtraction(customerName ?? (isVietnamese ? "Khách hàng" : "Customer"), totalAmount, desc);
             }
 
             return new AiParseRecordResponse(intent, 0.95m, summary, sale, expense, debtPayment, providerName, modelName, false);
@@ -929,7 +947,7 @@ Output JSON only.";
         }
     }
 
-    private static AiParseRecordResponse ParseRecordLocally(string text, string currency)
+    private static AiParseRecordResponse ParseRecordLocally(string text, string currency, bool isVietnamese = false)
     {
         var lower = text.ToLowerInvariant();
         var amount = ExtractAmount(lower, currency);
@@ -942,8 +960,10 @@ Output JSON only.";
 
         if (isDebtPayment)
         {
-            var cust = ExtractCustomerName(text) ?? "Khách hàng";
-            var summary = $"{cust} trả {amount:N0} {currency} tiền nợ";
+            var cust = ExtractCustomerName(text) ?? (isVietnamese ? "Khách hàng" : "Customer");
+            var summary = isVietnamese
+                ? $"{cust} trả {amount:N0} {currency} tiền nợ"
+                : $"{cust} paid {amount:N0} {currency} toward debt";
             return new AiParseRecordResponse(
                 "debt_payment",
                 0.90m,
@@ -967,11 +987,17 @@ Output JSON only.";
 
         if (isExpense)
         {
-            var category = lower.Contains("điện") || lower.Contains("nước") ? "Tiện ích / Điện nước" :
-                           lower.Contains("xăng") ? "Đi lại / Xăng xe" :
-                           lower.Contains("đá") ? "Nguyên liệu / Nước đá" : "Chi phí vận hành";
+            var category = isVietnamese
+                ? (lower.Contains("điện") || lower.Contains("nước") ? "Tiện ích / Điện nước" :
+                   lower.Contains("xăng") ? "Đi lại / Xăng xe" :
+                   lower.Contains("đá") ? "Nguyên liệu / Nước đá" : "Chi phí vận hành")
+                : (Regex.IsMatch(lower, @"\b(electric|electricity|water|utilities|utility|internet)\b") ? "Utilities" :
+                   Regex.IsMatch(lower, @"\b(gas|fuel|petrol|transport|delivery|shipping)\b") ? "Transport & Fuel" :
+                   Regex.IsMatch(lower, @"\b(rent)\b") ? "Rent" : "Operating Expenses");
 
-            var summary = $"Khoản chi {amount:N0} {currency} ({category})";
+            var summary = isVietnamese
+                ? $"Khoản chi {amount:N0} {currency} ({category})"
+                : $"Expense of {amount:N0} {currency} ({category})";
             return new AiParseRecordResponse(
                 "expense",
                 0.90m,
@@ -986,7 +1012,7 @@ Output JSON only.";
         }
 
         // 3. Sale: "bán", "sold", or default with customer/item
-        var customerName = ExtractCustomerName(text) ?? "Khách lẻ";
+        var customerName = ExtractCustomerName(text) ?? (isVietnamese ? "Khách lẻ" : "Walk-in Customer");
         decimal debt = 0;
         var debtMatch = Regex.Match(lower, @"nợ\s+(\d+([.,]\d+)?\s*(k|ngàn|nghìn|tr|triệu)?)");
         if (debtMatch.Success)
@@ -995,9 +1021,13 @@ Output JSON only.";
         }
 
         var paidAmount = debt > 0 ? Math.Max(0, amount - debt) : amount;
-        var saleSummary = debt > 0
-            ? $"Bán cho {customerName} {amount:N0} {currency} (Đã thu: {paidAmount:N0} {currency}, Ghi nợ: {debt:N0} {currency})"
-            : $"Bán cho {customerName} {amount:N0} {currency} (Đã thu đủ tiền mặt)";
+        var saleSummary = isVietnamese
+            ? (debt > 0
+                ? $"Bán cho {customerName} {amount:N0} {currency} (Đã thu: {paidAmount:N0} {currency}, Ghi nợ: {debt:N0} {currency})"
+                : $"Bán cho {customerName} {amount:N0} {currency} (Đã thu đủ tiền mặt)")
+            : (debt > 0
+                ? $"Sale to {customerName} for {amount:N0} {currency} (Paid: {paidAmount:N0} {currency}, Credit: {debt:N0} {currency})"
+                : $"Sale to {customerName} for {amount:N0} {currency} (Paid in full)");
 
         return new AiParseRecordResponse(
             "sale",

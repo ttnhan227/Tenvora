@@ -318,9 +318,9 @@ export default function ProductsPage() {
 
         {/* Commercial & Inventory Intelligence KPI Banner */}
         {kpiMetrics && (
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="paper-card p-4 flex items-center justify-between">
-              <div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="paper-card p-4 flex items-center justify-between gap-3">
+              <div className="min-w-0">
                 <p className="text-xs font-medium text-muted-foreground">
                   {isVietnamese ? "Tổng định giá tồn kho (Giá vốn)" : "Inventory Valuation (Cost)"}
                 </p>
@@ -337,8 +337,8 @@ export default function ProductsPage() {
               </div>
             </div>
 
-            <div className="paper-card p-4 flex items-center justify-between">
-              <div>
+            <div className="paper-card p-4 flex items-center justify-between gap-3">
+              <div className="min-w-0">
                 <p className="text-xs font-medium text-muted-foreground">
                   {isVietnamese ? "Mặt hàng đang kinh doanh" : "Active Catalog"}
                 </p>
@@ -357,8 +357,8 @@ export default function ProductsPage() {
               </div>
             </div>
 
-            <div className="paper-card p-4 flex items-center justify-between">
-              <div>
+            <div className="paper-card p-4 flex items-center justify-between gap-3 sm:col-span-2 xl:col-span-1">
+              <div className="min-w-0">
                 <p className="text-xs font-medium text-muted-foreground">
                   {isVietnamese ? "Cảnh báo nhập hàng" : "Restock Alerts"}
                 </p>

@@ -43,7 +43,7 @@ apiClient.interceptors.request.use(
       }
     }
 
-    const currentLang = localStorage.getItem("tenvora_lang") || "vi";
+    const currentLang = localStorage.getItem("tenvora_lang") || "en";
     if (config.headers) {
       config.headers["Accept-Language"] = currentLang;
     }

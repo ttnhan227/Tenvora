@@ -317,4 +317,150 @@ public sealed class QaFixRegressionTests
         Assert.Equal("Tenvora Local Agent", result.Data.Provider);
         Assert.False(string.IsNullOrWhiteSpace(result.Data.Reply));
     }
+
+    [Fact]
+    public async Task AgentChat_EnglishExpensePrompt_UsesEnglishSummaryAndCategory()
+    {
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase($"tenvora_agent_en_expense_{Guid.NewGuid():N}").Options);
+
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        db.Tenants.Add(new Tenant
+        {
+            Id = tenantId,
+            CompanyName = "English Cafe",
+            ApiKey = "en-key",
+            BaseCurrency = "VND",
+            PlanType = "Business",
+            Status = "Active"
+        });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>()).Build();
+        var httpContextAccessor = new Microsoft.AspNetCore.Http.HttpContextAccessor
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext()
+        };
+        httpContextAccessor.HttpContext.Request.Headers["Accept-Language"] = "en";
+        var localizer = new AppLocalizer(httpContextAccessor);
+
+        var business = new BusinessService(db);
+        var factory = new FailingHttpFactory((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
+        var assistant = new AiAssistantService(db, business, config, factory, NullLogger<AiAssistantService>.Instance, localizer);
+        var actions = new AiActionService(db, assistant, business, httpContextAccessor, localizer: localizer);
+        var agent = new AiAgentService(db, business, actions, config, factory, NullLogger<AiAgentService>.Instance, localizer);
+
+        var result = await agent.AgentChatAsync(
+            tenantId,
+            userId,
+            new AiAgentChatRequest("Add expense 15000 for ice"),
+            ct: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.NotNull(result.Data);
+        Assert.NotNull(result.Data!.Proposal);
+        Assert.Equal("expense", result.Data.Proposal!.Intent);
+        Assert.Equal("Operating Expenses", result.Data.Proposal.Details["Category"]);
+        Assert.DoesNotContain("Chi phí vận hành", result.Data.Proposal.Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Operating Expenses", result.Data.Proposal.Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("prepared", result.Data.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Chi phí vận hành", result.Data.Reply, StringComparison.OrdinalIgnoreCase);
+        // Tool call summary must not duplicate the full markdown reply
+        Assert.NotNull(result.Data.ToolCalls);
+        Assert.All(result.Data.ToolCalls!, tc => Assert.NotEqual(result.Data.Reply, tc.Summary));
+    }
+
+    [Fact]
+    public async Task AgentChat_EnglishSalesQuestion_ReturnsEnglishSummary()
+    {
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase($"tenvora_agent_en_sales_{Guid.NewGuid():N}").Options);
+
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        db.Tenants.Add(new Tenant
+        {
+            Id = tenantId,
+            CompanyName = "English Cafe",
+            ApiKey = "en-sales-key",
+            BaseCurrency = "VND",
+            PlanType = "Business",
+            Status = "Active"
+        });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>()).Build();
+        var httpContextAccessor = new Microsoft.AspNetCore.Http.HttpContextAccessor
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext()
+        };
+        httpContextAccessor.HttpContext.Request.Headers["Accept-Language"] = "en";
+        var localizer = new AppLocalizer(httpContextAccessor);
+
+        var business = new BusinessService(db);
+        var factory = new FailingHttpFactory((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
+        var assistant = new AiAssistantService(db, business, config, factory, NullLogger<AiAssistantService>.Instance, localizer);
+        var actions = new AiActionService(db, assistant, business, httpContextAccessor, localizer: localizer);
+        var agent = new AiAgentService(db, business, actions, config, factory, NullLogger<AiAgentService>.Instance, localizer);
+
+        var result = await agent.AgentChatAsync(
+            tenantId,
+            userId,
+            new AiAgentChatRequest("How much did I sell today?"),
+            ct: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.NotNull(result.Data);
+        Assert.Contains("Records for today", result.Data!.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Sales:", result.Data.Reply, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Sổ sách", result.Data.Reply, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task AgentChat_VietnameseExpensePrompt_PreservesVietnameseSummaryAndCategory()
+    {
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase($"tenvora_agent_vi_expense_{Guid.NewGuid():N}").Options);
+
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        db.Tenants.Add(new Tenant
+        {
+            Id = tenantId,
+            CompanyName = "Quán Cà Phê",
+            ApiKey = "vi-key",
+            BaseCurrency = "VND",
+            PlanType = "Business",
+            Status = "Active"
+        });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>()).Build();
+        var httpContextAccessor = new Microsoft.AspNetCore.Http.HttpContextAccessor
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext()
+        };
+        httpContextAccessor.HttpContext.Request.Headers["Accept-Language"] = "vi";
+        var localizer = new AppLocalizer(httpContextAccessor);
+
+        var business = new BusinessService(db);
+        var factory = new FailingHttpFactory((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
+        var assistant = new AiAssistantService(db, business, config, factory, NullLogger<AiAssistantService>.Instance, localizer);
+        var actions = new AiActionService(db, assistant, business, httpContextAccessor, localizer: localizer);
+        var agent = new AiAgentService(db, business, actions, config, factory, NullLogger<AiAgentService>.Instance, localizer);
+
+        var result = await agent.AgentChatAsync(
+            tenantId,
+            userId,
+            new AiAgentChatRequest("Chi 15000 tiền mua đá"),
+            ct: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.NotNull(result.Data);
+        Assert.NotNull(result.Data!.Proposal);
+        Assert.Equal("expense", result.Data.Proposal!.Intent);
+        Assert.Equal("Nguyên liệu / Nước đá", result.Data.Proposal.Details["Category"]);
+        Assert.Contains("Ghi khoản chi", result.Data.Proposal.Summary, StringComparison.OrdinalIgnoreCase);
+    }
 }

@@ -72,7 +72,7 @@ describe("Language & App Settings", () => {
     expect(screen.getByTestId("greeting").textContent).toBe("Home");
   });
 
-  it("LanguageToggle switches between English and Vietnamese on click", () => {
+  it("LanguageToggle displays active language and switches across all 7 supported languages", () => {
     render(
       <LanguageProvider>
         <LanguageToggle />
@@ -83,13 +83,22 @@ describe("Language & App Settings", () => {
     // Initial state is English
     expect(screen.getByTestId("lang").textContent).toBe("en");
 
-    // Click toggle button
-    const toggleBtn = screen.getByRole("button", { name: /chuyển sang tiếng việt/i });
+    // Open language menu and select Vietnamese
+    const toggleBtn = screen.getByRole("button", { name: /change language \(en\)/i });
     fireEvent.click(toggleBtn);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /tiếng việt/i }));
 
     expect(screen.getByTestId("lang").textContent).toBe("vi");
     expect(screen.getByTestId("is-vi").textContent).toBe("yes");
     expect(screen.getByTestId("greeting").textContent).toBe("Trang chủ");
+
+    // Reopen menu and switch to Spanish
+    fireEvent.click(screen.getByRole("button", { name: /change language \(vi\)/i }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /español/i }));
+
+    expect(screen.getByTestId("lang").textContent).toBe("es");
+    expect(screen.getByTestId("is-vi").textContent).toBe("no");
+    expect(screen.getByRole("button", { name: /change language \(es\)/i })).toBeInTheDocument();
   });
 
   it("SettingsPage renders tabs and allows updating store profile", async () => {
