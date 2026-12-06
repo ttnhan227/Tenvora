@@ -11,7 +11,7 @@ public sealed class Purchase
     [MaxLength(50)] public string PurchaseNumber { get; set; } = default!;
     [MaxLength(3)] public string Currency { get; set; } = "USD";
     [Column(TypeName = "numeric(18,4)")] public decimal TotalAmount { get; set; }
-    [MaxLength(20)] public string Status { get; set; } = "Posted";
+    [MaxLength(20)] public string Status { get; set; } = PurchaseStatuses.Posted;
     [MaxLength(1000)] public string? Notes { get; set; }
     public string? InvoiceImageDataUrl { get; set; }
     [MaxLength(64)] public string? DocumentHash { get; set; }
@@ -25,6 +25,12 @@ public sealed class Purchase
     public Supplier? Supplier { get; set; }
     public ICollection<PurchaseItem> Items { get; set; } = new List<PurchaseItem>();
     public ICollection<PurchasePayment> Payments { get; set; } = new List<PurchasePayment>();
+}
+
+public static class PurchaseStatuses
+{
+    public const string Posted = "Posted";
+    public const string Voided = "Voided";
 }
 
 public sealed class PurchaseItem

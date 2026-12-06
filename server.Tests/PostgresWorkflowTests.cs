@@ -600,4 +600,87 @@ public sealed class PostgresWorkflowTests
         var resetTimeout = (string?)await afterCmd.ExecuteScalarAsync(ct);
         Assert.NotEqual("5s", resetTimeout);
     }
+
+    [PostgresFact]
+    public async Task ConcurrentAccountPaymentAllocation_PreventsOverpaymentAndReplaysIdempotentlyUnderFailClosedRls()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var fixture = new Database();
+        await fixture.Initialize();
+        var (tenantId, customerId, _) = await Seed(fixture);
+
+        Guid supplierId;
+        await using (var setupDb = fixture.Open())
+        {
+            await setupDb.Database.ExecuteSqlRawAsync(@"
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tenvora_app_user') THEN
+                        CREATE ROLE tenvora_app_user;
+                    END IF;
+                    GRANT USAGE ON SCHEMA public TO tenvora_app_user;
+                    GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO tenvora_app_user;
+                END $$;", ct);
+
+            var service = new BusinessService(setupDb);
+            var product = (await service.CreateProductAsync(tenantId, new("FIFO PG Item", null, "unit", 50m, null))).Data!;
+            // Seed already created 100m sale; add a second 50m sale -> 150m AR total
+            var sale2 = await service.CreateSaleAsync(tenantId, "pg-fifo-sale-2", new(customerId, [new(product.Id, 1m, 50m)]));
+            Assert.True(sale2.Success, sale2.Message);
+
+            supplierId = (await service.CreateSupplierAsync(tenantId, new("FIFO PG Supplier", null, null, null, null))).Data!.Id;
+            var purch1 = await service.CreatePurchaseAsync(tenantId, "pg-fifo-purch-1", new(supplierId, [new("Mat A", "unit", 1m, 100m)]));
+            var purch2 = await service.CreatePurchaseAsync(tenantId, "pg-fifo-purch-2", new(supplierId, [new("Mat B", "unit", 1m, 50m)]));
+            Assert.True(purch1.Success, purch1.Message);
+            Assert.True(purch2.Success, purch2.Message);
+        }
+
+        async Task<bool> RunUnderTenantRlsAsync(Func<BusinessService, Task<bool>> action)
+        {
+            await using var db = fixture.Open();
+            await db.Database.OpenConnectionAsync(ct);
+            try
+            {
+                await db.Database.ExecuteSqlRawAsync("SET ROLE tenvora_app_user", ct);
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('app.current_tenant_id', {tenantId.ToString()}, false)", ct);
+                return await action(new BusinessService(db));
+            }
+            finally
+            {
+                await db.Database.ExecuteSqlRawAsync("SELECT set_config('app.current_tenant_id', '', false)", CancellationToken.None);
+                await db.Database.ExecuteSqlRawAsync("RESET ROLE", CancellationToken.None);
+                await db.Database.CloseConnectionAsync();
+            }
+        }
+
+        // Competing 120m AR account payments against 150m total -> only 1 can succeed (240m would overpay)
+        var arCompeting = await Task.WhenAll(
+            RunUnderTenantRlsAsync(async svc => (await svc.RecordCustomerAccountPaymentAsync(tenantId, customerId, "pg-ar-a", new(120m, "Cash"))).Success),
+            RunUnderTenantRlsAsync(async svc => (await svc.RecordCustomerAccountPaymentAsync(tenantId, customerId, "pg-ar-b", new(120m, "Cash"))).Success));
+        Assert.Single(arCompeting, ok => ok);
+
+        var winningArKey = arCompeting[0] ? "pg-ar-a" : "pg-ar-b";
+        var arReplays = await Task.WhenAll(
+            RunUnderTenantRlsAsync(async svc => (await svc.RecordCustomerAccountPaymentAsync(tenantId, customerId, winningArKey, new(120m, "Cash"))).Success),
+            RunUnderTenantRlsAsync(async svc => (await svc.RecordCustomerAccountPaymentAsync(tenantId, customerId, winningArKey, new(120m, "Cash"))).Success));
+        Assert.All(arReplays, Assert.True);
+
+        // Competing 120m AP account payments against 150m total -> only 1 can succeed
+        var apCompeting = await Task.WhenAll(
+            RunUnderTenantRlsAsync(async svc => (await svc.RecordSupplierAccountPaymentAsync(tenantId, supplierId, "pg-ap-a", new(120m, "Cash"))).Success),
+            RunUnderTenantRlsAsync(async svc => (await svc.RecordSupplierAccountPaymentAsync(tenantId, supplierId, "pg-ap-b", new(120m, "Cash"))).Success));
+        Assert.Single(apCompeting, ok => ok);
+
+        var winningApKey = apCompeting[0] ? "pg-ap-a" : "pg-ap-b";
+        var apReplays = await Task.WhenAll(
+            RunUnderTenantRlsAsync(async svc => (await svc.RecordSupplierAccountPaymentAsync(tenantId, supplierId, winningApKey, new(120m, "Cash"))).Success),
+            RunUnderTenantRlsAsync(async svc => (await svc.RecordSupplierAccountPaymentAsync(tenantId, supplierId, winningApKey, new(120m, "Cash"))).Success));
+        Assert.All(apReplays, Assert.True);
+
+        await using var checkDb = fixture.Open();
+        Assert.Equal(120m, await checkDb.BusinessPayments.Where(p => p.TenantId == tenantId).SumAsync(p => p.Amount, ct));
+        Assert.Equal(2, await checkDb.BusinessPayments.CountAsync(p => p.TenantId == tenantId, ct));
+        Assert.Equal(120m, await checkDb.PurchasePayments.Where(p => p.TenantId == tenantId).SumAsync(p => p.Amount, ct));
+        Assert.Equal(2, await checkDb.PurchasePayments.CountAsync(p => p.TenantId == tenantId, ct));
+    }
 }

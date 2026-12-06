@@ -142,7 +142,7 @@ public sealed partial class BusinessService
         var next = await db.Purchases.CountAsync(p => p.TenantId == tenantId && p.PurchasedAt >= dayStart && p.PurchasedAt < dayStart.AddDays(1)) + 1;
         var dueDate = request.DueDate ?? (supplier.PaymentTermsDays.HasValue ? purchasedAt.AddDays(supplier.PaymentTermsDays.Value) : (DateTime?)null);
         var purchase = new Purchase { Id = Guid.NewGuid(), TenantId = tenantId, SupplierId = supplier.Id,
-            PurchaseNumber = $"PUR-{purchasedAt:yyyyMMdd}-{next:D4}", Currency = await Currency(tenantId), Status = "Posted",
+            PurchaseNumber = $"PUR-{purchasedAt:yyyyMMdd}-{next:D4}", Currency = await Currency(tenantId), Status = PurchaseStatuses.Posted,
             Notes = Clean(request.Notes), InvoiceImageDataUrl = invoiceImage, IdempotencyKey = idempotencyKey, RequestHash = requestHash,
             DueDate = dueDate,
             PurchasedAt = purchasedAt, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow, Supplier = supplier };
@@ -199,7 +199,7 @@ public sealed partial class BusinessService
         }
         var purchase = await FindPurchase(tenantId, purchaseId, false);
         if (purchase == null) return ApiResult<PurchaseDto>.Fail("Purchase not found.");
-        if (purchase.Status != "Posted") return ApiResult<PurchaseDto>.Fail("This purchase cannot receive payments.");
+        if (purchase.Status != PurchaseStatuses.Posted) return ApiResult<PurchaseDto>.Fail("This purchase cannot receive payments.");
         var activePayments = purchase.Payments.Where(p => !p.IsReversed).ToList();
         var remaining = Money(purchase.TotalAmount - activePayments.Sum(p => p.Amount));
         if (request.Amount <= 0 || request.Amount > remaining || Scale(request.Amount) > 4)
@@ -244,7 +244,7 @@ public sealed partial class BusinessService
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
         var purchase = await FindPurchase(tenantId, purchaseId, false);
         if (purchase == null) return ApiResult<PurchaseDto>.Fail("Purchase not found.");
-        if (purchase.Status == "Voided") return ApiResult<PurchaseDto>.Ok(MapPurchase(purchase));
+        if (purchase.Status == PurchaseStatuses.Voided) return ApiResult<PurchaseDto>.Ok(MapPurchase(purchase));
 
         var activePayments = purchase.Payments.Where(p => !p.IsReversed).ToList();
         if (activePayments.Count > 0)
@@ -292,7 +292,7 @@ public sealed partial class BusinessService
             }
         }
 
-        purchase.Status = "Voided";
+        purchase.Status = PurchaseStatuses.Voided;
         purchase.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
         if (write != null) await write.CommitAsync();
@@ -425,7 +425,7 @@ public sealed partial class BusinessService
         var currency = await Currency(tenantId);
         var sales = await db.Sales.AsNoTracking().Where(s => s.TenantId == tenantId && s.Status == SaleStatuses.Posted)
             .Include(s => s.Customer).Include(s => s.Items).Include(s => s.Payments).ToListAsync();
-        var purchases = await db.Purchases.AsNoTracking().Where(p => p.TenantId == tenantId && p.Status == "Posted")
+        var purchases = await db.Purchases.AsNoTracking().Where(p => p.TenantId == tenantId && p.Status == PurchaseStatuses.Posted)
             .Include(p => p.Supplier).Include(p => p.Payments).ToListAsync();
         var expenses = await db.BusinessExpenses.AsNoTracking().Where(e => e.TenantId == tenantId).ToListAsync();
 
@@ -490,140 +490,21 @@ public sealed partial class BusinessService
             .Include(p => p.Supplier).Include(p => p.Items).Include(p => p.Payments).AsQueryable();
         return await (noTracking ? query.AsNoTracking() : query).FirstOrDefaultAsync();
     }
-    private static SupplierDto MapSupplier(Supplier s, string currency) => MapDashboardSupplier(s, s.Purchases.Where(p => p.Status == "Posted").ToList(), currency);
+    private static SupplierDto MapSupplier(Supplier s, string currency) => MapDashboardSupplier(s, s.Purchases.Where(p => p.Status == PurchaseStatuses.Posted).ToList(), currency);
     private static SupplierDto MapDashboardSupplier(Supplier s, List<Purchase> purchases, string currency)
     { var total = Money(purchases.Sum(p => p.TotalAmount)); var paid = Money(purchases.SelectMany(p => p.Payments.Where(p => !p.IsReversed)).Sum(p => p.Amount)); return new(s.Id, s.Name, s.Phone, s.Email, s.Address, s.Notes, s.Status, currency, total, paid, Money(total - paid), purchases.Count, s.CreatedAt, s.PaymentTermsDays); }
     private static BusinessCustomerDto MapDashboardCustomer(Customer c, List<Sale> sales, string currency)
     { var total = Money(sales.Sum(s => s.TotalAmount)); var paid = Money(sales.SelectMany(s => s.Payments.Where(p => !p.IsReversed)).Sum(p => p.Amount)); return new(c.Id, c.Name, c.Phone, c.Email, c.Address, c.Notes, c.Status, currency, total, paid, Money(total - paid), sales.Count, c.CreatedAt); }
     private static PurchaseDto MapPurchase(Purchase p)
-    { var paid = Money(p.Payments.Where(x => !x.IsReversed).Sum(x => x.Amount)); var balance = p.Status == "Voided" ? 0m : Money(p.TotalAmount - paid); return new(p.Id, p.PurchaseNumber, p.SupplierId, p.Supplier?.Name ?? "Supplier", p.Currency, p.TotalAmount, paid, balance, p.Status == "Voided" ? "Voided" : balance == 0 ? "Paid" : paid > 0 ? "Partially paid" : "Unpaid", p.Status, p.Notes, p.PurchasedAt, p.CreatedAt, p.Items.Select(i => new PurchaseItemDto(i.Id, i.ProductId, i.Description, i.Unit, i.Quantity, i.UnitCost, i.LineTotal)).ToList(), p.Payments.OrderByDescending(x => x.PaidAt).Select(x => new PurchasePaymentDto(x.Id, x.PurchaseId, p.PurchaseNumber, x.SupplierId, x.Amount, x.Currency, x.Method, x.Reference, x.Notes, x.PaidAt, x.IsReversed, x.ReversedAt, x.ReversalReason)).ToList(), p.InvoiceImageDataUrl, p.DueDate); }
+    { var paid = Money(p.Payments.Where(x => !x.IsReversed).Sum(x => x.Amount)); var balance = p.Status == PurchaseStatuses.Voided ? 0m : Money(p.TotalAmount - paid); return new(p.Id, p.PurchaseNumber, p.SupplierId, p.Supplier?.Name ?? "Supplier", p.Currency, p.TotalAmount, paid, balance, p.Status == PurchaseStatuses.Voided ? PurchaseStatuses.Voided : balance == 0 ? "Paid" : paid > 0 ? "Partially paid" : "Unpaid", p.Status, p.Notes, p.PurchasedAt, p.CreatedAt, p.Items.Select(i => new PurchaseItemDto(i.Id, i.ProductId, i.Description, i.Unit, i.Quantity, i.UnitCost, i.LineTotal)).ToList(), p.Payments.OrderByDescending(x => x.PaidAt).Select(x => new PurchasePaymentDto(x.Id, x.PurchaseId, p.PurchaseNumber, x.SupplierId, x.Amount, x.Currency, x.Method, x.Reference, x.Notes, x.PaidAt, x.IsReversed, x.ReversedAt, x.ReversalReason)).ToList(), p.InvoiceImageDataUrl, p.DueDate); }
     private static BusinessExpenseDto MapExpense(BusinessExpense e) => new(e.Id, e.Category, e.Amount, e.Currency, e.Description, e.ExpenseDate, e.CreatedAt, e.ReceiptImageDataUrl);
 
-    public async Task<ApiResult<SupplierAccountPaymentResultDto>> RecordSupplierAccountPaymentAsync(
+    public Task<ApiResult<SupplierAccountPaymentResultDto>> RecordSupplierAccountPaymentAsync(
         Guid tenantId, Guid supplierId, string idempotencyKey, RecordSupplierAccountPaymentRequest request)
     {
-        var keyError = ValidateKey(idempotencyKey);
-        if (keyError != null) return ApiResult<SupplierAccountPaymentResultDto>.Fail(keyError);
-        if (request.Amount <= 0 || Scale(request.Amount) > 4)
-            return ApiResult<SupplierAccountPaymentResultDto>.Fail("Payment amount must be positive with at most four decimal places.");
-
         var requestHash = Hash(new { supplierId, request.Amount, request.Method, request.Reference, request.Notes, request.PaidAt });
-        await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
-
-        var prefix = $"{idempotencyKey}:";
-        var candidatePayments = await db.PurchasePayments.AsNoTracking()
-            .Where(p => p.TenantId == tenantId
-                && p.IdempotencyKey != null
-                && (p.IdempotencyKey == idempotencyKey || p.IdempotencyKey.StartsWith(prefix)))
-            .OrderBy(p => p.IdempotencyKey)
-            .ToListAsync();
-
-        var existingPayments = candidatePayments
-            .Where(p => IsAccountPaymentAllocationKey(p.IdempotencyKey, idempotencyKey))
-            .ToList();
-
-        if (existingPayments.Count > 0)
-        {
-            if (existingPayments.Any(p => p.SupplierId != supplierId || p.RequestHash != requestHash))
-                return ApiResult<SupplierAccountPaymentResultDto>.Fail("This idempotency key was already used for a different payment.");
-
-            var purchaseIds = existingPayments.Select(p => p.PurchaseId).Distinct().ToList();
-            var replayPurchases = await db.Purchases.AsNoTracking()
-                .Where(p => p.TenantId == tenantId && purchaseIds.Contains(p.Id))
-                .Include(p => p.Supplier)
-                .Include(p => p.Items)
-                .Include(p => p.Payments)
-                .OrderBy(p => p.PurchasedAt).ThenBy(p => p.CreatedAt)
-                .ToListAsync();
-
-            var allSupplierPurchases = await db.Purchases.AsNoTracking()
-                .Where(p => p.TenantId == tenantId && p.SupplierId == supplierId && p.Status == "Posted")
-                .Include(p => p.Payments)
-                .ToListAsync();
-
-            var totalAllocated = Money(existingPayments.Sum(p => p.Amount));
-            var remainingBalance = Money(allSupplierPurchases.Sum(p => p.TotalAmount - p.Payments.Where(x => !x.IsReversed).Sum(x => x.Amount)));
-
-            if (write != null) await write.CommitAsync();
-
-            return ApiResult<SupplierAccountPaymentResultDto>.Ok(new(
-                TotalAmountPaid: Money(request.Amount),
-                TotalAllocated: totalAllocated,
-                RemainingBalance: remainingBalance,
-                AffectedPurchases: replayPurchases.Select(MapPurchase).ToList()
-            ));
-        }
-
-        var supplier = await db.Suppliers.FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Id == supplierId && s.Status == "Active");
-        if (supplier == null) return ApiResult<SupplierAccountPaymentResultDto>.Fail("Supplier not found.");
-
-        var openPurchases = await db.Purchases
-            .Where(p => p.TenantId == tenantId && p.SupplierId == supplierId && p.Status == "Posted")
-            .Include(p => p.Supplier)
-            .Include(p => p.Items)
-            .Include(p => p.Payments)
-            .OrderBy(p => p.PurchasedAt)
-            .ThenBy(p => p.CreatedAt)
-            .ToListAsync();
-
-        var unpaidPurchases = openPurchases.Where(p => Money(p.TotalAmount - p.Payments.Where(x => !x.IsReversed).Sum(x => x.Amount)) > 0).ToList();
-        var totalOutstanding = Money(unpaidPurchases.Sum(p => p.TotalAmount - p.Payments.Where(x => !x.IsReversed).Sum(x => x.Amount)));
-        if (totalOutstanding <= 0)
-            return ApiResult<SupplierAccountPaymentResultDto>.Fail("Supplier does not have any outstanding balance.");
-
-        if (request.Amount > totalOutstanding)
-            return ApiResult<SupplierAccountPaymentResultDto>.Fail($"Payment amount cannot exceed the total outstanding balance of {totalOutstanding}.");
-
-        var remainingToAllocate = Money(request.Amount);
-        var paidAt = Utc(request.PaidAt ?? DateTime.UtcNow);
-        var affectedPurchases = new List<PurchaseDto>();
-        var paymentIndex = 1;
-
-        foreach (var purchase in unpaidPurchases)
-        {
-            if (remainingToAllocate <= 0) break;
-
-            var purchasePaid = Money(purchase.Payments.Where(x => !x.IsReversed).Sum(x => x.Amount));
-            var purchaseRemaining = Money(purchase.TotalAmount - purchasePaid);
-            var paymentPortion = Math.Min(remainingToAllocate, purchaseRemaining);
-
-            var payment = new PurchasePayment
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                PurchaseId = purchase.Id,
-                SupplierId = supplier.Id,
-                Amount = Money(paymentPortion),
-                Currency = purchase.Currency,
-                Method = NormalizeMethod(request.Method),
-                Reference = Clean(request.Reference) ?? $"Account Payment ({purchase.PurchaseNumber})",
-                Notes = Clean(request.Notes),
-                IdempotencyKey = $"{idempotencyKey}:{paymentIndex++}",
-                RequestHash = requestHash,
-                PaidAt = paidAt,
-                CreatedAt = DateTime.UtcNow,
-                Supplier = supplier,
-                Purchase = purchase
-            };
-
-            purchase.Payments.Add(payment);
-            db.PurchasePayments.Add(payment);
-            purchase.UpdatedAt = DateTime.UtcNow;
-
-            remainingToAllocate = Money(remainingToAllocate - paymentPortion);
-            affectedPurchases.Add(MapPurchase(purchase));
-        }
-
-        await db.SaveChangesAsync();
-        if (write != null) await write.CommitAsync();
-
-        var newTotalOutstanding = Money(totalOutstanding - request.Amount);
-        return ApiResult<SupplierAccountPaymentResultDto>.Ok(new(
-            TotalAmountPaid: Money(request.Amount),
-            TotalAllocated: Money(request.Amount - remainingToAllocate),
-            RemainingBalance: newTotalOutstanding,
-            AffectedPurchases: affectedPurchases
-        ));
+        return AccountPaymentAllocator.AllocateSupplierPaymentAsync(
+            db, tenantId, supplierId, idempotencyKey, requestHash, request, MapPurchase);
     }
 
     public async Task<ApiResult<List<string>>> GetDistinctProductUnitsAsync(Guid tenantId)
@@ -725,7 +606,7 @@ public sealed partial class BusinessService
         // 4. Supplier bills due or overdue (Posted purchases with outstanding balance and DueDate <= now + 3 days)
         var cutoff = now.AddDays(3);
         var openPurchases = await db.Purchases.AsNoTracking()
-            .Where(p => p.TenantId == tenantId && p.Status == "Posted")
+            .Where(p => p.TenantId == tenantId && p.Status == PurchaseStatuses.Posted)
             .Include(p => p.Supplier)
             .Include(p => p.Payments)
             .ToListAsync();
@@ -929,7 +810,7 @@ public sealed partial class BusinessService
         // 3. Projected cash shortfall or health check (Cash collected this week vs. bills due in 7 days)
         var sevenDaysForward = now.AddDays(7);
         var upcomingPurchases = await db.Purchases.AsNoTracking()
-            .Where(p => p.TenantId == tenantId && p.Status == "Posted")
+            .Where(p => p.TenantId == tenantId && p.Status == PurchaseStatuses.Posted)
             .Include(p => p.Payments)
             .ToListAsync();
 
@@ -1151,7 +1032,7 @@ public sealed partial class BusinessService
         {
             var item = await db.PurchaseItems.AsNoTracking()
                 .Include(pi => pi.Purchase)
-                .Where(pi => pi.TenantId == tenantId && pi.ProductId == productId && pi.Purchase.SupplierId == supplierId.Value && pi.Purchase.Status != "Voided")
+                .Where(pi => pi.TenantId == tenantId && pi.ProductId == productId && pi.Purchase.SupplierId == supplierId.Value && pi.Purchase.Status != PurchaseStatuses.Voided)
                 .OrderByDescending(pi => pi.Purchase.PurchasedAt)
                 .FirstOrDefaultAsync(ct);
 
@@ -1163,7 +1044,7 @@ public sealed partial class BusinessService
         {
             var lastGeneralItem = await db.PurchaseItems.AsNoTracking()
                 .Include(pi => pi.Purchase)
-                .Where(pi => pi.TenantId == tenantId && pi.ProductId == productId && pi.Purchase.Status != "Voided")
+                .Where(pi => pi.TenantId == tenantId && pi.ProductId == productId && pi.Purchase.Status != PurchaseStatuses.Voided)
                 .OrderByDescending(pi => pi.Purchase.PurchasedAt)
                 .FirstOrDefaultAsync(ct);
 
@@ -1175,7 +1056,7 @@ public sealed partial class BusinessService
 
         var usualSupplierGroup = await db.PurchaseItems.AsNoTracking()
             .Include(pi => pi.Purchase)
-            .Where(pi => pi.TenantId == tenantId && pi.ProductId == productId && pi.Purchase.Status != "Voided")
+            .Where(pi => pi.TenantId == tenantId && pi.ProductId == productId && pi.Purchase.Status != PurchaseStatuses.Voided)
             .GroupBy(pi => pi.Purchase.SupplierId)
             .OrderByDescending(g => g.Count())
             .Select(g => g.Key)

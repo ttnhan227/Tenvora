@@ -327,147 +327,12 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
         return ApiResult<SaleSummaryDto>.Ok(MapSale(sale));
     }
 
-    public async Task<ApiResult<CustomerAccountPaymentResultDto>> RecordCustomerAccountPaymentAsync(
+    public Task<ApiResult<CustomerAccountPaymentResultDto>> RecordCustomerAccountPaymentAsync(
         Guid tenantId, Guid customerId, string idempotencyKey, RecordCustomerAccountPaymentRequest request)
     {
-        var keyError = ValidateKey(idempotencyKey);
-        if (keyError != null) return ApiResult<CustomerAccountPaymentResultDto>.Fail(keyError);
-        if (request.Amount <= 0 || Scale(request.Amount) > 4)
-            return ApiResult<CustomerAccountPaymentResultDto>.Fail("Payment amount must be positive with at most four decimal places.");
-
         var requestHash = Hash(new { customerId, request.Amount, request.Method, request.Reference, request.Notes, request.PaidAt });
-        await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
-
-        var prefix = $"{idempotencyKey}:";
-        var candidatePayments = await db.BusinessPayments.AsNoTracking()
-            .Where(p => p.TenantId == tenantId
-                && p.IdempotencyKey != null
-                && (p.IdempotencyKey == idempotencyKey || p.IdempotencyKey.StartsWith(prefix)))
-            .OrderBy(p => p.IdempotencyKey)
-            .ToListAsync();
-
-        var existingPayments = candidatePayments
-            .Where(p => IsAccountPaymentAllocationKey(p.IdempotencyKey, idempotencyKey))
-            .ToList();
-
-        if (existingPayments.Count > 0)
-        {
-            if (existingPayments.Any(p => p.CustomerId != customerId || p.RequestHash != requestHash))
-                return ApiResult<CustomerAccountPaymentResultDto>.Fail("This idempotency key was already used for a different payment.");
-
-            var saleIds = existingPayments.Select(p => p.SaleId).Distinct().ToList();
-            var replaySales = await db.Sales.AsNoTracking()
-                .Where(s => s.TenantId == tenantId && saleIds.Contains(s.Id))
-                .Include(s => s.Customer)
-                .Include(s => s.Items)
-                .Include(s => s.Payments)
-                .OrderBy(s => s.SoldAt).ThenBy(s => s.CreatedAt)
-                .ToListAsync();
-
-            var allCustomerSales = await db.Sales.AsNoTracking()
-                .Where(s => s.TenantId == tenantId && s.CustomerId == customerId && s.Status == SaleStatuses.Posted)
-                .Include(s => s.Payments)
-                .ToListAsync();
-
-            var totalAllocated = Money(existingPayments.Sum(p => p.Amount));
-            var remainingBalance = Money(allCustomerSales.Sum(s => s.TotalAmount - s.Payments.Where(p => !p.IsReversed).Sum(p => p.Amount)));
-
-            if (write != null) await write.CommitAsync();
-
-            return ApiResult<CustomerAccountPaymentResultDto>.Ok(new(
-                TotalAmountPaid: Money(request.Amount),
-                TotalAllocated: totalAllocated,
-                RemainingBalance: remainingBalance,
-                AffectedSales: replaySales.Select(MapSale).ToList()
-            ));
-        }
-
-        var customer = await db.Customers.FirstOrDefaultAsync(c => c.TenantId == tenantId && c.Id == customerId && c.Status == "Active");
-        if (customer == null) return ApiResult<CustomerAccountPaymentResultDto>.Fail("Customer not found.");
-
-        var openSales = await db.Sales
-            .Where(s => s.TenantId == tenantId && s.CustomerId == customerId && s.Status == SaleStatuses.Posted)
-            .Include(s => s.Customer)
-            .Include(s => s.Items)
-            .Include(s => s.Payments)
-            .OrderBy(s => s.SoldAt)
-            .ThenBy(s => s.CreatedAt)
-            .ToListAsync();
-
-        var unpaidSales = openSales.Where(s => Money(s.TotalAmount - s.Payments.Where(p => !p.IsReversed).Sum(p => p.Amount)) > 0).ToList();
-        var totalOutstanding = Money(unpaidSales.Sum(s => s.TotalAmount - s.Payments.Where(p => !p.IsReversed).Sum(p => p.Amount)));
-        if (totalOutstanding <= 0)
-            return ApiResult<CustomerAccountPaymentResultDto>.Fail("Customer does not have any outstanding balance.");
-
-        if (request.Amount > totalOutstanding)
-            return ApiResult<CustomerAccountPaymentResultDto>.Fail($"Payment amount cannot exceed the total outstanding balance of {totalOutstanding}.");
-
-        var remainingToAllocate = Money(request.Amount);
-        var paidAt = Utc(request.PaidAt ?? DateTime.UtcNow);
-        var affectedSales = new List<SaleSummaryDto>();
-        var paymentIndex = 1;
-
-        foreach (var sale in unpaidSales)
-        {
-            if (remainingToAllocate <= 0) break;
-
-            var salePaid = Money(sale.Payments.Where(p => !p.IsReversed).Sum(p => p.Amount));
-            var saleRemaining = Money(sale.TotalAmount - salePaid);
-            var paymentPortion = Math.Min(remainingToAllocate, saleRemaining);
-
-            var payment = new Payment
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                SaleId = sale.Id,
-                CustomerId = customer.Id,
-                Amount = Money(paymentPortion),
-                Currency = sale.Currency,
-                Method = NormalizeMethod(request.Method),
-                Reference = Clean(request.Reference) ?? $"Account Payment ({sale.SaleNumber})",
-                Notes = Clean(request.Notes),
-                IdempotencyKey = $"{idempotencyKey}:{paymentIndex++}",
-                RequestHash = requestHash,
-                PaidAt = paidAt,
-                CreatedAt = DateTime.UtcNow,
-                Customer = customer,
-                Sale = sale
-            };
-
-            sale.Payments.Add(payment);
-            db.BusinessPayments.Add(payment);
-            sale.UpdatedAt = DateTime.UtcNow;
-
-            await WebhookOutboxService.EnqueueAsync(
-                db,
-                tenantId,
-                WebhookEventTypes.PaymentReceived,
-                payment.Id.ToString("N"),
-                new
-                {
-                    paymentId = payment.Id,
-                    saleId = payment.SaleId,
-                    customerId = payment.CustomerId,
-                    amount = payment.Amount,
-                    currency = payment.Currency,
-                    method = payment.Method,
-                    paidAt = payment.PaidAt
-                });
-
-            remainingToAllocate = Money(remainingToAllocate - paymentPortion);
-            affectedSales.Add(MapSale(sale));
-        }
-
-        await db.SaveChangesAsync();
-        if (write != null) await write.CommitAsync();
-
-        var newTotalOutstanding = Money(totalOutstanding - request.Amount);
-        return ApiResult<CustomerAccountPaymentResultDto>.Ok(new(
-            TotalAmountPaid: Money(request.Amount),
-            TotalAllocated: Money(request.Amount - remainingToAllocate),
-            RemainingBalance: newTotalOutstanding,
-            AffectedSales: affectedSales
-        ));
+        return AccountPaymentAllocator.AllocateCustomerPaymentAsync(
+            db, tenantId, customerId, idempotencyKey, requestHash, request, MapSale);
     }
 
     public async Task<ApiResult<SaleSummaryDto>> RecordPaymentAsync(Guid tenantId, Guid saleId, string idempotencyKey, RecordBusinessPaymentRequest request)
@@ -758,26 +623,6 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
         if (string.IsNullOrWhiteSpace(unit)) return "Unit is required.";
         if (price < 0 || Scale(price) > 4) return "Default price cannot be negative and may have at most four decimal places.";
         return null;
-    }
-
-    private static bool IsAccountPaymentAllocationKey(string? storedKey, string idempotencyKey)
-    {
-        if (string.IsNullOrEmpty(storedKey)) return false;
-        if (string.Equals(storedKey, idempotencyKey, StringComparison.Ordinal)) return true;
-        if (storedKey.Length <= idempotencyKey.Length + 1
-            || !storedKey.StartsWith(idempotencyKey, StringComparison.Ordinal)
-            || storedKey[idempotencyKey.Length] != ':')
-        {
-            return false;
-        }
-
-        var suffix = storedKey.AsSpan(idempotencyKey.Length + 1);
-        for (var i = 0; i < suffix.Length; i++)
-        {
-            if (!char.IsAsciiDigit(suffix[i])) return false;
-        }
-
-        return true;
     }
 
     private static string? ValidateKey(string key) => string.IsNullOrWhiteSpace(key) || key.Trim().Length > 80
