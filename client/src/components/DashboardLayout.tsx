@@ -332,7 +332,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
         </header>
 
         <main id="main-content" tabIndex={-1} className="mx-auto min-h-[calc(100vh-4rem)] max-w-304 px-4 pb-28 pt-6 focus:outline-none sm:px-6 md:px-8 md:pb-12 md:pt-8">
-          <ContextualAiBar pathname={pathname} isVietnamese={isVietnamese} onPrompt={openAi} />
+          <ContextualAiBar pathname={pathname} onPrompt={openAi} />
           <div className="animate-fade-in">{children}</div>
         </main>
       </div>

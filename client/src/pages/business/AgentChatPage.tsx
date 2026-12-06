@@ -36,13 +36,15 @@ import {
 import { businessMoney, businessService } from "@/services/businessService";
 import { InteractiveProposalCard } from "@/components/assistant/InteractiveProposalCard";
 import { ChatMessageContent } from "@/components/assistant/ChatMessageContent";
+import { executeAiActionUndo, getVisibleToolCalls, invalidateAiLedgerQueries } from "@/components/assistant/assistantActions";
 import { getSyncedAiConversationId, publishAiConversationSync, setSyncedAiConversationId, subscribeToAiConversationSync } from "@/components/assistant/assistantSync";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { getApiErrorInfo } from "@/lib/apiErrors";
 import { showToastWithUndo } from "@/lib/undoAction";
 import { telemetryService } from "@/services/telemetryService";
 
 export default function AgentChatPage() {
-  const { isVietnamese, t } = useLanguage();
+  const { language, isVietnamese, t } = useLanguage();
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
   const messagesScrollRef = useRef<HTMLDivElement>(null);
@@ -70,9 +72,10 @@ export default function AgentChatPage() {
   const greeting: AiConversationMessage = {
     id: "welcome",
     role: "assistant",
-    content: isVietnamese
-      ? "Xin chào! Tôi là Tenvora Agent—quản lý kinh doanh thông minh của bạn. Tôi có thể kiểm tra kho hàng, theo dõi công nợ, phân tích doanh thu hoặc chuẩn bị các giao dịch bán hàng, chi phí, nhập hàng cho bạn xác nhận."
-      : "Hello! I am Tenvora Agent—your autonomous business manager. I have direct access to your inventory, customer balances, supplier payables, and sales. Ask me anything or instruct me to prepare transactions.",
+    content: t(
+      "ai.welcomePage",
+      "Hello! I am Tenvora Agent—your autonomous business manager. I have direct access to your inventory, customer balances, supplier payables, and sales. Ask me anything or instruct me to prepare transactions.",
+    ),
     createdAt: new Date().toISOString(),
   };
 
@@ -118,7 +121,7 @@ export default function AgentChatPage() {
         setSyncedAiConversationId(null);
       }
     } else {
-      toast.error(res.message || (isVietnamese ? "Không thể tải danh sách cuộc trò chuyện." : "Could not load conversations."));
+      toast.error(res.message || t("ai.loadConversationsError", "Could not load conversations."));
     }
   });
 
@@ -134,7 +137,7 @@ export default function AgentChatPage() {
       setSyncedAiConversationId(id);
       if (broadcast) publishAiConversationSync({ activeConversationId: id, reason: "selected", source: syncSource });
     } else {
-      toast.error(res.message || (isVietnamese ? "Không thể tải cuộc trò chuyện." : "Could not load the conversation."));
+      toast.error(res.message || t("ai.loadConversationError", "Could not load the conversation."));
     }
     setIsBusy(false);
   };
@@ -179,9 +182,9 @@ export default function AgentChatPage() {
       } else {
         publishAiConversationSync({ activeConversationId: activeId, reason: "deleted", source: syncSource });
       }
-      toast.success(isVietnamese ? "Đã xoá cuộc trò chuyện" : "Conversation deleted");
+      toast.success(t("ai.conversationDeleted", "Conversation deleted"));
     } else {
-      toast.error(res.message || (isVietnamese ? "Không thể xoá cuộc trò chuyện." : "Could not delete the conversation."));
+      toast.error(res.message || t("ai.deleteConversationError", "Could not delete the conversation."));
     }
   };
 
@@ -200,7 +203,7 @@ export default function AgentChatPage() {
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setIsBusy(true);
-    setCurrentTool(isVietnamese ? "Đang truy vấn dữ liệu kinh doanh…" : "Querying store database…");
+    setCurrentTool(t("ai.queryingData", "Querying store database…"));
 
     const response = await aiAssistantService.agentChat({
       message: text,
@@ -255,7 +258,7 @@ export default function AgentChatPage() {
         {
           id: crypto.randomUUID(),
           role: "assistant",
-          content: response.message || (isVietnamese ? "Không thể xử lý yêu cầu lúc này." : "Could not complete request."),
+          content: response.message || t("ai.requestError", "Could not complete request."),
           createdAt: new Date().toISOString(),
         },
       ]);
@@ -280,14 +283,15 @@ export default function AgentChatPage() {
 
     try {
     const response = await aiAssistantService.confirmAction(proposal.actionId, confirmed, input);
+    const execution = response.data;
 
-    if (response.success && response.data) {
+    if (response.success && execution) {
       setMessages((prev) =>
         prev.map((m) =>
           m.id === messageId
             ? {
                 ...m,
-                proposal: applyActionExecutionToProposal(proposal, response.data!, input),
+                proposal: applyActionExecutionToProposal(proposal, execution, input),
               }
             : m
         )
@@ -301,37 +305,29 @@ export default function AgentChatPage() {
       publishAiConversationSync({ activeConversationId: activeId, reason: "changed", source: syncSource });
     }
 
-    if (!response.success || !response.data) {
+    if (!response.success || !execution) {
       setMessages((prev) => [...prev, {
         id: crypto.randomUUID(),
         role: "assistant",
-        content: response.message || (isVietnamese ? "Lỗi khi thực hiện thao tác." : "Error completing action."),
+        content: response.message || t("ai.actionError", "Error completing action."),
         createdAt: new Date().toISOString(),
       }]);
     }
 
-    if (response.success && response.data?.status === "Executed") {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["sales"] }),
-        queryClient.invalidateQueries({ queryKey: ["products"] }),
-        queryClient.invalidateQueries({ queryKey: ["customers"] }),
-        queryClient.invalidateQueries({ queryKey: ["suppliers"] }),
-        queryClient.invalidateQueries({ queryKey: ["purchases"] }),
-        queryClient.invalidateQueries({ queryKey: ["business-expenses"] }),
-        queryClient.invalidateQueries({ queryKey: ["business-dashboard"] }),
-        queryClient.invalidateQueries({ queryKey: ["review-queue"] }),
-      ]);
-      toast.success(isVietnamese ? "Đã hoàn tất thao tác!" : "Action completed successfully!");
+    if (response.success && execution?.status === "Executed") {
+      await invalidateAiLedgerQueries(queryClient);
+      toast.success(t("ai.actionCompleted", "Action completed successfully!"));
     }
 
     decisionInFlight.current = false;
     setIsBusy(false);
-    if (response.success && response.data?.status === "Executed" && pendingSale) {
+    if (response.success && execution?.status === "Executed" && pendingSale) {
       await handleSend(pendingSale);
     }
-    return Boolean(response.success && response.data);
-    } catch {
-      toast.error(isVietnamese ? "Không thể hoàn tất thao tác. Vui lòng thử lại." : "Could not complete the action. Please try again.");
+    return Boolean(response.success && execution);
+    } catch (error) {
+      const fallback = t("ai.actionFailedRetry", "Could not complete the action. Please try again.");
+      toast.error(getApiErrorInfo(error, fallback, language).message);
       return false;
     } finally {
       decisionInFlight.current = false;
@@ -339,67 +335,27 @@ export default function AgentChatPage() {
     }
   };
 
-  const handleUndo = async (
-    messageId: string,
-    proposal: AiActionProposalResponse,
-  ): Promise<boolean> => {
-    if (!proposal.actionId || isBusy || decisionInFlight.current) return false;
-    decisionInFlight.current = true;
-    setIsBusy(true);
-    try {
-      const response = await aiAssistantService.undoAction(proposal.actionId);
-      if (response.success && response.data) {
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === messageId
-              ? {
-                  ...m,
-                  proposal: applyActionExecutionToProposal(proposal, response.data!),
-                }
-              : m
-          )
-        );
-        publishAiConversationSync({ activeConversationId: activeId, reason: "changed", source: syncSource });
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ["sales"] }),
-          queryClient.invalidateQueries({ queryKey: ["sales-paged"] }),
-          queryClient.invalidateQueries({ queryKey: ["products"] }),
-          queryClient.invalidateQueries({ queryKey: ["products-paged"] }),
-          queryClient.invalidateQueries({ queryKey: ["customers"] }),
-          queryClient.invalidateQueries({ queryKey: ["business-customers"] }),
-          queryClient.invalidateQueries({ queryKey: ["suppliers"] }),
-          queryClient.invalidateQueries({ queryKey: ["purchases"] }),
-          queryClient.invalidateQueries({ queryKey: ["business-expenses"] }),
-          queryClient.invalidateQueries({ queryKey: ["business-dashboard"] }),
-          queryClient.invalidateQueries({ queryKey: ["review-queue"] }),
-        ]);
-        toast.success(response.data.message || (isVietnamese ? "Đã hoàn tác thao tác!" : "Action undone."));
-        return true;
-      }
-      toast.error(response.message || (isVietnamese ? "Không thể hoàn tác thao tác." : "Could not undo this action."));
-      return false;
-    } catch {
-      toast.error(isVietnamese ? "Không thể hoàn tác thao tác. Vui lòng thử lại." : "Could not undo this action. Please try again.");
-      return false;
-    } finally {
-      decisionInFlight.current = false;
-      setIsBusy(false);
-    }
-  };
+  const handleUndo = (messageId: string, proposal: AiActionProposalResponse) =>
+    executeAiActionUndo({
+      messageId,
+      proposal,
+      activeConversationId: activeId,
+      syncSource,
+      isBusy,
+      decisionInFlight,
+      setIsBusy,
+      setMessages,
+      queryClient,
+      language,
+      t,
+    });
 
-  const suggestions = isVietnamese
-    ? [
-        "Hôm nay bán được bao nhiêu và lợi nhuận ước tính là bao nhiêu?",
-        "Kiểm tra tồn kho: mặt hàng nào sắp hết?",
-        "Ai đang nợ tiền nhiều nhất và số điện thoại là gì?",
-        "Chi 450k tiền vận chuyển hôm nay",
-      ]
-    : [
-        "What are today's sales and estimated net profit?",
-        "Check inventory: what items are low on stock?",
-        "Who owes the most debt and what is their phone number?",
-        "Record 450k for transport expenses today",
-      ];
+  const suggestions = [
+    t("ai.suggestion.salesProfit", "What are today's sales and estimated net profit?"),
+    t("ai.suggestion.lowStock", "Check inventory: what items are low on stock?"),
+    t("ai.suggestion.topDebt", "Who owes the most debt and what is their phone number?"),
+    t("ai.suggestion.recordExpense", "Record 450k for transport expenses today"),
+  ];
 
   return (
     <DashboardLayout>
@@ -415,7 +371,7 @@ export default function AgentChatPage() {
             </div>
             <Button size="sm" variant="outline" onClick={() => handleNewChat()} className="h-8 gap-1 text-xs">
               <Plus className="h-3.5 w-3.5" />
-              {isVietnamese ? "Mới" : "New"}
+              {t("ai.new", "New")}
             </Button>
           </div>
 
@@ -423,11 +379,11 @@ export default function AgentChatPage() {
           {dash && (
             <div className="mt-3 rounded-xl bg-secondary/50 p-2.5 text-xs space-y-1">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">{isVietnamese ? "Bán hôm nay" : "Today Sales"}</span>
+                <span className="text-muted-foreground">{t("ai.todaySales", "Today Sales")}</span>
                 <span className="font-bold">{businessMoney(dash.todaySales, currency)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">{isVietnamese ? "Khách đang nợ" : "Receivables"}</span>
+                <span className="text-muted-foreground">{t("ai.receivables", "Receivables")}</span>
                 <span className="font-bold text-amber-600 dark:text-amber-400">
                   {businessMoney(dash.outstandingCustomers, currency)}
                 </span>
@@ -438,11 +394,11 @@ export default function AgentChatPage() {
           {/* Threads List */}
           <div className="mt-3 flex-1 overflow-y-auto space-y-1 pr-1">
             <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {isVietnamese ? "Cuộc trò chuyện" : "Conversations"}
+              {t("ai.conversations", "Conversations")}
             </p>
             {conversations.length === 0 ? (
               <p className="p-3 text-center text-xs text-muted-foreground">
-                {isVietnamese ? "Chưa có cuộc trò chuyện nào." : "No saved chats."}
+                {t("ai.noSavedChats", "No saved chats.")}
               </p>
             ) : (
               conversations.map((c) => (
@@ -458,14 +414,14 @@ export default function AgentChatPage() {
                     className="friendly-focus flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 text-left"
                   >
                     <MessageSquare className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{c.title || (isVietnamese ? "Cuộc trò chuyện" : "Conversation")}</span>
+                    <span className="truncate">{c.title || t("ai.conversation", "Conversation")}</span>
                   </button>
                   <button
                     type="button"
                     onClick={(e) => handleDeleteConversation(c.id, e)}
-                    aria-label={isVietnamese ? "Xoá cuộc trò chuyện" : "Delete conversation"}
+                    aria-label={t("ai.deleteConversation", "Delete conversation")}
                     className="friendly-focus opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-destructive p-1 rounded"
-                    title={isVietnamese ? "Xoá" : "Delete"}
+                    title={t("ai.delete", "Delete")}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -489,23 +445,21 @@ export default function AgentChatPage() {
                 </h1>
                 <span className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  {isVietnamese ? "Sẵn sàng hỗ trợ & điều hành" : "Ready to assist & operate"}
+                  {t("ai.readyToAssist", "Ready to assist & operate")}
                 </span>
               </div>
             </div>
 
             <Button size="sm" variant="outline" onClick={() => handleNewChat()} className="md:hidden h-8 gap-1 text-xs">
               <Plus className="h-3.5 w-3.5" />
-              {isVietnamese ? "Mới" : "New"}
+              {t("ai.new", "New")}
             </Button>
           </header>
 
           {/* Messages Flow */}
           <div ref={messagesScrollRef} className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
             {messages.map((m) => {
-              const visibleToolCalls = (m.toolCalls ?? []).filter(
-                (tc) => tc.summary && tc.summary.trim() !== m.content.trim()
-              );
+              const visibleToolCalls = getVisibleToolCalls(m.toolCalls, m.content);
               return (
               <div
                 key={m.id}
@@ -537,7 +491,7 @@ export default function AgentChatPage() {
                           className="inline-flex max-w-full items-center gap-1 rounded-md bg-secondary/80 px-2.5 py-1 text-xs font-medium text-muted-foreground border border-border/40"
                         >
                           <Wrench className="h-3 w-3 shrink-0 text-primary" />
-                          <span className="truncate">{tc.summary.replace(/\*\*/g, "")}</span>
+                          <span className="truncate">{tc.displaySummary}</span>
                         </span>
                       ))}
                     </div>
@@ -567,7 +521,7 @@ export default function AgentChatPage() {
             {isBusy && (
               <div className="flex items-center gap-2 text-xs text-muted-foreground p-2">
                 <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                <span>{currentTool || (isVietnamese ? "Tenvora Agent đang suy nghĩ…" : "Tenvora Agent is thinking…")}</span>
+                <span>{currentTool || t("ai.thinking", "Tenvora Agent is thinking…")}</span>
               </div>
             )}
           </div>
@@ -610,11 +564,10 @@ export default function AgentChatPage() {
                     handleSend();
                   }
                 }}
-                placeholder={
-                  isVietnamese
-                    ? "Nhắn yêu cầu hoặc câu hỏi cho Tenvora Agent (Enter để gửi)…"
-                    : "Ask or tell Tenvora Agent what to check or record (Enter to send)…"
-                }
+                placeholder={t(
+                  "ai.inputPlaceholder",
+                  "Ask or tell Tenvora Agent what to check or record (Enter to send)…",
+                )}
                 disabled={isBusy}
                 rows={2}
                 className="max-h-36 min-h-[56px] resize-none py-2.5 leading-snug text-sm rounded-xl"

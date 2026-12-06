@@ -353,7 +353,7 @@ export function InteractiveProposalCard({
     const statusMessage = proposal.status === "Executed"
       ? (resultMessage || proposal.summary)
       : proposal.status === "Undone"
-        ? (resultMessage || (isVietnamese ? "Thao tác đã được hoàn tác." : "Action has been undone."))
+        ? (resultMessage || t("proposal.actionUndone", "Action has been undone."))
         : proposal.status === "Cancelled"
           ? (t("proposal.actionCancelled", "Action was cancelled."))
           : proposal.status === "Expired"
@@ -386,7 +386,7 @@ export function InteractiveProposalCard({
                 {proposal.status === "Executed"
                   ? (t("proposal.completed", "Completed"))
                   : proposal.status === "Undone"
-                    ? (isVietnamese ? "Đã hoàn tác" : "Undone")
+                    ? t("proposal.undone", "Undone")
                     : proposal.status}
               </span>
               {canUndo && (
@@ -411,7 +411,7 @@ export function InteractiveProposalCard({
                   ) : (
                     <Undo2 className="h-3 w-3" />
                   )}
-                  {isVietnamese ? "Hoàn tác" : "Undo"}
+                  {t("proposal.undo", "Undo")}
                 </Button>
               )}
             </div>
@@ -599,8 +599,8 @@ export function InteractiveProposalCard({
                   <Plus className="h-3.5 w-3.5 shrink-0" />
                 )}
                 {proposal.intent === "update_product"
-                  ? (isVietnamese ? "Lưu thay đổi" : "Save Changes")
-                  : (isVietnamese ? "Lưu & Tạo sản phẩm" : "Save & Create Product")}
+                  ? t("proposal.saveChanges", "Save Changes")
+                  : t("proposal.saveCreateProduct", "Save & Create Product")}
               </Button>
             </div>
           </div>
@@ -713,8 +713,8 @@ export function InteractiveProposalCard({
                   <Plus className="h-3.5 w-3.5 shrink-0" />
                 )}
                 {proposal.intent === "update_customer"
-                  ? (isVietnamese ? "Lưu thay đổi" : "Save Changes")
-                  : (isVietnamese ? "Lưu & Tạo khách hàng" : "Save & Create Customer")}
+                  ? t("proposal.saveChanges", "Save Changes")
+                  : t("proposal.saveCreateCustomer", "Save & Create Customer")}
               </Button>
             </div>
           </div>
@@ -827,8 +827,8 @@ export function InteractiveProposalCard({
                   <Plus className="h-3.5 w-3.5 shrink-0" />
                 )}
                 {proposal.intent === "update_supplier"
-                  ? (isVietnamese ? "Lưu thay đổi" : "Save Changes")
-                  : (isVietnamese ? "Lưu & Tạo nhà cung cấp" : "Save & Create Supplier")}
+                  ? t("proposal.saveChanges", "Save Changes")
+                  : t("proposal.saveCreateSupplier", "Save & Create Supplier")}
               </Button>
             </div>
           </div>
@@ -1067,7 +1067,7 @@ export function InteractiveProposalCard({
               className="h-8 text-xs shrink-0"
             >
               <Send className="h-3 w-3 mr-1" />
-              {isVietnamese ? "Gửi" : "Send"}
+              {t("ai.send", "Send")}
             </Button>
           </form>
 

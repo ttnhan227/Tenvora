@@ -40,8 +40,10 @@ import {
   AiConversationSummary,
 } from "@/services/aiService";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { getApiErrorInfo } from "@/lib/apiErrors";
 import { showToastWithUndo } from "@/lib/undoAction";
 import { telemetryService } from "@/services/telemetryService";
+import { executeAiActionUndo, getVisibleToolCalls, invalidateAiLedgerQueries } from "./assistantActions";
 import { contextFromPath, getContextualPrompts } from "./assistantContext";
 import { getSyncedAiConversationId, publishAiConversationSync, setSyncedAiConversationId, subscribeToAiConversationSync } from "./assistantSync";
 
@@ -60,7 +62,7 @@ export function AiChatDrawer({
   canMutate = true,
   draftPrompt,
 }: AiChatDrawerProps) {
-  const { isVietnamese, t } = useLanguage();
+  const { language, isVietnamese, t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -81,9 +83,10 @@ export function AiChatDrawer({
   const greeting: AiConversationMessage = {
     id: "welcome",
     role: "assistant",
-    content: isVietnamese
-      ? "Xin chào! Tôi là Tenvora Agent. Tôi có thể truy vấn trực tiếp kho hàng, doanh thu, công nợ khách hàng, nợ nhà cung cấp, hoặc giúp bạn chuẩn bị ghi nhận giao dịch an toàn."
-      : "Hello! I am Tenvora Agent. I have real-time access to your store inventory, revenue, customer balances, and supplier payables. Ask questions or tell me what to prepare.",
+    content: t(
+      "ai.welcomeDrawer",
+      "Hello! I am Tenvora Agent. I have real-time access to your store inventory, revenue, customer balances, and supplier payables. Ask questions or tell me what to prepare.",
+    ),
     createdAt: new Date().toISOString(),
   };
 
@@ -122,7 +125,7 @@ export function AiChatDrawer({
         setSyncedAiConversationId(null);
       }
     } else {
-      toast.error(res.message || (isVietnamese ? "Không thể tải danh sách cuộc trò chuyện." : "Could not load conversations."));
+      toast.error(res.message || t("ai.loadConversationsError", "Could not load conversations."));
     }
   });
 
@@ -138,7 +141,7 @@ export function AiChatDrawer({
       setSyncedAiConversationId(id);
       if (broadcast) publishAiConversationSync({ activeConversationId: id, reason: "selected", source: syncSource });
     } else {
-      toast.error(res.message || (isVietnamese ? "Không thể tải cuộc trò chuyện." : "Could not load the conversation."));
+      toast.error(res.message || t("ai.loadConversationError", "Could not load the conversation."));
     }
     setIsBusy(false);
   };
@@ -181,9 +184,9 @@ export function AiChatDrawer({
       } else {
         publishAiConversationSync({ activeConversationId, reason: "deleted", source: syncSource });
       }
-      toast.success(isVietnamese ? "Đã xoá cuộc trò chuyện" : "Conversation deleted");
+      toast.success(t("ai.conversationDeleted", "Conversation deleted"));
     } else {
-      toast.error(res.message || (isVietnamese ? "Không thể xoá cuộc trò chuyện." : "Could not delete the conversation."));
+      toast.error(res.message || t("ai.deleteConversationError", "Could not delete the conversation."));
     }
   };
 
@@ -202,7 +205,7 @@ export function AiChatDrawer({
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setIsBusy(true);
-    setCurrentToolSummary(isVietnamese ? "Đang xử lý và kiểm tra dữ liệu…" : "Checking store data…");
+    setCurrentToolSummary(t("ai.checkingData", "Checking store data…"));
 
     const uiContext = contextFromPath(location.pathname, location.search);
 
@@ -263,7 +266,7 @@ export function AiChatDrawer({
         {
           id: crypto.randomUUID(),
           role: "assistant",
-          content: response.message || (isVietnamese ? "Không thể xử lý yêu cầu lúc này." : "Could not process request."),
+          content: response.message || t("ai.requestError", "Could not complete request."),
           createdAt: new Date().toISOString(),
         },
       ]);
@@ -288,14 +291,15 @@ export function AiChatDrawer({
 
     try {
     const response = await aiAssistantService.confirmAction(proposal.actionId, confirmed, input);
+    const execution = response.data;
 
-    if (response.success && response.data) {
+    if (response.success && execution) {
       setMessages((prev) =>
         prev.map((m) =>
           m.id === messageId
             ? {
                 ...m,
-                proposal: applyActionExecutionToProposal(proposal, response.data!, input),
+                proposal: applyActionExecutionToProposal(proposal, execution, input),
               }
             : m
         )
@@ -307,37 +311,29 @@ export function AiChatDrawer({
       publishAiConversationSync({ activeConversationId, reason: "changed", source: syncSource });
     }
 
-    if (!response.success || !response.data) {
+    if (!response.success || !execution) {
       setMessages((prev) => [...prev, {
         id: crypto.randomUUID(),
         role: "assistant",
-        content: response.message || (isVietnamese ? "Lỗi khi thực hiện thao tác." : "Error completing action."),
+        content: response.message || t("ai.actionError", "Error completing action."),
         createdAt: new Date().toISOString(),
       }]);
     }
 
-    if (response.success && response.data?.status === "Executed") {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["sales"] }),
-        queryClient.invalidateQueries({ queryKey: ["products"] }),
-        queryClient.invalidateQueries({ queryKey: ["customers"] }),
-        queryClient.invalidateQueries({ queryKey: ["suppliers"] }),
-        queryClient.invalidateQueries({ queryKey: ["purchases"] }),
-        queryClient.invalidateQueries({ queryKey: ["business-expenses"] }),
-        queryClient.invalidateQueries({ queryKey: ["business-dashboard"] }),
-        queryClient.invalidateQueries({ queryKey: ["review-queue"] }),
-      ]);
-      toast.success(isVietnamese ? "Đã hoàn tất thao tác!" : "Action completed successfully!");
+    if (response.success && execution?.status === "Executed") {
+      await invalidateAiLedgerQueries(queryClient);
+      toast.success(t("ai.actionCompleted", "Action completed successfully!"));
     }
 
     decisionInFlight.current = false;
     setIsBusy(false);
-    if (response.success && response.data?.status === "Executed" && pendingSale) {
+    if (response.success && execution?.status === "Executed" && pendingSale) {
       await handleSend(pendingSale);
     }
-    return Boolean(response.success && response.data);
-    } catch {
-      toast.error(isVietnamese ? "Không thể hoàn tất thao tác. Vui lòng thử lại." : "Could not complete the action. Please try again.");
+    return Boolean(response.success && execution);
+    } catch (error) {
+      const fallback = t("ai.actionFailedRetry", "Could not complete the action. Please try again.");
+      toast.error(getApiErrorInfo(error, fallback, language).message);
       return false;
     } finally {
       decisionInFlight.current = false;
@@ -345,50 +341,20 @@ export function AiChatDrawer({
     }
   };
 
-  const handleUndo = async (
-    messageId: string,
-    proposal: AiActionProposalResponse,
-  ): Promise<boolean> => {
-    if (!proposal.actionId || isBusy || decisionInFlight.current) return false;
-    decisionInFlight.current = true;
-    setIsBusy(true);
-    try {
-      const response = await aiAssistantService.undoAction(proposal.actionId);
-      if (response.success && response.data) {
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === messageId
-              ? {
-                  ...m,
-                  proposal: applyActionExecutionToProposal(proposal, response.data!),
-                }
-              : m
-          )
-        );
-        publishAiConversationSync({ activeConversationId, reason: "changed", source: syncSource });
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ["sales"] }),
-          queryClient.invalidateQueries({ queryKey: ["products"] }),
-          queryClient.invalidateQueries({ queryKey: ["customers"] }),
-          queryClient.invalidateQueries({ queryKey: ["suppliers"] }),
-          queryClient.invalidateQueries({ queryKey: ["purchases"] }),
-          queryClient.invalidateQueries({ queryKey: ["business-expenses"] }),
-          queryClient.invalidateQueries({ queryKey: ["business-dashboard"] }),
-          queryClient.invalidateQueries({ queryKey: ["review-queue"] }),
-        ]);
-        toast.success(response.data.message || (isVietnamese ? "Đã hoàn tác thao tác!" : "Action undone."));
-        return true;
-      }
-      toast.error(response.message || (isVietnamese ? "Không thể hoàn tác thao tác." : "Could not undo this action."));
-      return false;
-    } catch {
-      toast.error(isVietnamese ? "Không thể hoàn tác thao tác. Vui lòng thử lại." : "Could not undo this action. Please try again.");
-      return false;
-    } finally {
-      decisionInFlight.current = false;
-      setIsBusy(false);
-    }
-  };
+  const handleUndo = (messageId: string, proposal: AiActionProposalResponse) =>
+    executeAiActionUndo({
+      messageId,
+      proposal,
+      activeConversationId,
+      syncSource,
+      isBusy,
+      decisionInFlight,
+      setIsBusy,
+      setMessages,
+      queryClient,
+      language,
+      t,
+    });
 
   const handleExpandToFullPage = () => {
     onOpenChange(false);
@@ -404,15 +370,15 @@ export function AiChatDrawer({
 
   const getContextBannerText = () => {
     const route = location.pathname;
-    if (route.startsWith("/products")) return isVietnamese ? "Kho hàng & danh mục sản phẩm" : "Products & stock catalog";
-    if (route.startsWith("/customers")) return isVietnamese ? "Khách hàng & công nợ" : "Customers & balances";
-    if (route.startsWith("/sales")) return isVietnamese ? "Đơn bán & doanh thu" : "Sales orders & ledger";
-    if (route.startsWith("/purchases")) return isVietnamese ? "Đơn nhập & hàng về" : "Purchases & inventory receipts";
-    if (route.startsWith("/suppliers")) return isVietnamese ? "Nhà cung cấp & công nợ" : "Suppliers & payables";
-    if (route.startsWith("/expenses")) return isVietnamese ? "Chi phí hoạt động" : "Operating expenses";
-    if (route.startsWith("/reports")) return isVietnamese ? "Báo cáo tài chính" : "Financial reports";
-    if (route.startsWith("/review")) return isVietnamese ? "Hàng đợi duyệt" : "Review queue";
-    return isVietnamese ? "Tổng quan kinh doanh" : "Business overview";
+    if (route.startsWith("/products")) return t("ai.context.products", "Products & stock catalog");
+    if (route.startsWith("/customers")) return t("ai.context.customers", "Customers & balances");
+    if (route.startsWith("/sales")) return t("ai.context.sales", "Sales orders & ledger");
+    if (route.startsWith("/purchases")) return t("ai.context.purchases", "Purchases & inventory receipts");
+    if (route.startsWith("/suppliers")) return t("ai.context.suppliers", "Suppliers & payables");
+    if (route.startsWith("/expenses")) return t("ai.context.expenses", "Operating expenses");
+    if (route.startsWith("/reports")) return t("ai.context.reports", "Financial reports");
+    if (route.startsWith("/review")) return t("ai.context.review", "Review queue");
+    return t("ai.context.overview", "Business overview");
   };
   const contextBanner = getContextBannerText();
 
@@ -440,7 +406,7 @@ export function AiChatDrawer({
                 </span>
               </div>
               <DialogDescription className="text-xs text-muted-foreground">
-                {isVietnamese ? "Trợ lý quản trị kinh doanh thông minh" : "Autonomous business manager"}
+                {t("ai.autonomousManager", "Autonomous business manager")}
               </DialogDescription>
             </div>
           </div>
@@ -452,8 +418,8 @@ export function AiChatDrawer({
               size="icon"
               onClick={() => setShowHistory(!showHistory)}
               aria-expanded={showHistory}
-              aria-label={isVietnamese ? "Lịch sử cuộc trò chuyện" : "Conversation history"}
-              title={isVietnamese ? "Lịch sử cuộc trò chuyện" : "Conversation history"}
+              aria-label={t("ai.conversationHistory", "Conversation history")}
+              title={t("ai.conversationHistory", "Conversation history")}
               className="h-9 w-9 text-muted-foreground hover:text-foreground"
             >
               <History className="h-4 w-4" />
@@ -463,8 +429,8 @@ export function AiChatDrawer({
               variant="ghost"
               size="icon"
               onClick={() => startNewConversation()}
-              aria-label={isVietnamese ? "Cuộc trò chuyện mới" : "New chat"}
-              title={isVietnamese ? "Cuộc trò chuyện mới" : "New chat"}
+              aria-label={t("ai.newChat", "New chat")}
+              title={t("ai.newChat", "New chat")}
               className="h-9 w-9 text-muted-foreground hover:text-foreground"
             >
               <Plus className="h-4 w-4" />
@@ -474,8 +440,8 @@ export function AiChatDrawer({
               variant="ghost"
               size="icon"
               onClick={handleExpandToFullPage}
-              aria-label={isVietnamese ? "Mở toàn màn hình" : "Open full page"}
-              title={isVietnamese ? "Mở toàn màn hình" : "Open full page"}
+              aria-label={t("ai.openFullPage", "Open full page")}
+              title={t("ai.openFullPage", "Open full page")}
               className="h-9 w-9 text-muted-foreground hover:text-foreground"
             >
               <Maximize2 className="h-4 w-4" />
@@ -485,7 +451,7 @@ export function AiChatDrawer({
               variant="ghost"
               size="icon"
               onClick={() => onOpenChange(false)}
-              aria-label={isVietnamese ? "Đóng" : "Close"}
+              aria-label={t("ai.close", "Close")}
               className="h-9 w-9 text-muted-foreground hover:text-foreground"
             >
               <X className="h-4 w-4" />
@@ -508,15 +474,15 @@ export function AiChatDrawer({
         {showHistory && (
           <div className="border-b bg-secondary/30 p-3">
             <div className="mb-2 flex items-center justify-between text-xs font-semibold text-muted-foreground">
-              <span>{isVietnamese ? "Các cuộc trò chuyện gần đây" : "Recent conversations"}</span>
+              <span>{t("ai.recentConversations", "Recent conversations")}</span>
               <Button size="sm" variant="ghost" className="h-6 text-xs" onClick={() => startNewConversation()}>
                 <Plus className="mr-1 h-3 w-3" />
-                {isVietnamese ? "Mới" : "New"}
+                {t("ai.new", "New")}
               </Button>
             </div>
             {conversations.length === 0 ? (
               <p className="py-2 text-center text-xs text-muted-foreground">
-                {isVietnamese ? "Chưa có cuộc trò chuyện nào." : "No saved conversations."}
+                {t("ai.noSavedConversations", "No saved conversations.")}
               </p>
             ) : (
               <div className="max-h-48 space-y-1 overflow-y-auto">
@@ -532,13 +498,13 @@ export function AiChatDrawer({
                       onClick={() => loadConversation(c.id)}
                       className="friendly-focus min-w-0 flex-1 rounded-md px-1 py-0.5 text-left"
                     >
-                      <span className="block truncate">{c.title || (isVietnamese ? "Cuộc trò chuyện" : "Conversation")}</span>
+                      <span className="block truncate">{c.title || t("ai.conversation", "Conversation")}</span>
                     </button>
                     <button
                       type="button"
                       onClick={(e) => handleDeleteConversation(c.id, e)}
-                      aria-label={isVietnamese ? "Xoá cuộc trò chuyện" : "Delete conversation"}
-                      title={isVietnamese ? "Xoá" : "Delete"}
+                      aria-label={t("ai.deleteConversation", "Delete conversation")}
+                      title={t("ai.delete", "Delete")}
                       className="friendly-focus rounded p-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-destructive"
                     >
                       <Trash2 className="h-3 w-3" />
@@ -553,9 +519,7 @@ export function AiChatDrawer({
         {/* Message Stream */}
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
           {messages.map((m) => {
-            const visibleToolCalls = (m.toolCalls ?? []).filter(
-              (tc) => tc.summary && tc.summary.trim() !== m.content.trim()
-            );
+            const visibleToolCalls = getVisibleToolCalls(m.toolCalls, m.content);
             return (
             <div
               key={m.id}
@@ -587,7 +551,7 @@ export function AiChatDrawer({
                         className="inline-flex max-w-full items-center gap-1 rounded-md bg-secondary/80 px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
                       >
                         <Wrench className="h-3 w-3 shrink-0 text-primary" />
-                        <span className="truncate">{tc.summary.replace(/\*\*/g, "")}</span>
+                        <span className="truncate">{tc.displaySummary}</span>
                       </span>
                     ))}
                   </div>
@@ -618,7 +582,7 @@ export function AiChatDrawer({
           {isBusy && (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              <span>{currentToolSummary || (isVietnamese ? "Tenvora Agent đang suy nghĩ…" : "Tenvora Agent is working…")}</span>
+              <span>{currentToolSummary || t("ai.working", "Tenvora Agent is working…")}</span>
             </div>
           )}
 
@@ -665,14 +629,13 @@ export function AiChatDrawer({
                     handleSend();
                   }
                 }}
-                placeholder={
-                  isVietnamese
-                    ? "Nhắn cho Tenvora Agent (Enter để gửi, Shift+Enter xuống dòng)…"
-                    : "Message Tenvora Agent (Enter to send, Shift+Enter for newline)…"
-                }
+                placeholder={t(
+                  "ai.drawerInputPlaceholder",
+                  "Ask or tell Tenvora Agent… (Enter to send)",
+                )}
                 disabled={isBusy}
                 rows={1}
-                aria-label={isVietnamese ? "Tin nhắn cho Tenvora Agent" : "Message Tenvora Agent"}
+                aria-label={t("ai.messageAgent", "Message Tenvora Agent")}
                 className="max-h-32 min-h-[44px] resize-none py-2.5 text-sm"
               />
             </div>
@@ -681,13 +644,13 @@ export function AiChatDrawer({
               size="icon"
               disabled={!input.trim() || isBusy}
               className="h-11 w-11 shrink-0 rounded-xl"
-              aria-label={isVietnamese ? "Gửi" : "Send"}
+              aria-label={t("ai.send", "Send")}
             >
               {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>
           </form>
           <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>{isVietnamese ? "Mọi thao tác tài chính đều cần bạn duyệt trước." : "Financial actions require your final approval."}</span>
+            <span>{t("ai.approvalNotice", "Financial actions require your final approval.")}</span>
             <span className="hidden sm:inline">Ctrl + K</span>
           </div>
         </footer>
