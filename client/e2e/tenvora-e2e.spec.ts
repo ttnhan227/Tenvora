@@ -193,7 +193,7 @@ test.describe("Tenvora 2.0 golden workflow", () => {
     await page.keyboard.press("Control+j");
     const drawer = page.getByRole("dialog", { name: /Tenvora Agent/i });
     await expect(drawer.getByText("Message from full page", { exact: true })).toBeVisible();
-    const drawerComposer = drawer.getByPlaceholder(/Message Tenvora Agent/i);
+    const drawerComposer = drawer.getByRole("textbox", { name: /Message Tenvora Agent/i });
     await drawerComposer.fill("Message from drawer");
     await drawerComposer.press("Enter");
     await expect(drawer.getByText("Synced reply 2", { exact: true })).toBeVisible();
@@ -322,7 +322,8 @@ test.describe("Tenvora 2.0 golden workflow", () => {
     await expect(page.getByRole("heading", { name: "Customers", exact: true })).toBeVisible();
     await expect(page.getByPlaceholder("Search by name, phone, or email")).toBeVisible();
 
-    await page.getByRole("button", { name: "Chuyển sang Tiếng Việt" }).click();
+    await page.getByRole("button", { name: /Change language \(EN\)/i }).click();
+    await page.getByRole("menuitemradio", { name: /Tiếng Việt/i }).click();
     await expect(page.getByRole("heading", { name: "Khách hàng & Sổ nợ", exact: true })).toBeVisible();
     await expect(page.getByPlaceholder("Tìm theo tên, điện thoại hoặc email")).toBeVisible();
 
