@@ -342,5 +342,10 @@
   "Bank code / BIN (VietQR)": "Mã ngân hàng / BIN (VietQR)",
   "Bank account number": "Số tài khoản ngân hàng",
   "Account holder name": "Tên chủ tài khoản",
-  "Receipt footer note": "Lời nhắn cuối phiếu bán hàng"
+  "Receipt footer note": "Lời nhắn cuối phiếu bán hàng",
+  "Forgot password?": "Quên mật khẩu?",
+  "Reset or recover access": "Khôi phục quyền truy cập",
+  "Sign in with Google if your account is linked, or ask your workspace administrator to update your password in Settings.": "Đăng nhập bằng Google nếu tài khoản đã liên kết, hoặc liên hệ quản trị viên cửa hàng để đặt lại mật khẩu trong Cài đặt.",
+  "Prefilled from sign-up": "Đã lấy từ bước đăng ký",
+  "Edit": "Chỉnh sửa"
 }

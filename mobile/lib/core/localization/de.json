@@ -342,5 +342,10 @@
   "Bank code / BIN (VietQR)": "Bankcode / BIN (VietQR)",
   "Bank account number": "Kontonummer",
   "Account holder name": "Kontoinhaber",
-  "Receipt footer note": "Beleg-Fußzeile"
+  "Receipt footer note": "Beleg-Fußzeile",
+  "Forgot password?": "Passwort vergessen?",
+  "Reset or recover access": "Zugang zurücksetzen oder wiederherstellen",
+  "Sign in with Google if your account is linked, or ask your workspace administrator to update your password in Settings.": "Melden Sie sich mit Google an, falls Ihr Konto verknüpft ist, oder bitten Sie den Administrator, Ihr Passwort in den Einstellungen zu aktualisieren.",
+  "Prefilled from sign-up": "Aus der Registrierung übernommen",
+  "Edit": "Bearbeiten"
 }

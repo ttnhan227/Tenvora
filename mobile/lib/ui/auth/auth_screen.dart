@@ -23,6 +23,44 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _register = false;
   bool _obscure = true;
   String _currency = 'USD';
+  bool _currencyTouched = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_currencyTouched) {
+      _currency = AppScope.of(context).languageCode == 'vi' ? 'VND' : 'USD';
+    }
+  }
+
+  Future<void> _showForgotPasswordHelp() async {
+    await showDialog<void>(
+      context: context,
+      builder:
+          (c) => AlertDialog(
+            title: Text(
+              tr(
+                context,
+                'Reset or recover access',
+                'Khôi phục quyền truy cập',
+              ),
+            ),
+            content: Text(
+              tr(
+                context,
+                'Sign in with Google if your account is linked, or ask your workspace administrator to update your password in Settings.',
+                'Đăng nhập bằng Google nếu tài khoản đã liên kết, hoặc liên hệ quản trị viên cửa hàng để đặt lại mật khẩu trong Cài đặt.',
+              ),
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.pop(c),
+                child: Text(tr(context, 'Close', 'Đóng')),
+              ),
+            ],
+          ),
+    );
+  }
 
   @override
   void dispose() {
@@ -270,10 +308,28 @@ class _AuthScreenState extends State<AuthScreen> {
                                         ),
                                       )
                                       .toList(),
-                              onChanged:
-                                  (v) => setState(() => _currency = v ?? 'VND'),
+                                      onChanged:
+                                          (v) => setState(() {
+                                            _currencyTouched = true;
+                                            _currency = v ?? 'VND';
+                                          }),
                             ),
                           ],
+                          if (!_register)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed:
+                                    app.busy ? null : _showForgotPasswordHelp,
+                                child: Text(
+                                  tr(
+                                    context,
+                                    'Forgot password?',
+                                    'Quên mật khẩu?',
+                                  ),
+                                ),
+                              ),
+                            ),
                           const SizedBox(height: 20),
                           FilledButton(
                             onPressed: app.busy ? null : _submit,

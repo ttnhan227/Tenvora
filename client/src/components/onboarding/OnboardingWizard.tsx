@@ -47,8 +47,9 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
   );
   const [fullName, setFullName] = useState(user?.fullName || "");
   const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber || "");
+  const hasPrefilledCompany = Boolean(user?.companyName?.trim() && user.companyName.trim() !== "Tenvora");
   const [companyName, setCompanyName] = useState(user?.companyName || "");
-  const [currency, setCurrency] = useState(user?.preferredCurrency || "USD");
+  const [currency, setCurrency] = useState(user?.preferredCurrency || (isVietnamese ? "VND" : "USD"));
   const [customCurrency, setCustomCurrency] = useState("");
   const [isCustomCurrency, setIsCustomCurrency] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -129,14 +130,14 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
       const result = trimmedFull || trimmedPhone
         ? await completeOnboarding(
           companyName.trim() || user?.companyName || "My Business",
-          currency || "USD",
+          currency || (isVietnamese ? "VND" : "USD"),
           selectedType || "retail",
           trimmedFull || undefined,
           trimmedPhone || undefined
         )
         : await completeOnboarding(
           companyName.trim() || user?.companyName || "My Business",
-          currency || "USD",
+          currency || (isVietnamese ? "VND" : "USD"),
           selectedType || "retail"
         );
 
@@ -199,10 +200,7 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
               description={t("profile.retailDesc")}
               icon={ShoppingBag}
               selected={selectedType === "retail"}
-              onClick={() => {
-                setSelectedType("retail");
-                setCurrency("USD");
-              }}
+              onClick={() => setSelectedType("retail")}
               isVietnamese={isVietnamese}
             />
             <OptionCard
@@ -211,10 +209,7 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
               description={t("profile.servicesDesc")}
               icon={Briefcase}
               selected={selectedType === "services"}
-              onClick={() => {
-                setSelectedType("services");
-                setCurrency("USD");
-              }}
+              onClick={() => setSelectedType("services")}
               isVietnamese={isVietnamese}
             />
             <OptionCard
@@ -223,10 +218,7 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
               description={t("profile.foodDesc")}
               icon={Coffee}
               selected={selectedType === "food"}
-              onClick={() => {
-                setSelectedType("food");
-                setCurrency("VND");
-              }}
+              onClick={() => setSelectedType("food")}
               isVietnamese={isVietnamese}
             />
             <OptionCard
@@ -235,10 +227,7 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
               description={t("profile.simpleDesc")}
               icon={BookOpenCheck}
               selected={selectedType === "simple"}
-              onClick={() => {
-                setSelectedType("simple");
-                setCurrency("USD");
-              }}
+              onClick={() => setSelectedType("simple")}
               isVietnamese={isVietnamese}
             />
           </div>
@@ -278,9 +267,16 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="business-name" className="text-sm font-bold">
-                {isVietnamese ? "Tên doanh nghiệp hoặc cửa hàng" : "Business or Shop Name"}
-              </Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="business-name" className="text-sm font-bold">
+                  {isVietnamese ? "Tên doanh nghiệp hoặc cửa hàng" : "Business or Shop Name"}
+                </Label>
+                {hasPrefilledCompany && (
+                  <span className="text-xs font-medium text-primary">
+                    {isVietnamese ? "Đã lấy từ đăng ký" : "Prefilled from sign-up"}
+                  </span>
+                )}
+              </div>
               <Input
                 id="business-name"
                 value={companyName}

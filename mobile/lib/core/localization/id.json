@@ -342,5 +342,10 @@
   "Bank code / BIN (VietQR)": "Kode Bank / BIN (VietQR)",
   "Bank account number": "Nomor Rekening Bank",
   "Account holder name": "Nama Pemilik Rekening",
-  "Receipt footer note": "Catatan Kaki Struk"
+  "Receipt footer note": "Catatan Kaki Struk",
+  "Forgot password?": "Lupa kata sandi?",
+  "Reset or recover access": "Atur ulang atau pulihkan akses",
+  "Sign in with Google if your account is linked, or ask your workspace administrator to update your password in Settings.": "Masuk dengan Google jika akun Anda terhubung, atau minta admin ruang kerja memperbarui kata sandi Anda di Pengaturan.",
+  "Prefilled from sign-up": "Diisi dari pendaftaran",
+  "Edit": "Ubah"
 }

@@ -237,12 +237,12 @@ test.describe("Tenvora 2.0 golden workflow", () => {
     await dialog.getByLabel("Unit price").fill("180000");
     await dialog.getByRole("button", { name: "Partly paid" }).click();
     await dialog.getByLabel("How much did they pay?").fill("1000000");
-    await expect(dialog.getByText(/2,700,000/).first()).toBeVisible();
+    await expect(dialog.getByText(/2\.700\.000/).first()).toBeVisible();
     await dialog.getByRole("button", { name: "Save sale" }).click();
 
     await expect(page.getByText("SALE-20260925-0001", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Partially paid").first()).toBeVisible();
-    await expect(page.getByText(/1,700,000/).first()).toBeVisible();
+    await expect(page.getByText(/1\.700\.000/).first()).toBeVisible();
 
     await page.locator("article").getByRole("button", { name: "Receipt" }).click();
     const receiptDialog = page.getByRole("dialog", { name: "Sales Receipt" });
@@ -251,7 +251,7 @@ test.describe("Tenvora 2.0 golden workflow", () => {
     await expect(receiptDialog).toBeHidden();
     await page.getByRole("button", { name: "Receive payment" }).click();
     const paymentDialog = page.getByRole("dialog");
-    await expect(paymentDialog.getByLabel("Amount *")).toHaveValue("1700000");
+    await expect(paymentDialog.getByLabel("Amount *")).toHaveValue("1.700.000");
     await paymentDialog.getByRole("button", { name: "Record payment" }).click();
     await expect(page.getByText("Paid", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Payment history", { exact: true })).toBeVisible();

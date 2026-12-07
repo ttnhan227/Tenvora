@@ -38,7 +38,7 @@ const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
 const TermsPage = lazy(() => import("./pages/TermsPage"));
 const DeleteAccountPage = lazy(() => import("./pages/DeleteAccountPage"));
 
-const isPublicPage = (pathname: string) => ["/", "/mobile", "/download", "/privacy", "/terms", "/delete-account", "/login", "/register"].includes(pathname.replace(/\/$/, "") || "/");
+const isPublicPage = (pathname: string) => ["/", "/mobile", "/download", "/privacy", "/terms", "/delete-account"].includes(pathname.replace(/\/$/, "") || "/");
 
 const getCurrentLanguage = (): SupportedLanguage => {
   if (isPublicPage(window.location.pathname)) return "en";

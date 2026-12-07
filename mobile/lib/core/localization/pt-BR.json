@@ -342,5 +342,10 @@
   "Bank code / BIN (VietQR)": "Código do banco / BIN (VietQR)",
   "Bank account number": "Número da conta bancária",
   "Account holder name": "Titular da conta",
-  "Receipt footer note": "Rodapé do recibo"
+  "Receipt footer note": "Rodapé do recibo",
+  "Forgot password?": "Esqueceu a senha?",
+  "Reset or recover access": "Redefinir ou recuperar acesso",
+  "Sign in with Google if your account is linked, or ask your workspace administrator to update your password in Settings.": "Entre com o Google se sua conta estiver vinculada ou peça ao administrador para atualizar sua senha em Configurações.",
+  "Prefilled from sign-up": "Preenchido no cadastro",
+  "Edit": "Editar"
 }

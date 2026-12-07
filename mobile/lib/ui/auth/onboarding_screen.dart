@@ -19,16 +19,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String _currency = 'VND';
   String _type = 'Retail';
   bool _busy = false;
+  bool _hasPrefilledWorkspace = false;
+  bool _editingWorkspace = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_company != null) return;
-    final user = AppScope.of(context).user!;
-    _company = TextEditingController(
-      text: user.companyName == 'Tenvora' ? '' : user.companyName,
-    );
-    _currency = user.preferredCurrency;
+    final app = AppScope.of(context);
+    final user = app.user!;
+    final initialCompany = user.companyName == 'Tenvora' ? '' : user.companyName.trim();
+    _company = TextEditingController(text: initialCompany);
+    _currency =
+        user.preferredCurrency.trim().isNotEmpty
+            ? user.preferredCurrency.trim().toUpperCase()
+            : (app.languageCode == 'vi' ? 'VND' : 'USD');
+    _hasPrefilledWorkspace = initialCompany.isNotEmpty;
+    _editingWorkspace = !_hasPrefilledWorkspace;
   }
 
   @override
@@ -92,18 +99,53 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ),
               const SizedBox(height: 28),
-              TextFormField(
-                controller: _company,
-                decoration: InputDecoration(
-                  labelText: tr(context, 'Company name', 'Tên doanh nghiệp'),
+              if (_hasPrefilledWorkspace && !_editingWorkspace) ...[
+                PaperCard(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tr(
+                                context,
+                                'Prefilled from sign-up',
+                                'Đã lấy từ bước đăng ký',
+                              ),
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${_company!.text} · $_currency',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        onPressed:
+                            () => setState(() => _editingWorkspace = true),
+                        child: Text(tr(context, 'Edit', 'Chỉnh sửa')),
+                      ),
+                    ],
+                  ),
                 ),
-                validator:
-                    (v) =>
-                        (v?.trim().isEmpty ?? true)
-                            ? tr(context, 'Required', 'Bắt buộc')
-                            : null,
-              ),
-              const SizedBox(height: 14),
+                const SizedBox(height: 14),
+              ] else ...[
+                TextFormField(
+                  controller: _company,
+                  decoration: InputDecoration(
+                    labelText: tr(context, 'Company name', 'Tên doanh nghiệp'),
+                  ),
+                  validator:
+                      (v) =>
+                          (v?.trim().isEmpty ?? true)
+                              ? tr(context, 'Required', 'Bắt buộc')
+                              : null,
+                ),
+                const SizedBox(height: 14),
+              ],
               TextFormField(
                 controller: _name,
                 decoration: InputDecoration(
@@ -153,23 +195,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         .toList(),
                 onChanged: (v) => setState(() => _type = v!),
               ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<String>(
-                initialValue: _currency,
-                decoration: InputDecoration(
-                  labelText: tr(context, 'Base currency', 'Tiền tệ cơ sở'),
+              if (!_hasPrefilledWorkspace || _editingWorkspace) ...[
+                const SizedBox(height: 14),
+                DropdownButtonFormField<String>(
+                  initialValue: _currency,
+                  decoration: InputDecoration(
+                    labelText: tr(context, 'Base currency', 'Tiền tệ cơ sở'),
+                  ),
+                  items:
+                      supportedCurrencies
+                          .map(
+                            (v) => DropdownMenuItem(
+                              value: v,
+                              child: Text(tr(context, v, v)),
+                            ),
+                          )
+                          .toList(),
+                  onChanged: (v) => setState(() => _currency = v!),
                 ),
-                items:
-                    supportedCurrencies
-                        .map(
-                          (v) => DropdownMenuItem(
-                            value: v,
-                            child: Text(tr(context, v, v)),
-                          ),
-                        )
-                        .toList(),
-                onChanged: (v) => setState(() => _currency = v!),
-              ),
+              ],
               const SizedBox(height: 24),
               FilledButton.icon(
                 onPressed: _busy ? null : _save,

@@ -116,4 +116,72 @@ describe("Onboarding and Tailored Workspace Experience", () => {
 
     expect(screen.getByRole("link", { name: /open settings/i })).toHaveAttribute("href", "/settings");
   });
+
+  it("preserves Vietnamese UI and VND currency when selecting retail/services/simple in onboarding", async () => {
+    vi.spyOn(AuthContextModule, "useAuth").mockReturnValue({
+      user: {
+        id: "user-vn",
+        tenantId: "tenant-vn",
+        email: "coba@example.com",
+        role: "TenantAdmin",
+        isActive: true,
+        preferredCurrency: "VND",
+        companyName: "Hải Sản Cô Ba",
+        googleLinked: false,
+        hasPassword: true,
+        onboardingCompleted: false,
+      },
+      isAuthenticated: true,
+      isLoading: false,
+      login: vi.fn(),
+      googleLogin: vi.fn(),
+      register: vi.fn(),
+      setPassword: vi.fn(),
+      completeOnboarding: mockCompleteOnboarding,
+      updateSettings: vi.fn(),
+      logout: vi.fn(),
+      refreshProfile: vi.fn(),
+    });
+
+    mockCompleteOnboarding.mockResolvedValueOnce({
+      success: true,
+      data: {
+        id: "user-vn",
+        tenantId: "tenant-vn",
+        email: "coba@example.com",
+        role: "TenantAdmin",
+        isActive: true,
+        preferredCurrency: "VND",
+        companyName: "Hải Sản Cô Ba",
+        businessType: "retail",
+        onboardingCompleted: true,
+      },
+    });
+
+    render(
+      <LanguageProvider defaultLanguage="vi">
+        <OnboardingWizard open={true} onOpenChange={vi.fn()} />
+      </LanguageProvider>
+    );
+
+    expect(screen.getByText("Bạn dùng Tenvora cho công việc gì?")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Tạp hoá & Cửa hàng bán lẻ"));
+    fireEvent.click(screen.getByRole("button", { name: /tiếp tục/i }));
+
+    expect(screen.getByText("Đã lấy từ đăng ký")).toBeInTheDocument();
+    expect(screen.getByLabelText("Tên doanh nghiệp hoặc cửa hàng")).toHaveValue("Hải Sản Cô Ba");
+
+    fireEvent.click(screen.getByRole("button", { name: /tiếp tục/i }));
+    expect(screen.getByText("VND")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /mở không gian làm việc/i }));
+
+    await waitFor(() => {
+      expect(mockCompleteOnboarding).toHaveBeenCalledWith(
+        "Hải Sản Cô Ba",
+        "VND",
+        "retail"
+      );
+    });
+  });
 });
