@@ -1,7 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, FileText, Mail, MapPin, MessageCircle, Phone, Plus, Printer, ReceiptText, Undo2, WalletCards } from "lucide-react";
+import { ArrowLeft, FileText, Mail, MapPin, MessageCircle, Pencil, Phone, Plus, Printer, ReceiptText, Undo2, WalletCards } from "lucide-react";
 import { toast } from "sonner";
 import { QueryErrorState } from "@/components/business/QueryErrorState";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -51,6 +51,13 @@ export default function CustomerDetailPage() {
   const [receiptSale, setReceiptSale] = useState<Sale | null>(null);
   const [reminderOpen, setReminderOpen] = useState(false);
   const [statementOpen, setStatementOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editAddress, setEditAddress] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [editStatus, setEditStatus] = useState<"Active" | "Archived">("Active");
 
   // Reversal state
   const [reversingPayment, setReversingPayment] = useState<{
@@ -145,6 +152,38 @@ export default function CustomerDetailPage() {
     queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
   };
 
+  const updateCustomerMutation = useMutation({
+    mutationFn: () =>
+      businessService.updateCustomer(id, {
+        name: editName.trim(),
+        phone: editPhone.trim() || undefined,
+        email: editEmail.trim() || undefined,
+        address: editAddress.trim() || undefined,
+        notes: editNotes.trim() || undefined,
+        status: editStatus,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["business-customer", id] });
+      queryClient.invalidateQueries({ queryKey: ["business-customers"] });
+      queryClient.invalidateQueries({ queryKey: ["business-customers-paged"] });
+      setEditOpen(false);
+      toast.success(isVietnamese ? "Đã cập nhật khách hàng" : "Customer updated");
+    },
+    onError: (e) => toast.error(apiError(e, isVietnamese ? "Không thể cập nhật khách hàng." : "Could not update customer.")),
+  });
+
+  const openEditCustomer = () => {
+    if (!query.data) return;
+    const c = query.data.customer;
+    setEditName(c.name);
+    setEditPhone(c.phone ?? "");
+    setEditEmail(c.email ?? "");
+    setEditAddress(c.address ?? "");
+    setEditNotes(c.notes ?? "");
+    setEditStatus(c.status);
+    setEditOpen(true);
+  };
+
   if (query.isLoading)
     return (
       <DashboardLayout>
@@ -220,6 +259,17 @@ export default function CustomerDetailPage() {
               <FileText className="h-4 w-4" />
               {isVietnamese ? "Sao kê công nợ" : "Account statement"}
             </Button>
+            {canManageRecords && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={openEditCustomer}
+                className="gap-2"
+              >
+                <Pencil className="h-4 w-4" />
+                {t("customers.editCustomer", isVietnamese ? "Sửa khách hàng" : "Edit customer")}
+              </Button>
+            )}
             {customer.outstandingBalance > 0 && (
               <>
                 <Button
@@ -564,6 +614,59 @@ export default function CustomerDetailPage() {
                   : isVietnamese
                   ? "Xác nhận thu nợ"
                   : "Confirm payment"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Customer Dialog */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("customers.editCustomer", isVietnamese ? "Sửa khách hàng" : "Edit customer")}</DialogTitle>
+            <DialogDescription>
+              {isVietnamese ? "Cập nhật tên, số điện thoại hoặc ghi chú của khách hàng." : "Update this customer's contact details or notes."}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(event: FormEvent) => {
+              event.preventDefault();
+              if (!editName.trim()) return;
+              updateCustomerMutation.mutate();
+            }}
+            className="space-y-4"
+          >
+            <div className="space-y-2">
+              <Label htmlFor="detail-edit-name">{isVietnamese ? "Tên khách hàng" : "Customer name"} *</Label>
+              <Input id="detail-edit-name" required value={editName} onChange={(e) => setEditName(e.target.value)} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="detail-edit-phone">{isVietnamese ? "Số điện thoại" : "Phone"}</Label>
+                <Input id="detail-edit-phone" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="detail-edit-email">Email</Label>
+                <Input id="detail-edit-email" type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="detail-edit-address">{isVietnamese ? "Địa chỉ" : "Address"}</Label>
+              <Input id="detail-edit-address" value={editAddress} onChange={(e) => setEditAddress(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="detail-edit-notes">{isVietnamese ? "Ghi chú" : "Notes"}</Label>
+              <Textarea id="detail-edit-notes" rows={2} value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" disabled={updateCustomerMutation.isPending}>
+                {updateCustomerMutation.isPending
+                  ? (isVietnamese ? "Đang lưu…" : "Saving…")
+                  : t("common.save")}
               </Button>
             </DialogFooter>
           </form>

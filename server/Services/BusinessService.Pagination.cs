@@ -8,7 +8,7 @@ namespace Tenvora.Api.Services;
 public sealed partial class BusinessService
 {
     public async Task<ApiResult<PagedResult<BusinessCustomerDto>>> GetCustomersPagedAsync(
-        Guid tenantId, string? search, string? status, int page, int pageSize)
+        Guid tenantId, string? search, string? status, int page, int pageSize, bool? hasBalance = null, string? sort = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -23,19 +23,25 @@ public sealed partial class BusinessService
         }
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(c => c.Status == status);
 
-        var totalCount = await query.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
-
         var currency = await Currency(tenantId);
         var customers = await query.Include(c => c.Sales).ThenInclude(s => s.Payments)
             .OrderBy(c => c.Name)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
             .ToListAsync();
 
-        var mapped = customers.Select(c => MapCustomer(c, currency)).ToList();
+        IEnumerable<BusinessCustomerDto> filtered = customers.Select(c => MapCustomer(c, currency));
+        if (hasBalance == true) filtered = filtered.Where(c => c.OutstandingBalance > 0);
+        else if (hasBalance == false) filtered = filtered.Where(c => c.OutstandingBalance <= 0);
+        if (string.Equals(sort, "balance_desc", StringComparison.OrdinalIgnoreCase))
+            filtered = filtered.OrderByDescending(c => c.OutstandingBalance).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase);
+
+        var filteredList = filtered.ToList();
+        var totalCount = filteredList.Count;
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+        var totalOutstanding = RoundMoney(filteredList.Sum(c => c.OutstandingBalance), currency);
+        var pagedItems = filteredList.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
         return ApiResult<PagedResult<BusinessCustomerDto>>.Ok(
-            new PagedResult<BusinessCustomerDto>(mapped, totalCount, page, pageSize, totalPages));
+            new PagedResult<BusinessCustomerDto>(pagedItems, totalCount, page, pageSize, totalPages, totalOutstanding));
     }
 
     public async Task<ApiResult<PagedResult<ProductDto>>> GetProductsPagedAsync(
@@ -168,7 +174,7 @@ public sealed partial class BusinessService
     }
 
     public async Task<ApiResult<PagedResult<SupplierDto>>> GetSuppliersPagedAsync(
-        Guid tenantId, string? search, string? status, int page, int pageSize)
+        Guid tenantId, string? search, string? status, int page, int pageSize, bool? hasBalance = null, string? sort = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -183,18 +189,24 @@ public sealed partial class BusinessService
         }
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(s => s.Status == status);
 
-        var totalCount = await query.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
-
         var currency = await Currency(tenantId);
         var suppliers = await query.Include(s => s.Purchases).ThenInclude(p => p.Payments)
             .OrderBy(s => s.Name)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
             .ToListAsync();
 
-        var mapped = suppliers.Select(s => MapSupplier(s, currency)).ToList();
+        IEnumerable<SupplierDto> filtered = suppliers.Select(s => MapSupplier(s, currency));
+        if (hasBalance == true) filtered = filtered.Where(s => s.OutstandingBalance > 0);
+        else if (hasBalance == false) filtered = filtered.Where(s => s.OutstandingBalance <= 0);
+        if (string.Equals(sort, "balance_desc", StringComparison.OrdinalIgnoreCase))
+            filtered = filtered.OrderByDescending(s => s.OutstandingBalance).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase);
+
+        var filteredList = filtered.ToList();
+        var totalCount = filteredList.Count;
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+        var totalOutstanding = RoundMoney(filteredList.Sum(s => s.OutstandingBalance), currency);
+        var pagedItems = filteredList.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
         return ApiResult<PagedResult<SupplierDto>>.Ok(
-            new PagedResult<SupplierDto>(mapped, totalCount, page, pageSize, totalPages));
+            new PagedResult<SupplierDto>(pagedItems, totalCount, page, pageSize, totalPages, totalOutstanding));
     }
 }

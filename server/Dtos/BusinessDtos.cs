@@ -338,7 +338,8 @@ public record PagedResult<T>(
     int TotalCount,
     int Page,
     int PageSize,
-    int TotalPages
+    int TotalPages,
+    decimal? TotalOutstanding = null
 );
 
 public record CustomerStatementEntryDto(

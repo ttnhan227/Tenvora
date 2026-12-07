@@ -358,5 +358,16 @@
   "Unit price": "Đơn giá",
   "Edit line": "Sửa giá / SL",
   "Decrease quantity": "Giảm số lượng",
-  "Increase quantity": "Tăng số lượng"
+  "Increase quantity": "Tăng số lượng",
+  "With debt": "Đang nợ",
+  "Total owed": "Tổng khách đang nợ",
+  "Collect debt": "Thu nợ",
+  "Remind / Call": "Nhắc nợ / Gọi",
+  "Debt reminder": "Nhắc nợ",
+  "Copy message": "Sao chép tin nhắn",
+  "Copied": "Đã sao chép",
+  "Customers with balance": "Khách đang nợ",
+  "Sales & payments": "Lịch sử mua & thanh toán",
+  "No balance due": "Không còn nợ",
+  "Payment recorded": "Đã ghi nhận"
 }

@@ -10,7 +10,8 @@ namespace Tenvora.Api.Services;
 
 public sealed partial class BusinessService
 {
-    public async Task<ApiResult<List<SupplierDto>>> GetSuppliersAsync(Guid tenantId, string? search, string? status)
+    public async Task<ApiResult<List<SupplierDto>>> GetSuppliersAsync(
+        Guid tenantId, string? search, string? status, bool? hasBalance = null, string? sort = null)
     {
         var query = db.Suppliers.AsNoTracking().Where(s => s.TenantId == tenantId);
         if (!string.IsNullOrWhiteSpace(search))
@@ -23,7 +24,12 @@ public sealed partial class BusinessService
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(s => s.Status == status);
         var currency = await Currency(tenantId);
         var rows = await query.Include(s => s.Purchases).ThenInclude(p => p.Payments).OrderBy(s => s.Name).ToListAsync();
-        return ApiResult<List<SupplierDto>>.Ok(rows.Select(s => MapSupplier(s, currency)).ToList());
+        IEnumerable<SupplierDto> mapped = rows.Select(s => MapSupplier(s, currency));
+        if (hasBalance == true) mapped = mapped.Where(s => s.OutstandingBalance > 0);
+        else if (hasBalance == false) mapped = mapped.Where(s => s.OutstandingBalance <= 0);
+        if (string.Equals(sort, "balance_desc", StringComparison.OrdinalIgnoreCase))
+            mapped = mapped.OrderByDescending(s => s.OutstandingBalance).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase);
+        return ApiResult<List<SupplierDto>>.Ok(mapped.ToList());
     }
 
     public async Task<ApiResult<SupplierDetailDto>> GetSupplierAsync(Guid tenantId, Guid supplierId)

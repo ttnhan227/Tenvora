@@ -768,4 +768,5 @@ export const frTranslations: Record<string, string> = {
   "sales.changeDue": "Monnaie à rendre",
   "sales.walkInSelected": "Client de passage sélectionné (payé intégralement)",
   "sales.mergedDuplicateLine": "Quantité fusionnée dans la ligne produit existante.",
+  "customers.editCustomer": "Modifier le client",
 };

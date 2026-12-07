@@ -41,6 +41,8 @@ class SetupRepository extends TenvoraRepository {
     String search = '',
     int page = 1,
     String? status = 'Active',
+    bool? hasBalance,
+    String? sort,
   }) async =>
       const PagedResult(items: [], totalCount: 0, page: 1, totalPages: 0);
   @override
@@ -48,6 +50,8 @@ class SetupRepository extends TenvoraRepository {
     String search = '',
     int page = 1,
     String? status = 'Active',
+    bool? hasBalance,
+    String? sort,
   }) async =>
       const PagedResult(items: [], totalCount: 0, page: 1, totalPages: 0);
 }

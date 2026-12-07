@@ -358,5 +358,16 @@
   "Unit price": "Prix unitaire",
   "Edit line": "Modifier la ligne",
   "Decrease quantity": "Diminuer la quantité",
-  "Increase quantity": "Augmenter la quantité"
+  "Increase quantity": "Augmenter la quantité",
+  "With debt": "Avec solde dû",
+  "Total owed": "Total dû",
+  "Collect debt": "Encaisser",
+  "Remind / Call": "Relancer / Appeler",
+  "Debt reminder": "Rappel de paiement",
+  "Copy message": "Copier le message",
+  "Copied": "Copié",
+  "Customers with balance": "Clients débiteurs",
+  "Sales & payments": "Ventes et paiements",
+  "No balance due": "Aucun solde dû",
+  "Payment recorded": "Paiement enregistré"
 }

@@ -6,8 +6,8 @@ namespace Tenvora.Api.Services;
 
 public interface IBusinessService
 {
-    Task<ApiResult<List<BusinessCustomerDto>>> GetCustomersAsync(Guid tenantId, string? search, string? status);
-    Task<ApiResult<PagedResult<BusinessCustomerDto>>> GetCustomersPagedAsync(Guid tenantId, string? search, string? status, int page, int pageSize);
+    Task<ApiResult<List<BusinessCustomerDto>>> GetCustomersAsync(Guid tenantId, string? search, string? status, bool? hasBalance = null, string? sort = null);
+    Task<ApiResult<PagedResult<BusinessCustomerDto>>> GetCustomersPagedAsync(Guid tenantId, string? search, string? status, int page, int pageSize, bool? hasBalance = null, string? sort = null);
     Task<ApiResult<BusinessCustomerDetailDto>> GetCustomerAsync(Guid tenantId, Guid customerId);
     Task<ApiResult<CustomerStatementDto>> GetCustomerStatementAsync(Guid tenantId, Guid customerId, DateTime? from, DateTime? to);
     Task<ApiResult<BusinessCustomerDto>> CreateCustomerAsync(Guid tenantId, CreateBusinessCustomerRequest request);
@@ -34,8 +34,8 @@ public interface IBusinessService
 
     Task<ApiResult<CustomerAccountPaymentResultDto>> RecordCustomerAccountPaymentAsync(Guid tenantId, Guid customerId, string idempotencyKey, RecordCustomerAccountPaymentRequest request);
 
-    Task<ApiResult<List<SupplierDto>>> GetSuppliersAsync(Guid tenantId, string? search, string? status);
-    Task<ApiResult<PagedResult<SupplierDto>>> GetSuppliersPagedAsync(Guid tenantId, string? search, string? status, int page, int pageSize);
+    Task<ApiResult<List<SupplierDto>>> GetSuppliersAsync(Guid tenantId, string? search, string? status, bool? hasBalance = null, string? sort = null);
+    Task<ApiResult<PagedResult<SupplierDto>>> GetSuppliersPagedAsync(Guid tenantId, string? search, string? status, int page, int pageSize, bool? hasBalance = null, string? sort = null);
     Task<ApiResult<SupplierDetailDto>> GetSupplierAsync(Guid tenantId, Guid supplierId);
     Task<ApiResult<SupplierDto>> CreateSupplierAsync(Guid tenantId, CreateSupplierRequest request);
     Task<ApiResult<SupplierDto>> UpdateSupplierAsync(Guid tenantId, Guid supplierId, UpdateSupplierRequest request);

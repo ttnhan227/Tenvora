@@ -101,15 +101,18 @@ class MetricCard extends StatelessWidget {
     required this.value,
     required this.icon,
     this.accent,
+    this.onTap,
   });
   final String label;
   final String value;
   final IconData icon;
   final Color? accent;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
     final color = accent ?? Theme.of(context).colorScheme.primary;
     return PaperCard(
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

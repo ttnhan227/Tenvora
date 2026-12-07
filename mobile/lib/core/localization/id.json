@@ -64,7 +64,7 @@
   "Method": "Metode",
   "Record": "Catat",
   "New customer": "Pelanggan baru",
-  "Edit customer": "Edit pelanggan",
+  "Edit customer": "Ubah pelanggan",
   "Name": "Nama",
   "Phone": "Telepon",
   "Address": "Alamat",
@@ -358,5 +358,16 @@
   "Unit price": "Harga satuan",
   "Edit line": "Ubah baris",
   "Decrease quantity": "Kurangi jumlah",
-  "Increase quantity": "Tambah jumlah"
+  "Increase quantity": "Tambah jumlah",
+  "With debt": "Ada hutang",
+  "Total owed": "Total piutang",
+  "Collect debt": "Tagih hutang",
+  "Remind / Call": "Ingatkan / Telepon",
+  "Debt reminder": "Pengingat hutang",
+  "Copy message": "Salin pesan",
+  "Copied": "Disalin",
+  "Customers with balance": "Pelanggan berhutang",
+  "Sales & payments": "Penjualan & pembayaran",
+  "No balance due": "Tidak ada tunggakan",
+  "Payment recorded": "Pembayaran dicatat"
 }

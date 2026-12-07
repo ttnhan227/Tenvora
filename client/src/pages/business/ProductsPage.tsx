@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Boxes, CheckSquare, Download, History, Package, Pencil, Plus, Search, SlidersHorizontal, Square, Trash2, TrendingUp, Upload } from "lucide-react";
@@ -46,9 +46,17 @@ export default function ProductsPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const returnTo = params.get("returnTo");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(params.get("search") ?? "");
   const [statusFilter, setStatusFilter] = useState<"active" | "archived" | "all">("active");
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const qSearch = params.get("search");
+    if (qSearch !== null) {
+      setSearch(qSearch);
+      setPage(1);
+    }
+  }, [params]);
   const [dialogOpen, setDialogOpen] = useState(params.get("create") === "1");
   const [editing, setEditing] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);

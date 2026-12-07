@@ -96,12 +96,14 @@ class PagedResult<T> {
     required this.totalCount,
     required this.page,
     required this.totalPages,
+    this.totalOutstanding,
   });
 
   final List<T> items;
   final int totalCount;
   final int page;
   final int totalPages;
+  final double? totalOutstanding;
 }
 
 class Customer {

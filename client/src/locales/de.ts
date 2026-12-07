@@ -768,4 +768,5 @@ export const deTranslations: Record<string, string> = {
   "sales.changeDue": "Rückgeld",
   "sales.walkInSelected": "Laufkunde ausgewählt (vollständig bezahlt)",
   "sales.mergedDuplicateLine": "Menge in bestehende Produktzeile zusammengeführt.",
+  "customers.editCustomer": "Kunde bearbeiten",
 };

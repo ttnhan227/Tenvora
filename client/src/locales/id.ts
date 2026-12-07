@@ -768,4 +768,5 @@ export const idTranslations: Record<string, string> = {
   "sales.changeDue": "Kembalian",
   "sales.walkInSelected": "Pelanggan umum dipilih (bayar lunas)",
   "sales.mergedDuplicateLine": "Jumlah digabungkan ke baris produk yang sudah ada.",
+  "customers.editCustomer": "Ubah pelanggan",
 };

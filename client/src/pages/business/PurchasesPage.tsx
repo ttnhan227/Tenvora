@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -74,9 +74,17 @@ export default function PurchasesPage() {
   const methodLabel = (value: string) => isVietnamese ? ({ Cash: "Tiền mặt", "Bank transfer": "Chuyển khoản", Card: "Thẻ", Other: "Khác" }[value] ?? value) : value;
   const qc = useQueryClient();
   const [params] = useSearchParams();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(params.get("search") ?? "");
   const [page, setPage] = useState(1);
   const pageSize = 20;
+
+  useEffect(() => {
+    const qSearch = params.get("search");
+    if (qSearch !== null) {
+      setSearch(qSearch);
+      setPage(1);
+    }
+  }, [params]);
 
   const [open, setOpen] = useState(
     canManageRecords && (params.get("create") === "1" || !!params.get("supplier")),

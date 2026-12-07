@@ -10,6 +10,7 @@ export interface PagedResult<T> {
   page: number;
   pageSize: number;
   totalPages: number;
+  totalOutstanding?: number | null;
 }
 
 export interface BusinessCustomer {
@@ -341,8 +342,24 @@ export const businessService = {
     return response.data.data;
   },
 
-  async getCustomersPaged(search = "", status = "Active", page = 1, pageSize = 20): Promise<PagedResult<BusinessCustomer>> {
-    const response = await apiClient.get("/customers", { params: { search: search || undefined, status, page, pageSize } });
+  async getCustomersPaged(
+    search = "",
+    status = "Active",
+    page = 1,
+    pageSize = 20,
+    hasBalance?: boolean,
+    sort?: string,
+  ): Promise<PagedResult<BusinessCustomer>> {
+    const response = await apiClient.get("/customers", {
+      params: {
+        search: search || undefined,
+        status,
+        page,
+        pageSize,
+        hasBalance,
+        sort: sort || undefined,
+      },
+    });
     return response.data.data;
   },
 
@@ -460,8 +477,24 @@ export const businessService = {
     return response.data.data;
   },
 
-  async getSuppliersPaged(search = "", status = "Active", page = 1, pageSize = 20): Promise<PagedResult<Supplier>> {
-    const response = await apiClient.get("/suppliers", { params: { search: search || undefined, status, page, pageSize } });
+  async getSuppliersPaged(
+    search = "",
+    status = "Active",
+    page = 1,
+    pageSize = 20,
+    hasBalance?: boolean,
+    sort?: string,
+  ): Promise<PagedResult<Supplier>> {
+    const response = await apiClient.get("/suppliers", {
+      params: {
+        search: search || undefined,
+        status,
+        page,
+        pageSize,
+        hasBalance,
+        sort: sort || undefined,
+      },
+    });
     return response.data.data;
   },
 

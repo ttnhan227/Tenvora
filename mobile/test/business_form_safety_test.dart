@@ -34,6 +34,8 @@ class FormRepository extends TenvoraRepository {
     String search = '',
     int page = 1,
     String? status = 'Active',
+    bool? hasBalance,
+    String? sort,
   }) async =>
       PagedResult(items: [supplier], totalCount: 1, page: 1, totalPages: 1);
   @override

@@ -9,6 +9,9 @@ import '../business/customers_screen.dart';
 import '../business/expenses_screen.dart';
 import '../business/products_screen.dart';
 import '../business/purchases_screen.dart';
+import '../business/sales_screen.dart';
+import '../business/suppliers_screen.dart';
+import '../management/management_screens.dart';
 import '../widgets/common.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -168,6 +171,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       label: tr(context, 'Sales', 'Doanh thu'),
                       value: money(data.periodSales, data.currency),
                       icon: Icons.trending_up,
+                      onTap: () => _open(const SalesScreen(embedded: false)),
                     ),
                     MetricCard(
                       label: tr(context, 'Net profit', 'Lợi nhuận ròng'),
@@ -177,18 +181,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           data.periodNetProfit < 0
                               ? TenvoraColors.danger
                               : null,
+                      onTap: () => _open(const ReportsScreen()),
                     ),
                     MetricCard(
                       label: tr(context, 'Customer debt', 'Khách còn nợ'),
                       value: money(data.outstandingCustomers, data.currency),
                       icon: Icons.account_balance_wallet_outlined,
                       accent: TenvoraColors.amber,
+                      onTap:
+                          () => _open(
+                            const CustomersScreen(initialOnlyWithDebt: true),
+                          ),
                     ),
                     MetricCard(
                       label: tr(context, 'Supplier debt', 'Nợ nhà cung cấp'),
                       value: money(data.outstandingSuppliers, data.currency),
                       icon: Icons.inventory_2_outlined,
                       accent: TenvoraColors.amber,
+                      onTap: () => _open(const SuppliersScreen()),
                     ),
                   ];
                   return Wrap(
@@ -274,6 +284,87 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
               ),
+              if (data.unpaidCustomers.isNotEmpty) ...[
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr(
+                          context,
+                          'Customers with balance',
+                          'Khách đang nợ',
+                        ),
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed:
+                          () => _open(
+                            const CustomersScreen(initialOnlyWithDebt: true),
+                          ),
+                      child: Text(tr(context, 'All', 'Tất cả')),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ...data.unpaidCustomers
+                    .take(5)
+                    .map(
+                      (c) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: PaperCard(
+                          onTap:
+                              () => _open(
+                                CustomerDetailScreen(
+                                  customerId: c.id,
+                                  initialCustomer: c,
+                                ),
+                              ),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                child: Text(
+                                  c.name.isEmpty
+                                      ? '?'
+                                      : c.name.characters.first.toUpperCase(),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      c.name,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    if (c.phone?.isNotEmpty ?? false)
+                                      Text(
+                                        c.phone!,
+                                        style:
+                                            Theme.of(
+                                              context,
+                                            ).textTheme.bodySmall,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                money(c.outstandingBalance, c.currency),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+              ],
               const SizedBox(height: 22),
               Text(
                 tr(context, 'Recent activity', 'Hoạt động gần đây'),

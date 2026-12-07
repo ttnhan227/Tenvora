@@ -178,6 +178,8 @@ class TenvoraRepository {
     String search = '',
     int page = 1,
     String? status = 'Active',
+    bool? hasBalance,
+    String? sort,
   }) async {
     final body = await _api.get(
       '/customers',
@@ -186,6 +188,8 @@ class TenvoraRepository {
         'status': status,
         'page': page,
         'pageSize': 20,
+        if (hasBalance != null) 'hasBalance': hasBalance,
+        if (sort != null && sort.isNotEmpty) 'sort': sort,
       },
     );
     return PagedResult(
@@ -193,6 +197,10 @@ class TenvoraRepository {
       totalCount: jsonInt(body['totalCount']),
       page: jsonInt(body['page']),
       totalPages: jsonInt(body['totalPages']),
+      totalOutstanding:
+          body['totalOutstanding'] != null
+              ? jsonDouble(body['totalOutstanding'])
+              : null,
     );
   }
 
@@ -342,6 +350,8 @@ class TenvoraRepository {
     String search = '',
     int page = 1,
     String? status = 'Active',
+    bool? hasBalance,
+    String? sort,
   }) async {
     final body = await _api.get(
       '/suppliers',
@@ -350,6 +360,8 @@ class TenvoraRepository {
         'status': status,
         'page': page,
         'pageSize': 20,
+        if (hasBalance != null) 'hasBalance': hasBalance,
+        if (sort != null && sort.isNotEmpty) 'sort': sort,
       },
     );
     return PagedResult(
@@ -357,6 +369,10 @@ class TenvoraRepository {
       totalCount: jsonInt(body['totalCount']),
       page: jsonInt(body['page']),
       totalPages: jsonInt(body['totalPages']),
+      totalOutstanding:
+          body['totalOutstanding'] != null
+              ? jsonDouble(body['totalOutstanding'])
+              : null,
     );
   }
 

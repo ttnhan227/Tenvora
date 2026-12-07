@@ -768,4 +768,5 @@ export const enTranslations: Record<string, string> = {
   "sales.changeDue": "Change due",
   "sales.walkInSelected": "Selected Walk-in Guest (paid in full)",
   "sales.mergedDuplicateLine": "Merged quantity into existing product line.",
+  "customers.editCustomer": "Edit customer",
 };

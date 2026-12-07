@@ -768,4 +768,5 @@ export const viTranslations: Record<string, string> = {
   "sales.changeDue": "Tiền thối lại",
   "sales.walkInSelected": "Đã chọn Khách lẻ (thanh toán đủ)",
   "sales.mergedDuplicateLine": "Đã gộp số lượng vào dòng sản phẩm có sẵn.",
+  "customers.editCustomer": "Sửa khách hàng",
 };

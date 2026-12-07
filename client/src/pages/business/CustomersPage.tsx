@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, ArrowRight, CheckSquare, Download, FileUp, Filter, Pencil, Plus, Search, Square, Trash2, Users, WalletCards } from "lucide-react";
@@ -56,11 +56,30 @@ export default function CustomersPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const returnTo = params.get("returnTo");
-  const [search, setSearch] = useState("");
+  const initialSearch = params.get("search") ?? "";
+  const initialDebtParam = params.get("debt");
+  const initialDebtFilter: "all" | "has_debt" | "zero_balance" =
+    initialDebtParam === "has_debt" || initialDebtParam === "zero_balance"
+      ? initialDebtParam
+      : "all";
+  const [search, setSearch] = useState(initialSearch);
   const [page, setPage] = useState(1);
   const pageSize = 20;
   const [statusFilter, setStatusFilter] = useState<"Active" | "Archived" | "all">("Active");
-  const [debtFilter, setDebtFilter] = useState<"all" | "has_debt" | "zero_balance">("all");
+  const [debtFilter, setDebtFilter] = useState<"all" | "has_debt" | "zero_balance">(initialDebtFilter);
+
+  useEffect(() => {
+    const qSearch = params.get("search");
+    if (qSearch !== null) {
+      setSearch(qSearch);
+      setPage(1);
+    }
+    const qDebt = params.get("debt");
+    if (qDebt === "has_debt" || qDebt === "zero_balance" || qDebt === "all") {
+      setDebtFilter(qDebt);
+      setPage(1);
+    }
+  }, [params]);
   const [dialogOpen, setDialogOpen] = useState(params.get("create") === "1");
   const [editing, setEditing] = useState<BusinessCustomer | null>(null);
   const [deletingCustomer, setDeletingCustomer] = useState<BusinessCustomer | null>(null);
@@ -75,11 +94,12 @@ export default function CustomersPage() {
     queryKey: ["business-customers-paged", search, statusFilter, debtFilter, page],
     queryFn: async () => {
       const status = statusFilter === "all" ? "" : statusFilter;
-      if (debtFilter === "all") return businessService.getCustomersPaged(search, status, page, pageSize);
-      // Filter before pagination so a match beyond the first page remains discoverable.
-      const customers = await businessService.getCustomers(search, status);
-      const matches = customers.filter(customer => debtFilter === "has_debt" ? customer.outstandingBalance > 0 : customer.outstandingBalance <= 0);
-      return { items: matches.slice((page - 1) * pageSize, page * pageSize), totalCount: matches.length, page, pageSize, totalPages: Math.ceil(matches.length / pageSize) };
+      const hasBalance = debtFilter === "has_debt" ? true : debtFilter === "zero_balance" ? false : undefined;
+      const sort = debtFilter === "has_debt" ? "balance_desc" : undefined;
+      if (hasBalance === undefined && sort === undefined) {
+        return businessService.getCustomersPaged(search, status, page, pageSize);
+      }
+      return businessService.getCustomersPaged(search, status, page, pageSize, hasBalance, sort);
     },
   });
 
@@ -158,8 +178,9 @@ export default function CustomersPage() {
     );
   };
 
-  const totalOutstanding = rawCustomers.reduce((acc, curr) => acc + curr.outstandingBalance, 0);
-  const currency = rawCustomers[0]?.currency ?? "USD";
+  const totalOutstanding =
+    pagedData?.totalOutstanding ?? rawCustomers.reduce((acc, curr) => acc + curr.outstandingBalance, 0);
+  const currency = rawCustomers[0]?.currency ?? "VND";
 
   const sanitizeOptional = (value?: string | null) => {
     const trimmed = value?.trim();

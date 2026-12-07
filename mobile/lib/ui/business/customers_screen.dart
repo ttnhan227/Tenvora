@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/utils/formatters.dart';
 import '../../domain/models.dart';
@@ -6,9 +7,11 @@ import '../../state/app_controller.dart';
 import '../widgets/common.dart';
 import '../widgets/action_guard.dart';
 import '../widgets/search_controller.dart';
+import 'sales_screen.dart';
 
 class CustomersScreen extends StatefulWidget {
-  const CustomersScreen({super.key});
+  const CustomersScreen({super.key, this.initialOnlyWithDebt = false});
+  final bool initialOnlyWithDebt;
   @override
   State<CustomersScreen> createState() => _CustomersScreenState();
 }
@@ -22,6 +25,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
   late Future<PagedResult<Customer>> _future;
   bool _ready = false;
   String _status = 'Active';
+  late bool _onlyWithDebt = widget.initialOnlyWithDebt;
   int _page = 1;
 
   @override
@@ -44,6 +48,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
       search: _search.text,
       status: _status == 'All' ? '' : _status,
       page: _page,
+      hasBalance: _onlyWithDebt ? true : null,
+      sort: _onlyWithDebt ? 'balance_desc' : null,
     );
   }
 
@@ -55,6 +61,20 @@ class _CustomersScreenState extends State<CustomersScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => _CustomerForm(customer: customer),
+    );
+    if (mounted && changed == true) _reload();
+  }
+
+  Future<void> _openDetail(Customer customer) async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder:
+            (_) => CustomerDetailScreen(
+              customerId: customer.id,
+              initialCustomer: customer,
+            ),
+      ),
     );
     if (mounted && changed == true) _reload();
   }
@@ -72,6 +92,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
             : null,
     body: PagePadding(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TextField(
             controller: _search,
@@ -113,7 +134,23 @@ class _CustomersScreenState extends State<CustomersScreen> {
               _reload();
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilterChip(
+              selected: _onlyWithDebt,
+              avatar: const Icon(Icons.account_balance_wallet_outlined, size: 18),
+              label: Text(tr(context, 'With debt', 'Đang nợ')),
+              onSelected: (selected) {
+                setState(() {
+                  _onlyWithDebt = selected;
+                  _page = 1;
+                  _load();
+                });
+              },
+            ),
+          ),
+          const SizedBox(height: 10),
           Expanded(
             child: FutureBuilder<PagedResult<Customer>>(
               future: _future,
@@ -126,6 +163,12 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 }
                 final result = snapshot.data!;
                 final items = result.items;
+                final currency =
+                    items.isNotEmpty
+                        ? items.first.currency
+                        : (AppScope.of(context).user?.preferredCurrency ??
+                            'VND');
+                final totalOutstanding = result.totalOutstanding;
                 if (items.isEmpty) {
                   return EmptyState(
                     action:
@@ -151,16 +194,51 @@ class _CustomersScreenState extends State<CustomersScreen> {
                     ),
                   );
                 }
+                final showBanner =
+                    totalOutstanding != null && totalOutstanding > 0;
                 return RefreshIndicator(
                   onRefresh: () async {
                     _reload();
                     await _future;
                   },
                   child: ListView.separated(
-                    itemCount: items.length + (result.totalPages > 1 ? 1 : 0),
+                    itemCount:
+                        items.length +
+                        (showBanner ? 1 : 0) +
+                        (result.totalPages > 1 ? 1 : 0),
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
-                      if (index == items.length) {
+                      if (showBanner && index == 0) {
+                        return PaperCard(
+                          child: Row(
+                            children: [
+                              const Icon(Icons.account_balance_wallet_outlined),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  tr(
+                                    context,
+                                    'Total owed',
+                                    'Tổng khách đang nợ',
+                                  ),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                money(totalOutstanding, currency),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                      final itemIndex = showBanner ? index - 1 : index;
+                      if (itemIndex == items.length) {
                         return CompactPager(
                           page: result.page,
                           totalPages: result.totalPages,
@@ -170,20 +248,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
                           },
                         );
                       }
-                      final c = items[index];
+                      final c = items[itemIndex];
                       return PaperCard(
-                        onTap:
-                            AppScope.of(context).user!.canManage
-                                ? () => _edit(c)
-                                : () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder:
-                                        (_) => CustomerStatementScreen(
-                                          customer: c,
-                                        ),
-                                  ),
-                                ),
+                        onTap: () => _openDetail(c),
                         child: Row(
                           children: [
                             CircleAvatar(
@@ -773,4 +840,484 @@ class _CustomerStatementScreenState extends State<CustomerStatementScreen> {
       ),
     ),
   );
+}
+
+class CustomerDetailScreen extends StatefulWidget {
+  const CustomerDetailScreen({
+    super.key,
+    required this.customerId,
+    this.initialCustomer,
+  });
+
+  final String customerId;
+  final Customer? initialCustomer;
+
+  @override
+  State<CustomerDetailScreen> createState() => _CustomerDetailScreenState();
+}
+
+class _CustomerDetailScreenState extends State<CustomerDetailScreen>
+    with ActionGuard {
+  late Future<Json> _future;
+  bool _ready = false;
+  bool _changed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_ready) {
+      _ready = true;
+      _load();
+    }
+  }
+
+  void _load() {
+    _future = AppScope.of(context).repository.customerDetail(widget.customerId);
+  }
+
+  void _reload() => setState(_load);
+
+  Future<void> _editCustomer(Customer customer) async {
+    final updated = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _CustomerForm(customer: customer),
+    );
+    if (mounted && updated == true) {
+      _changed = true;
+      _reload();
+    }
+  }
+
+  Future<void> _collectDebt(Customer customer) =>
+      runAction(() => _collectDebtAction(customer));
+
+  Future<void> _collectDebtAction(Customer customer) async {
+    final currency =
+        customer.currency.isNotEmpty
+            ? customer.currency
+            : (AppScope.of(context).user?.preferredCurrency ?? 'VND');
+    final amount = TextEditingController(
+      text: editableMoneyText(customer.outstandingBalance, currency),
+    );
+    String method = 'Cash';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (c) => StatefulBuilder(
+            builder:
+                (c, setLocal) => AlertDialog(
+                  scrollable: true,
+                  title: Text(tr(context, 'Collect debt', 'Thu nợ')),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextField(
+                        controller: amount,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [
+                          CurrencyInputFormatter(currency: currency),
+                        ],
+                        decoration: InputDecoration(
+                          labelText: tr(context, 'Amount', 'Số tiền'),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: method,
+                        decoration: InputDecoration(
+                          labelText: tr(context, 'Method', 'Phương thức'),
+                        ),
+                        items:
+                            const ['Cash', 'Bank transfer', 'Card', 'Other']
+                                .map(
+                                  (v) => DropdownMenuItem(
+                                    value: v,
+                                    child: Text(tr(context, v, v)),
+                                  ),
+                                )
+                                .toList(),
+                        onChanged: (v) => setLocal(() => method = v!),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(c, false),
+                      child: Text(tr(context, 'Cancel', 'Hủy')),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(c, true),
+                      child: Text(tr(context, 'Record', 'Ghi nhận')),
+                    ),
+                  ],
+                ),
+          ),
+    );
+    final rawAmount = amount.text;
+    amount.dispose();
+    if (!mounted || ok != true) return;
+    try {
+      await AppScope.of(context).repository.recordCustomerPayment(customer.id, {
+        'amount': numberOf(rawAmount, currency: currency),
+        'method': method,
+      });
+      if (mounted) {
+        _changed = true;
+        _reload();
+        showMessage(context, tr(context, 'Payment recorded', 'Đã ghi nhận'));
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, readableError(e), error: true);
+    }
+  }
+
+  Future<void> _showReminderDialog(Customer customer) async {
+    final app = AppScope.of(context);
+    final shopName = app.user?.companyName ?? 'Tenvora';
+    final isVi = app.languageCode == 'vi';
+    final balanceText = money(customer.outstandingBalance, customer.currency);
+    final message =
+        isVi
+            ? 'Xin chào ${customer.name}, $shopName xin gửi thông báo công nợ hiện tại: $balanceText. Cảm ơn quý khách!'
+            : 'Hello ${customer.name}, $shopName is sharing your current balance due: $balanceText. Thank you!';
+    await showDialog<void>(
+      context: context,
+      builder:
+          (c) => AlertDialog(
+            title: Text(tr(context, 'Debt reminder', 'Nhắc nợ')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (customer.phone?.isNotEmpty ?? false) ...[
+                  Text(
+                    '${tr(context, 'Phone', 'Số điện thoại')}: ${customer.phone}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                SelectableText(message),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c),
+                child: Text(tr(context, 'Close', 'Đóng')),
+              ),
+              FilledButton.icon(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: message));
+                  if (c.mounted) Navigator.pop(c);
+                  if (mounted) {
+                    showMessage(
+                      context,
+                      tr(context, 'Copied', 'Đã sao chép'),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.copy, size: 18),
+                label: Text(tr(context, 'Copy message', 'Sao chép tin nhắn')),
+              ),
+            ],
+          ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canManage = AppScope.of(context).user?.canManage ?? false;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.pop(context, _changed);
+      },
+      child: guardActions(
+        FutureBuilder<Json>(
+          future: _future,
+          builder: (context, snapshot) {
+            final data = snapshot.data;
+            final customer =
+                data != null && data['customer'] is Map
+                    ? Customer.fromJson(
+                      Map<String, dynamic>.from(data['customer'] as Map),
+                    )
+                    : widget.initialCustomer;
+            final sales =
+                data != null && data['sales'] is List
+                    ? (data['sales'] as List)
+                        .whereType<Map>()
+                        .map((e) => Sale.fromJson(Map<String, dynamic>.from(e)))
+                        .toList()
+                    : const <Sale>[];
+
+            return Scaffold(
+              appBar: AppBar(
+                title: Text(
+                  customer?.name ?? tr(context, 'Customer', 'Khách hàng'),
+                ),
+                actions: [
+                  if (customer != null)
+                    IconButton(
+                      tooltip: tr(context, 'View statement', 'Xem đối chiếu'),
+                      onPressed:
+                          () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder:
+                                  (_) =>
+                                      CustomerStatementScreen(customer: customer),
+                            ),
+                          ),
+                      icon: const Icon(Icons.description_outlined),
+                    ),
+                  if (canManage && customer != null)
+                    IconButton(
+                      tooltip: tr(context, 'Edit customer', 'Sửa khách hàng'),
+                      onPressed: () => _editCustomer(customer),
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
+                ],
+              ),
+              body:
+                  snapshot.connectionState != ConnectionState.done &&
+                          customer == null
+                      ? const Center(child: CircularProgressIndicator())
+                      : snapshot.hasError
+                      ? ErrorState(error: snapshot.error!, onRetry: _reload)
+                      : customer == null
+                      ? EmptyState(
+                        icon: Icons.person_outline,
+                        title: tr(
+                          context,
+                          'No customers found',
+                          'Không tìm thấy khách hàng',
+                        ),
+                        message: '',
+                      )
+                      : RefreshIndicator(
+                        onRefresh: () async {
+                          _reload();
+                          await _future;
+                        },
+                        child: PagePadding(
+                          child: ListView(
+                            children: [
+                              PaperCard(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tr(context, 'Due', 'Còn nợ'),
+                                      style:
+                                          Theme.of(context).textTheme.bodySmall,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      customer.outstandingBalance > 0
+                                          ? money(
+                                            customer.outstandingBalance,
+                                            customer.currency,
+                                          )
+                                          : tr(
+                                            context,
+                                            'No balance due',
+                                            'Không còn nợ',
+                                          ),
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.headlineMedium?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        color:
+                                            customer.outstandingBalance > 0
+                                                ? Theme.of(
+                                                  context,
+                                                ).colorScheme.error
+                                                : Theme.of(
+                                                  context,
+                                                ).colorScheme.primary,
+                                      ),
+                                    ),
+                                    if (customer.phone?.isNotEmpty ?? false) ...[
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        customer.phone!,
+                                        style:
+                                            Theme.of(
+                                              context,
+                                            ).textTheme.bodySmall,
+                                      ),
+                                    ],
+                                    const SizedBox(height: 14),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        if (canManage &&
+                                            customer.outstandingBalance > 0)
+                                          FilledButton.icon(
+                                            onPressed:
+                                                () => _collectDebt(customer),
+                                            icon: const Icon(
+                                              Icons.payments_outlined,
+                                            ),
+                                            label: Text(
+                                              tr(
+                                                context,
+                                                'Collect debt',
+                                                'Thu nợ',
+                                              ),
+                                            ),
+                                          ),
+                                        if (canManage)
+                                          OutlinedButton.icon(
+                                            onPressed: () async {
+                                              final created =
+                                                  await Navigator.push<bool>(
+                                                    context,
+                                                    MaterialPageRoute(
+                                                      builder:
+                                                          (_) =>
+                                                              const SaleFormScreen(),
+                                                    ),
+                                                  );
+                                              if (mounted && created == true) {
+                                                _changed = true;
+                                                _reload();
+                                              }
+                                            },
+                                            icon: const Icon(
+                                              Icons.point_of_sale_outlined,
+                                            ),
+                                            label: Text(
+                                              tr(context, 'Sales', 'Bán hàng'),
+                                            ),
+                                          ),
+                                        if (customer.outstandingBalance > 0)
+                                          OutlinedButton.icon(
+                                            onPressed:
+                                                () => _showReminderDialog(
+                                                  customer,
+                                                ),
+                                            icon: const Icon(
+                                              Icons.phone_outlined,
+                                            ),
+                                            label: Text(
+                                              tr(
+                                                context,
+                                                'Remind / Call',
+                                                'Nhắc nợ / Gọi',
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+                              Text(
+                                tr(
+                                  context,
+                                  'Sales & payments',
+                                  'Lịch sử mua & thanh toán',
+                                ),
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                              const SizedBox(height: 10),
+                              if (sales.isEmpty)
+                                EmptyState(
+                                  icon: Icons.receipt_long_outlined,
+                                  title: tr(
+                                    context,
+                                    'No activity yet',
+                                    'Chưa có hoạt động',
+                                  ),
+                                  message: '',
+                                )
+                              else
+                                ...sales.map(
+                                  (s) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: PaperCard(
+                                      onTap: () async {
+                                        await Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder:
+                                                (_) => SaleDetailScreen(
+                                                  saleId: s.id,
+                                                ),
+                                          ),
+                                        );
+                                        if (mounted) _reload();
+                                      },
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  s.saleNumber,
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  shortDate(s.soldAt),
+                                                  style:
+                                                      Theme.of(
+                                                        context,
+                                                      ).textTheme.bodySmall,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.end,
+                                            children: [
+                                              Text(
+                                                money(
+                                                  s.totalAmount,
+                                                  s.currency,
+                                                ),
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                              if (s.outstandingBalance > 0)
+                                                Text(
+                                                  '${tr(context, 'Due', 'Còn nợ')}: ${money(s.outstandingBalance, s.currency)}',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color:
+                                                        Theme.of(
+                                                          context,
+                                                        ).colorScheme.error,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+            );
+          },
+        ),
+      ),
+    );
+  }
 }

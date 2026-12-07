@@ -64,7 +64,7 @@
   "Method": "Methode",
   "Record": "Erfassen",
   "New customer": "Neuer Kunde",
-  "Edit customer": "Kunden bearbeiten",
+  "Edit customer": "Kunde bearbeiten",
   "Name": "Name",
   "Phone": "Telefon",
   "Address": "Adresse",
@@ -358,5 +358,16 @@
   "Unit price": "Stückpreis",
   "Edit line": "Position bearbeiten",
   "Decrease quantity": "Menge verringern",
-  "Increase quantity": "Menge erhöhen"
+  "Increase quantity": "Menge erhöhen",
+  "With debt": "Mit offenem Saldo",
+  "Total owed": "Gesamt offen",
+  "Collect debt": "Zahlung erfassen",
+  "Remind / Call": "Erinnern / Anrufen",
+  "Debt reminder": "Zahlungserinnerung",
+  "Copy message": "Nachricht kopieren",
+  "Copied": "Kopiert",
+  "Customers with balance": "Kunden mit offenem Saldo",
+  "Sales & payments": "Verkäufe & Zahlungen",
+  "No balance due": "Kein offener Betrag",
+  "Payment recorded": "Zahlung erfasst"
 }

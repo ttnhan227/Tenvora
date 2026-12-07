@@ -358,5 +358,16 @@
   "Unit price": "Unit price",
   "Edit line": "Edit line",
   "Decrease quantity": "Decrease quantity",
-  "Increase quantity": "Increase quantity"
+  "Increase quantity": "Increase quantity",
+  "With debt": "With debt",
+  "Total owed": "Total owed",
+  "Collect debt": "Collect debt",
+  "Remind / Call": "Remind / Call",
+  "Debt reminder": "Debt reminder",
+  "Copy message": "Copy message",
+  "Copied": "Copied",
+  "Customers with balance": "Customers with balance",
+  "Sales & payments": "Sales & payments",
+  "No balance due": "No balance due",
+  "Payment recorded": "Payment recorded"
 }

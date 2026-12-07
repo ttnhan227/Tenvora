@@ -768,4 +768,5 @@ export const pt_BRTranslations: Record<string, string> = {
   "sales.changeDue": "Troco",
   "sales.walkInSelected": "Cliente avulso selecionado (pago integral)",
   "sales.mergedDuplicateLine": "Quantidade somada à linha existente do produto.",
+  "customers.editCustomer": "Editar cliente",
 };

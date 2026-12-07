@@ -12,13 +12,14 @@ public sealed class BusinessCustomersController(IBusinessService service) : Cont
 {
     [HttpGet]
     public async Task<IActionResult> Get([FromQuery] string? search, [FromQuery] string? status = "Active",
-        [FromQuery] int? page = null, [FromQuery] int? pageSize = null)
+        [FromQuery] int? page = null, [FromQuery] int? pageSize = null,
+        [FromQuery] bool? hasBalance = null, [FromQuery] string? sort = null)
     {
         if (page.HasValue)
         {
-            return (await service.GetCustomersPagedAsync(User.GetTenantId(), search, status, page.Value, pageSize ?? 20)).ToActionResult();
+            return (await service.GetCustomersPagedAsync(User.GetTenantId(), search, status, page.Value, pageSize ?? 20, hasBalance, sort)).ToActionResult();
         }
-        return (await service.GetCustomersAsync(User.GetTenantId(), search, status)).ToActionResult();
+        return (await service.GetCustomersAsync(User.GetTenantId(), search, status, hasBalance, sort)).ToActionResult();
     }
 
     [HttpGet("{id:guid}")]

@@ -128,9 +128,17 @@ export default function SalesPage() {
   const methodLabel = (method: string) => isVietnamese ? ({ Cash: "Tiền mặt", "Bank transfer": "Chuyển khoản", Card: "Thẻ", Other: "Khác" }[method] ?? method) : method;
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(params.get("search") ?? "");
   const [page, setPage] = useState(1);
   const pageSize = 20;
+
+  useEffect(() => {
+    const qSearch = params.get("search");
+    if (qSearch !== null) {
+      setSearch(qSearch);
+      setPage(1);
+    }
+  }, [params]);
 
   const [createOpen, setCreateOpen] = useState(canManageRecords && params.get("create") === "1");
   const [customerId, setCustomerId] = useState(params.get("customer") ?? "");
