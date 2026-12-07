@@ -347,5 +347,16 @@
   "Reset or recover access": "Zugang zurücksetzen oder wiederherstellen",
   "Sign in with Google if your account is linked, or ask your workspace administrator to update your password in Settings.": "Melden Sie sich mit Google an, falls Ihr Konto verknüpft ist, oder bitten Sie den Administrator, Ihr Passwort in den Einstellungen zu aktualisieren.",
   "Prefilled from sign-up": "Aus der Registrierung übernommen",
-  "Edit": "Bearbeiten"
+  "Edit": "Bearbeiten",
+  "Walk-in guest": "Laufkunde",
+  "Search customer…": "Kunde suchen…",
+  "Search product…": "Produkt suchen…",
+  "Paid in full": "Vollständig bezahlt",
+  "Partly paid": "Teilweise bezahlt",
+  "On credit": "Auf Kredit",
+  "Walk-in sales must be paid in full.": "Laufkunden-Verkäufe müssen vollständig bezahlt werden.",
+  "Unit price": "Stückpreis",
+  "Edit line": "Position bearbeiten",
+  "Decrease quantity": "Menge verringern",
+  "Increase quantity": "Menge erhöhen"
 }

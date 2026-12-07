@@ -347,5 +347,16 @@
   "Reset or recover access": "Redefinir ou recuperar acesso",
   "Sign in with Google if your account is linked, or ask your workspace administrator to update your password in Settings.": "Entre com o Google se sua conta estiver vinculada ou peça ao administrador para atualizar sua senha em Configurações.",
   "Prefilled from sign-up": "Preenchido no cadastro",
-  "Edit": "Editar"
+  "Edit": "Editar",
+  "Walk-in guest": "Cliente avulso",
+  "Search customer…": "Buscar cliente…",
+  "Search product…": "Buscar produto…",
+  "Paid in full": "Pago integral",
+  "Partly paid": "Parcialmente pago",
+  "On credit": "Fiado",
+  "Walk-in sales must be paid in full.": "Vendas avulsas devem ser pagas integralmente.",
+  "Unit price": "Preço unitário",
+  "Edit line": "Editar item",
+  "Decrease quantity": "Diminuir quantidade",
+  "Increase quantity": "Aumentar quantidade"
 }

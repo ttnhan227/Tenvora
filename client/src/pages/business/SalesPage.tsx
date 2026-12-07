@@ -134,8 +134,10 @@ export default function SalesPage() {
 
   const [createOpen, setCreateOpen] = useState(canManageRecords && params.get("create") === "1");
   const [customerId, setCustomerId] = useState(params.get("customer") ?? "");
+  const [isWalkIn, setIsWalkIn] = useState(false);
   const [items, setItems] = useState<DraftItem[]>([newItem()]);
   const [paymentAmount, setPaymentAmount] = useState(0);
+  const [cashTendered, setCashTendered] = useState(0);
   const [paymentChoice, setPaymentChoice] = useState<"paid" | "partial" | "unpaid">("paid");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [notes, setNotes] = useState("");
@@ -213,7 +215,8 @@ export default function SalesPage() {
     () => customers.find((c) => c.id === customerId),
     [customers, customerId],
   );
-  const currency = products[0]?.currency || customers[0]?.currency || "USD";
+  const walkInActive = isWalkIn || Boolean(selectedCustomer?.isWalkIn);
+  const currency = products[0]?.currency || customers[0]?.currency || "VND";
 
   const customerOptions: ComboboxOption[] = useMemo(
     () =>
@@ -242,9 +245,10 @@ export default function SalesPage() {
   const create = useMutation({
     mutationFn: () =>
       businessService.createSale({
-        customerId,
+        customerId: isWalkIn ? undefined : customerId,
+        isWalkIn: walkInActive,
         items,
-        paymentAmount: paymentChoice === "paid" ? total : paymentChoice === "unpaid" ? 0 : paymentAmount,
+        paymentAmount: walkInActive || paymentChoice === "paid" ? total : paymentChoice === "unpaid" ? 0 : paymentAmount,
         paymentMethod,
         notes: notes || undefined,
       }),
@@ -322,37 +326,21 @@ export default function SalesPage() {
 
   function resetForm() {
     setCustomerId("");
+    setIsWalkIn(false);
     setItems([newItem()]);
     setPaymentAmount(0);
+    setCashTendered(0);
     setPaymentChoice("paid");
     setPaymentMethod("Cash");
     setNotes("");
   }
 
-  const handleSelectWalkIn = async () => {
-    const walkInName = isVietnamese ? "Khách lẻ" : "Walk-in Guest";
-    const existing = customers.find(
-      (c) =>
-        c.name.toLowerCase() === walkInName.toLowerCase() ||
-        c.name.toLowerCase() === "khách lẻ" ||
-        c.name.toLowerCase() === "walk-in guest"
-    );
-    if (existing) {
-      setCustomerId(existing.id);
-      toast.success(isVietnamese ? "Đã chọn Khách lẻ" : "Selected Walk-in Guest");
-    } else {
-      try {
-        const created = await businessService.createCustomer({
-          name: walkInName,
-          notes: isVietnamese ? "Khách mua lẻ vãng lai" : "Default walk-in guest",
-        });
-        await queryClient.invalidateQueries({ queryKey: ["business-customers"] }); queryClient.invalidateQueries({ queryKey: ["business-customers-paged"] });
-        setCustomerId(created.id);
-        toast.success(isVietnamese ? "Đã tạo và chọn Khách lẻ" : "Created & selected Walk-in Guest");
-      } catch {
-        toast.error(isVietnamese ? "Không thể chọn Khách lẻ." : "Failed to select Walk-in customer.");
-      }
-    }
+  const handleSelectWalkIn = () => {
+    setIsWalkIn(true);
+    setCustomerId("");
+    setPaymentChoice("paid");
+    setPaymentAmount(0);
+    toast.success(t("sales.walkInSelected", isVietnamese ? "Đã chọn Khách lẻ (thanh toán đủ)" : "Selected Walk-in Guest (paid in full)"));
   };
   // Barcode & Rapid item matching
   const matchedProducts = useMemo(() => {
@@ -480,6 +468,19 @@ export default function SalesPage() {
 
   function chooseProduct(index: number, productId: string, prodData?: Product) {
     const product = prodData ?? products.find((p) => p.id === productId);
+    const existingIndex = items.findIndex((item, i) => i !== index && item.productId === productId);
+    if (existingIndex >= 0) {
+      const addedQty = items[index]?.quantity || 1;
+      setItems(
+        items
+          .map((item, i) =>
+            i === existingIndex ? { ...item, quantity: item.quantity + addedQty } : item,
+          )
+          .filter((_, i) => i !== index),
+      );
+      toast.info(t("sales.mergedDuplicateLine", isVietnamese ? "Đã gộp số lượng vào dòng sản phẩm có sẵn." : "Merged quantity into existing product line."));
+      return;
+    }
     setItems(
       items.map((item, i) =>
         i === index
@@ -495,8 +496,12 @@ export default function SalesPage() {
   }
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!customerId || items.some((item) => !item.productId)) {
+    if ((!isWalkIn && !customerId) || items.some((item) => !item.productId)) {
       toast.error(isVietnamese ? "Hãy chọn khách hàng và hàng hoá cho từng dòng." : "Choose a customer and product for every line.");
+      return;
+    }
+    if (walkInActive && paymentChoice !== "paid") {
+      toast.error(t("sales.walkInCashOnly", isVietnamese ? "Đơn khách lẻ cần thanh toán đủ. Chọn khách có tên để ghi nợ." : "Walk-in sales must be paid in full. Choose a named customer to record credit."));
       return;
     }
     create.mutate();
@@ -758,31 +763,40 @@ export default function SalesPage() {
                   {isVietnamese ? "Khách lẻ (Bán nhanh)" : "Walk-in Guest"}
                 </Button>
               </div>
-              {customers.length === 0 && !customerId ? (
+              {customers.length === 0 && !customerId && !isWalkIn ? (
                 <PrerequisiteNotice
                   icon={UserPlus}
                   title={isVietnamese ? "Chưa có khách hàng để chọn" : "No customers available"}
-                  description={isVietnamese ? "Thêm khách hàng đầu tiên, sau đó bạn sẽ quay lại đơn bán này." : "Create your first customer, then return directly to this sale."}
-                  action={<Button type="button" asChild><Link to="/customers?create=1&returnTo=%2Fsales%3Fcreate%3D1"><Plus />{isVietnamese ? "Thêm khách hàng" : "Create customer"}</Link></Button>}
+                  description={isVietnamese ? "Thêm khách hàng đầu tiên hoặc dùng Khách lẻ (Bán nhanh)." : "Create your first customer or use Walk-in Guest."}
+                  action={
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" asChild><Link to="/customers?create=1&returnTo=%2Fsales%3Fcreate%3D1"><Plus />{isVietnamese ? "Thêm khách hàng" : "Create customer"}</Link></Button>
+                      <Button type="button" variant="outline" onClick={handleSelectWalkIn}><Zap className="h-4 w-4" />{isVietnamese ? "Khách lẻ (Bán nhanh)" : "Walk-in Guest"}</Button>
+                    </div>
+                  }
                 />
               ) : (
                 <div className="flex flex-col gap-2 sm:flex-row">
-                  <Select value={customerId} onValueChange={setCustomerId}>
-                    <SelectTrigger className="flex-1">
-                      <SelectValue placeholder={isVietnamese ? "Chọn khách hàng" : "Choose the customer"} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {customers.map((customer) => (
-                        <SelectItem key={customer.id} value={customer.id}>
-                          {customer.name}
-                          {customer.outstandingBalance > 0
-                            ? ` (${isVietnamese ? "còn nợ" : "owes"}: ${businessMoney(customer.outstandingBalance, customer.currency)})`
-                            : ""}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button type="button" variant="outline" asChild><Link to="/customers?create=1&returnTo=%2Fsales%3Fcreate%3D1"><Plus />{isVietnamese ? "Khách mới" : "New customer"}</Link></Button>
+                  <CreatableCombobox
+                    value={customerId}
+                    onChange={(val, item) => {
+                      setIsWalkIn(Boolean(item?.isWalkIn));
+                      setCustomerId(val);
+                      if (item?.isWalkIn) {
+                        setPaymentChoice("paid");
+                        setPaymentAmount(0);
+                      }
+                    }}
+                    options={customerOptions}
+                    entityType="customer"
+                    placeholder={
+                      isWalkIn
+                        ? (isVietnamese ? "Khách lẻ (Thanh toán đủ)" : "Walk-in Guest (Paid in full)")
+                        : (isVietnamese ? "Tìm hoặc chọn khách hàng…" : "Search or choose customer…")
+                    }
+                    searchPlaceholder={isVietnamese ? "Tìm tên hoặc gõ khách mới…" : "Search customer or type new name…"}
+                    className="flex-1"
+                  />
                 </div>
               )}
               {selectedCustomer && selectedCustomer.outstandingBalance > 0 && (
@@ -906,21 +920,15 @@ export default function SalesPage() {
                       <Label htmlFor={`sale-item-product-${index}`} className="text-xs font-medium text-muted-foreground">
                         {isVietnamese ? "Hàng hoá" : "Product"}
                       </Label>
-                      <Select
+                      <CreatableCombobox
+                        id={`sale-item-product-${index}`}
                         value={item.productId}
-                        onValueChange={(value) => chooseProduct(index, value)}
-                      >
-                        <SelectTrigger id={`sale-item-product-${index}`}>
-                          <SelectValue placeholder={isVietnamese ? "Chọn hàng hoá" : "Choose a product"} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {products.map((option) => (
-                            <SelectItem key={option.id} value={option.id}>
-                              {option.name} / {option.unit} · {option.trackInventory ? `${isVietnamese ? "Kho" : "Stock"}: ${option.stockQuantity}` : (isVietnamese ? "Dịch vụ" : "Service")} · {businessMoney(option.defaultPrice, option.currency)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        onChange={(value, prod) => chooseProduct(index, value, prod)}
+                        options={productOptions}
+                        entityType="product"
+                        placeholder={isVietnamese ? "Tìm hoặc chọn hàng hoá…" : "Choose a product…"}
+                        searchPlaceholder={isVietnamese ? "Tìm sản phẩm hoặc gõ tên mới…" : "Search product or type new name…"}
+                      />
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor={`sale-item-qty-${index}`} className="text-xs font-medium text-muted-foreground">
@@ -1019,7 +1027,26 @@ export default function SalesPage() {
             </div>
             <fieldset className="space-y-3"><legend className="text-sm font-bold">{isVietnamese ? "Khách đã thanh toán chưa?" : "Did they pay?"}</legend><div className="grid gap-2 sm:grid-cols-3">{([
               ["paid", isVietnamese ? "Đã trả đủ" : "Paid in full"], ["partial", isVietnamese ? "Trả một phần" : "Partly paid"], ["unpaid", isVietnamese ? "Chưa trả" : "Not paid yet"],
-            ] as const).map(([value, label]) => <button key={value} type="button" onClick={() => { setPaymentChoice(value); if (value === "unpaid") setPaymentAmount(0); }} className={`friendly-focus flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold transition-colors ${paymentChoice === value ? "border-primary bg-accent text-primary" : "bg-card hover:bg-secondary"}`}>{paymentChoice === value && <Check size={16} />}{label}</button>)}</div></fieldset>
+            ] as const).map(([value, label]) => {
+              const disabledOption = walkInActive && value !== "paid";
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  disabled={disabledOption}
+                  onClick={() => { setPaymentChoice(value); if (value === "unpaid") setPaymentAmount(0); }}
+                  className={`friendly-focus flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold transition-colors ${paymentChoice === value ? "border-primary bg-accent text-primary" : "bg-card hover:bg-secondary"} ${disabledOption ? "opacity-50 cursor-not-allowed" : ""}`}
+                >
+                  {paymentChoice === value && <Check size={16} />}{label}
+                </button>
+              );
+            })}</div>
+            {walkInActive && (
+              <p className="text-xs text-muted-foreground">
+                {t("sales.walkInCashOnly", isVietnamese ? "Đơn khách lẻ cần thanh toán đủ. Chọn khách có tên để ghi nợ." : "Walk-in sales must be paid in full. Choose a named customer to record credit.")}
+              </p>
+            )}
+            </fieldset>
             {paymentChoice === "partial" && <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="initial-payment">{isVietnamese ? "Khách đã trả bao nhiêu?" : "How much did they pay?"}</Label>
@@ -1075,6 +1102,32 @@ export default function SalesPage() {
                     </SelectContent>
                   </Select>
                 </div>
+                {paymentMethod === "Cash" && total > 0 && (
+                  <div className="sm:col-span-2 grid gap-3 sm:grid-cols-2 items-end pt-2 border-t border-border/50">
+                    <div className="space-y-1">
+                      <Label htmlFor="cash-tendered" className="text-xs font-semibold">
+                        {t("sales.cashTendered", isVietnamese ? "Tiền khách đưa (tùy chọn)" : "Cash tendered (optional)")}
+                      </Label>
+                      <CurrencyInput
+                        id="cash-tendered"
+                        currency={currency}
+                        value={cashTendered}
+                        onValueChange={setCashTendered}
+                        className="h-9 bg-background text-sm"
+                      />
+                    </div>
+                    {cashTendered >= total && (
+                      <div className="flex items-center justify-between rounded-lg bg-background px-3 py-2 border text-xs">
+                        <span className="font-semibold text-muted-foreground">
+                          {t("sales.changeDue", isVietnamese ? "Tiền thối lại" : "Change due")}
+                        </span>
+                        <span className="tabular-nums text-sm font-bold text-primary">
+                          {businessMoney(cashTendered - total, currency)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
             <div className="space-y-2">

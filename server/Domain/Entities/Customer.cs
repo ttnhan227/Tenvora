@@ -12,6 +12,7 @@ public sealed class Customer
     [MaxLength(300)] public string? Address { get; set; }
     [MaxLength(1000)] public string? Notes { get; set; }
     [MaxLength(30)] public string Status { get; set; } = "Active";
+    public bool IsWalkIn { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public ICollection<Sale> Sales { get; set; } = new List<Sale>();

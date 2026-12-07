@@ -763,4 +763,9 @@ export const viTranslations: Record<string, string> = {
   "receipt.statusPartial": "Trả một phần",
   "receipt.statusUnpaid": "Chưa thanh toán",
   "receipt.statusVoided": "Đã hủy",
+  "sales.walkInCashOnly": "Đơn khách lẻ cần thanh toán đủ. Chọn khách có tên để ghi nợ.",
+  "sales.cashTendered": "Tiền khách đưa (tùy chọn)",
+  "sales.changeDue": "Tiền thối lại",
+  "sales.walkInSelected": "Đã chọn Khách lẻ (thanh toán đủ)",
+  "sales.mergedDuplicateLine": "Đã gộp số lượng vào dòng sản phẩm có sẵn.",
 };

@@ -270,11 +270,15 @@ class _SalesScreenState extends State<SalesScreen> {
 }
 
 class _DraftLine {
-  _DraftLine(this.product, {this.quantity = 1});
+  _DraftLine(this.product, {this.quantity = 1, double? unitPrice})
+    : unitPrice = unitPrice ?? product.defaultPrice;
   final Product product;
   double quantity;
-  double get total => product.defaultPrice * quantity;
+  double unitPrice;
+  double get total => unitPrice * quantity;
 }
+
+enum _SalePaymentMode { paid, partial, unpaid }
 
 class SaleFormScreen extends StatefulWidget {
   const SaleFormScreen({super.key});
@@ -284,17 +288,21 @@ class SaleFormScreen extends StatefulWidget {
 
 class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
   Customer? _customer;
+  bool _isWalkIn = false;
   List<Customer> _customers = [];
   List<Product> _products = [];
   final List<_DraftLine> _lines = [];
-  final _payment = TextEditingController(text: '0');
+  final _payment = TextEditingController(text: '');
   final _notes = TextEditingController();
+  _SalePaymentMode _paymentMode = _SalePaymentMode.paid;
   String _method = 'Cash';
   bool _loading = true;
   bool _bootstrapping = false;
   Object? _loadError;
   bool _busy = false;
   double get total => _lines.fold(0, (sum, line) => sum + line.total);
+  bool get _walkInActive => _isWalkIn || (_customer?.isWalkIn ?? false);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -325,7 +333,12 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
         setState(() {
           _customers = values[0] as List<Customer>;
           _products = values[1] as List<Product>;
-          _customer = _customers.isEmpty ? null : _customers.first;
+          if (!_isWalkIn) {
+            _customer = _customers.isEmpty ? null : _customers.first;
+            if (_customer?.isWalkIn ?? false) {
+              _paymentMode = _SalePaymentMode.paid;
+            }
+          }
           _loading = false;
         });
       }
@@ -341,82 +354,236 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
     }
   }
 
-  Future<void> _addLine() async {
-    Product? selected = _products.isEmpty ? null : _products.first;
-    final qty = TextEditingController(text: '1');
-    final ok = await showDialog<bool>(
+  Future<void> _pickCustomer() async {
+    final search = TextEditingController();
+    final picked = await showModalBottomSheet<Customer?>(
       context: context,
-      builder:
-          (c) => StatefulBuilder(
-            builder:
-                (c, setLocal) => AlertDialog(
-                  scrollable: true,
-                  title: Text(tr(context, 'Add product', 'Thêm sản phẩm')),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
+      isScrollControlled: true,
+      builder: (c) {
+        return StatefulBuilder(
+          builder: (c, setLocal) {
+            final q = search.text.trim().toLowerCase();
+            final filtered =
+                _customers.where((item) {
+                  if (q.isEmpty) return true;
+                  return item.name.toLowerCase().contains(q) ||
+                      (item.phone?.toLowerCase().contains(q) ?? false);
+                }).toList();
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  16,
+                  16,
+                  MediaQuery.viewInsetsOf(c).bottom + 16,
+                ),
+                child: SizedBox(
+                  height: MediaQuery.sizeOf(c).height * 0.65,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      DropdownButtonFormField<Product>(
-                        initialValue: selected,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: tr(context, 'Product', 'Sản phẩm'),
-                        ),
-                        items:
-                            _products
-                                .map(
-                                  (p) => DropdownMenuItem(
-                                    value: p,
-                                    child: Text(
-                                      p.name,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                        onChanged: (v) => setLocal(() => selected = v),
-                      ),
-                      const SizedBox(height: 10),
                       TextField(
-                        controller: qty,
-                        keyboardType: TextInputType.number,
+                        controller: search,
+                        autofocus: true,
+                        onChanged: (_) => setLocal(() {}),
                         decoration: InputDecoration(
-                          labelText: tr(context, 'Quantity', 'Số lượng'),
+                          prefixIcon: const Icon(Icons.search),
+                          hintText: tr(
+                            context,
+                            'Search customer…',
+                            'Tìm khách hàng…',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: ListView.builder(
+                          itemCount: filtered.length,
+                          itemBuilder: (_, idx) {
+                            final item = filtered[idx];
+                            return ListTile(
+                              title: Text(item.name),
+                              subtitle:
+                                  item.outstandingBalance > 0
+                                      ? Text(
+                                        '${tr(context, 'Due', 'Còn nợ')}: ${money(item.outstandingBalance, item.currency)}',
+                                      )
+                                      : (item.phone != null
+                                          ? Text(item.phone!)
+                                          : null),
+                              onTap: () => Navigator.pop(c, item),
+                            );
+                          },
                         ),
                       ),
                     ],
                   ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(c, false),
-                      child: Text(tr(context, 'Cancel', 'Hủy')),
-                    ),
-                    FilledButton(
-                      onPressed:
-                          selected == null
-                              ? null
-                              : () => Navigator.pop(c, true),
-                      child: Text(tr(context, 'Add', 'Thêm')),
-                    ),
-                  ],
                 ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    search.dispose();
+    if (picked != null && mounted) {
+      setState(() {
+        _customer = picked;
+        _isWalkIn = picked.isWalkIn;
+        if (_walkInActive) _paymentMode = _SalePaymentMode.paid;
+      });
+    }
+  }
+
+  Future<void> _addLine() async {
+    final search = TextEditingController();
+    final picked = await showModalBottomSheet<Product?>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) {
+        return StatefulBuilder(
+          builder: (c, setLocal) {
+            final q = search.text.trim().toLowerCase();
+            final filtered =
+                _products.where((item) {
+                  if (q.isEmpty) return true;
+                  return item.name.toLowerCase().contains(q) ||
+                      (item.sku?.toLowerCase().contains(q) ?? false);
+                }).toList();
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  16,
+                  16,
+                  MediaQuery.viewInsetsOf(c).bottom + 16,
+                ),
+                child: SizedBox(
+                  height: MediaQuery.sizeOf(c).height * 0.65,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        controller: search,
+                        autofocus: true,
+                        onChanged: (_) => setLocal(() {}),
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search),
+                          hintText: tr(
+                            context,
+                            'Search product…',
+                            'Tìm sản phẩm…',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: ListView.builder(
+                          itemCount: filtered.length,
+                          itemBuilder: (_, idx) {
+                            final item = filtered[idx];
+                            final stockText =
+                                item.trackInventory
+                                    ? '${tr(context, 'Stock', 'Tồn')}: ${stockQuantity(item.stockQuantity)} ${item.unit}'
+                                    : item.unit;
+                            return ListTile(
+                              title: Text(item.name),
+                              subtitle: Text(
+                                '$stockText · ${money(item.defaultPrice, item.currency)}',
+                              ),
+                              onTap: () => Navigator.pop(c, item),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    search.dispose();
+    if (picked == null || !mounted) return;
+    setState(() {
+      final existingIdx = _lines.indexWhere((l) => l.product.id == picked.id);
+      if (existingIdx >= 0) {
+        _lines[existingIdx].quantity = _lines[existingIdx].quantity + 1;
+      } else {
+        _lines.add(_DraftLine(picked));
+      }
+    });
+  }
+
+  Future<void> _editLine(int index) async {
+    final line = _lines[index];
+    final qty = TextEditingController(text: editableNumberText(line.quantity));
+    final price = TextEditingController(
+      text: editableMoneyText(line.unitPrice, line.product.currency),
+    );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (c) => AlertDialog(
+            scrollable: true,
+            title: Text(line.product.name),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: qty,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: tr(context, 'Quantity', 'Số lượng'),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: price,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    CurrencyInputFormatter(currency: line.product.currency),
+                  ],
+                  decoration: InputDecoration(
+                    labelText: tr(context, 'Unit price', 'Đơn giá'),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: Text(tr(context, 'Cancel', 'Hủy')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text(tr(context, 'Save', 'Lưu')),
+              ),
+            ],
           ),
     );
-    if (ok == true && selected != null) {
-      setState(
-        () => _lines.add(
-          _DraftLine(
-            selected!,
-            quantity: numberOf(qty.text).clamp(.01, double.infinity).toDouble(),
-          ),
-        ),
-      );
+    if (ok == true && mounted) {
+      final parsedQty = numberOf(qty.text);
+      final parsedPrice = numberOf(price.text, currency: line.product.currency);
+      setState(() {
+        line.quantity = parsedQty > 0 ? parsedQty : 1;
+        line.unitPrice = parsedPrice >= 0 ? parsedPrice : line.unitPrice;
+      });
     }
+    qty.dispose();
+    price.dispose();
   }
 
   Future<void> _submit() => runAction(_submitAction);
 
   Future<void> _submitAction() async {
-    if (_customer == null || _lines.isEmpty) {
+    if ((!_isWalkIn && _customer == null) || _lines.isEmpty) {
       showMessage(
         context,
         tr(
@@ -428,24 +595,41 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
       );
       return;
     }
+    final currency = AppScope.of(context).user?.preferredCurrency ?? 'VND';
+    final effectivePayment = switch (_paymentMode) {
+      _SalePaymentMode.paid => total,
+      _SalePaymentMode.unpaid => 0.0,
+      _SalePaymentMode.partial =>
+        numberOf(_payment.text, currency: currency).clamp(0, total).toDouble(),
+    };
+    if (_walkInActive && effectivePayment < total) {
+      showMessage(
+        context,
+        tr(
+          context,
+          'Walk-in sales must be paid in full.',
+          'Đơn khách lẻ cần thanh toán đủ.',
+        ),
+        error: true,
+      );
+      return;
+    }
     setState(() => _busy = true);
     try {
       await AppScope.of(context).repository.createSale({
-        'customerId': _customer!.id,
+        if (!_isWalkIn && _customer != null) 'customerId': _customer!.id,
+        'isWalkIn': _walkInActive,
         'items':
             _lines
                 .map(
                   (l) => {
                     'productId': l.product.id,
                     'quantity': l.quantity,
-                    'unitPrice': l.product.defaultPrice,
+                    'unitPrice': l.unitPrice,
                   },
                 )
                 .toList(),
-        'paymentAmount': numberOf(
-          _payment.text,
-          currency: AppScope.of(context).user?.preferredCurrency ?? 'VND',
-        ).clamp(0, total),
+        'paymentAmount': effectivePayment,
         'paymentMethod': _method,
         'notes': _notes.text.trim(),
       });
@@ -458,250 +642,396 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
   }
 
   @override
-  Widget build(BuildContext context) => guardActions(
-    Scaffold(
-      appBar: AppBar(title: Text(tr(context, 'New sale', 'Tạo đơn bán'))),
-      body:
-          _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _loadError != null
-              ? ErrorState(error: _loadError!, onRetry: _bootstrap)
-              : PagePadding(
-                child: ListView(
-                  children: [
-                    PageIntro(
-                      title: tr(context, 'Build the sale', 'Tạo đơn hàng'),
-                      subtitle: tr(
-                        context,
-                        'Select a customer, products and payment.',
-                        'Chọn khách, sản phẩm và thanh toán.',
+  Widget build(BuildContext context) {
+    final currency = AppScope.of(context).user?.preferredCurrency ?? 'VND';
+    return guardActions(
+      Scaffold(
+        appBar: AppBar(title: Text(tr(context, 'New sale', 'Tạo đơn bán'))),
+        body:
+            _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _loadError != null
+                ? ErrorState(error: _loadError!, onRetry: _bootstrap)
+                : PagePadding(
+                  child: ListView(
+                    children: [
+                      PageIntro(
+                        title: tr(context, 'Build the sale', 'Tạo đơn hàng'),
+                        subtitle: tr(
+                          context,
+                          'Select a customer, products and payment.',
+                          'Chọn khách, sản phẩm và thanh toán.',
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    if (_customers.isEmpty)
-                      EmptyState(
-                        icon: Icons.person_add_alt_1,
-                        title: tr(context, 'Customers', 'Khách hàng'),
-                        message: '',
-                        action: FilledButton(
+                      const SizedBox(height: 18),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          FilterChip(
+                            selected: _walkInActive,
+                            avatar: const Icon(Icons.flash_on, size: 18),
+                            label: Text(
+                              tr(context, 'Walk-in guest', 'Khách lẻ'),
+                            ),
+                            onSelected: (selected) {
+                              setState(() {
+                                _isWalkIn = selected;
+                                if (selected) {
+                                  _customer = null;
+                                  _paymentMode = _SalePaymentMode.paid;
+                                } else if (_customers.isNotEmpty) {
+                                  _customer = _customers.first;
+                                }
+                              });
+                            },
+                          ),
+                          if (_customers.isNotEmpty)
+                            OutlinedButton.icon(
+                              onPressed: _pickCustomer,
+                              icon: const Icon(Icons.person_search_outlined),
+                              label: Text(
+                                _walkInActive
+                                    ? tr(context, 'Customer', 'Khách hàng')
+                                    : (_customer?.name ??
+                                        tr(context, 'Customer', 'Khách hàng')),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      if (_customers.isEmpty && !_isWalkIn)
+                        EmptyState(
+                          icon: Icons.person_add_alt_1,
+                          title: tr(context, 'Customers', 'Khách hàng'),
+                          message: '',
+                          action: FilledButton(
+                            onPressed: () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const CustomersScreen(),
+                                ),
+                              );
+                              if (mounted) await _bootstrap();
+                            },
+                            child: Text(tr(context, 'Customers', 'Khách hàng')),
+                          ),
+                        ),
+                      if (_products.isEmpty)
+                        OutlinedButton.icon(
                           onPressed: () async {
                             await Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => const CustomersScreen(),
+                                builder: (_) => const ProductsScreen(),
                               ),
                             );
                             if (mounted) await _bootstrap();
                           },
-                          child: Text(tr(context, 'Customers', 'Khách hàng')),
-                        ),
-                      ),
-                    if (_products.isEmpty)
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const ProductsScreen(),
-                            ),
-                          );
-                          if (mounted) await _bootstrap();
-                        },
-                        icon: const Icon(Icons.add),
-                        label: Text(
-                          tr(context, 'Products & stock', 'Sản phẩm & kho'),
-                        ),
-                      ),
-                    DropdownButtonFormField<Customer>(
-                      initialValue: _customer,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: tr(context, 'Customer', 'Khách hàng'),
-                        prefixIcon: const Icon(Icons.person_outline),
-                      ),
-                      items:
-                          _customers
-                              .map(
-                                (c) => DropdownMenuItem(
-                                  value: c,
-                                  child: Text(c.name),
-                                ),
-                              )
-                              .toList(),
-                      onChanged: (v) => setState(() => _customer = v),
-                    ),
-                    const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            tr(context, 'Line items', 'Sản phẩm'),
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: _products.isEmpty ? null : _addLine,
                           icon: const Icon(Icons.add),
-                          label: Text(tr(context, 'Add', 'Thêm')),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    if (_lines.isEmpty)
-                      PaperCard(
-                        child: Text(
-                          tr(
-                            context,
-                            'No products added.',
-                            'Chưa thêm sản phẩm.',
+                          label: Text(
+                            tr(context, 'Products & stock', 'Sản phẩm & kho'),
                           ),
-                          textAlign: TextAlign.center,
                         ),
-                      )
-                    else
-                      ..._lines.asMap().entries.map((entry) {
-                        final l = entry.value;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: PaperCard(
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              tr(context, 'Line items', 'Sản phẩm'),
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _products.isEmpty ? null : _addLine,
+                            icon: const Icon(Icons.add),
+                            label: Text(tr(context, 'Add', 'Thêm')),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (_lines.isEmpty)
+                        PaperCard(
+                          child: Text(
+                            tr(
+                              context,
+                              'No products added.',
+                              'Chưa thêm sản phẩm.',
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        )
+                      else
+                        ..._lines.asMap().entries.map((entry) {
+                          final l = entry.value;
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: PaperCard(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
                                     children: [
+                                      Expanded(
+                                        child: InkWell(
+                                          onTap: () => _editLine(entry.key),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                l.product.name,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                              Text(
+                                                '${stockQuantity(l.quantity)} ${l.product.unit} × ${money(l.unitPrice, l.product.currency)}',
+                                                style:
+                                                    Theme.of(
+                                                      context,
+                                                    ).textTheme.bodySmall,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
                                       Text(
-                                        l.product.name,
+                                        money(l.total, l.product.currency),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: tr(
+                                          context,
+                                          'Remove sale item',
+                                          'Xóa mặt hàng bán',
+                                        ),
+                                        onPressed:
+                                            () => setState(
+                                              () => _lines.removeAt(entry.key),
+                                            ),
+                                        icon: const Icon(Icons.close),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      IconButton.outlined(
+                                        tooltip: tr(
+                                          context,
+                                          'Decrease quantity',
+                                          'Giảm số lượng',
+                                        ),
+                                        onPressed: () {
+                                          setState(() {
+                                            if (l.quantity > 1) {
+                                              l.quantity -= 1;
+                                            } else {
+                                              _lines.removeAt(entry.key);
+                                            }
+                                          });
+                                        },
+                                        icon: const Icon(Icons.remove),
+                                      ),
+                                      Text(
+                                        stockQuantity(l.quantity),
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                                      Text(
-                                        '${l.quantity} × ${money(l.product.defaultPrice, l.product.currency)}',
-                                        style:
-                                            Theme.of(
-                                              context,
-                                            ).textTheme.bodySmall,
+                                      IconButton.outlined(
+                                        tooltip: tr(
+                                          context,
+                                          'Increase quantity',
+                                          'Tăng số lượng',
+                                        ),
+                                        onPressed:
+                                            () => setState(
+                                              () => l.quantity += 1,
+                                            ),
+                                        icon: const Icon(Icons.add),
+                                      ),
+                                      TextButton.icon(
+                                        onPressed: () => _editLine(entry.key),
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          size: 16,
+                                        ),
+                                        label: Text(
+                                          tr(
+                                            context,
+                                            'Edit line',
+                                            'Sửa giá / SL',
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),
-                                ),
-                                Text(
-                                  money(l.total, l.product.currency),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: tr(
-                                    context,
-                                    'Remove sale item',
-                                    'Xóa mặt hàng bán',
-                                  ),
-                                  onPressed:
-                                      () => setState(
-                                        () => _lines.removeAt(entry.key),
-                                      ),
-                                  icon: const Icon(Icons.close),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        );
-                      }),
-                    const SizedBox(height: 10),
-                    PaperCard(
-                      child: Row(
+                          );
+                        }),
+                      const SizedBox(height: 10),
+                      PaperCard(
+                        child: Row(
+                          children: [
+                            Text(
+                              tr(context, 'Total', 'Tổng cộng'),
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const Spacer(),
+                            Text(
+                              money(total, currency),
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
-                          Text(
-                            tr(context, 'Total', 'Tổng cộng'),
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const Spacer(),
-                          Text(
-                            money(
-                              total,
-                              AppScope.of(context).user!.preferredCurrency,
+                          ChoiceChip(
+                            label: Text(
+                              tr(context, 'Paid in full', 'Trả đủ'),
                             ),
-                            style: Theme.of(context).textTheme.titleLarge,
+                            selected: _paymentMode == _SalePaymentMode.paid,
+                            onSelected:
+                                (_) => setState(
+                                  () => _paymentMode = _SalePaymentMode.paid,
+                                ),
+                          ),
+                          ChoiceChip(
+                            label: Text(
+                              tr(context, 'Partly paid', 'Trả một phần'),
+                            ),
+                            selected: _paymentMode == _SalePaymentMode.partial,
+                            onSelected:
+                                _walkInActive
+                                    ? null
+                                    : (_) => setState(
+                                      () =>
+                                          _paymentMode =
+                                              _SalePaymentMode.partial,
+                                    ),
+                          ),
+                          ChoiceChip(
+                            label: Text(tr(context, 'On credit', 'Ghi nợ')),
+                            selected: _paymentMode == _SalePaymentMode.unpaid,
+                            onSelected:
+                                _walkInActive
+                                    ? null
+                                    : (_) => setState(
+                                      () =>
+                                          _paymentMode =
+                                              _SalePaymentMode.unpaid,
+                                    ),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _payment,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            inputFormatters: [
-                              CurrencyInputFormatter(
-                                currency:
-                                    AppScope.of(context)
-                                        .user
-                                        ?.preferredCurrency ??
-                                    'VND',
-                              ),
-                            ],
-                            decoration: InputDecoration(
-                              labelText: tr(
-                                context,
-                                'Paid now',
-                                'Thanh toán ngay',
-                              ),
-                            ),
+                      if (_walkInActive) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          tr(
+                            context,
+                            'Walk-in sales must be paid in full.',
+                            'Đơn khách lẻ cần thanh toán đủ.',
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            isExpanded: true,
-                            initialValue: _method,
-                            decoration: InputDecoration(
-                              labelText: tr(context, 'Method', 'Phương thức'),
-                            ),
-                            items:
-                                const ['Cash', 'Bank transfer', 'Card', 'Other']
-                                    .map(
-                                      (v) => DropdownMenuItem(
-                                        value: v,
-                                        child: Text(
-                                          v,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                            onChanged: (v) => _method = v!,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _notes,
-                      maxLines: 2,
-                      decoration: InputDecoration(
-                        labelText: tr(context, 'Notes', 'Ghi chú'),
+                      if (_paymentMode != _SalePaymentMode.unpaid) ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            if (_paymentMode == _SalePaymentMode.partial) ...[
+                              Expanded(
+                                child: TextField(
+                                  controller: _payment,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  inputFormatters: [
+                                    CurrencyInputFormatter(currency: currency),
+                                  ],
+                                  decoration: InputDecoration(
+                                    labelText: tr(
+                                      context,
+                                      'Paid now',
+                                      'Thanh toán ngay',
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                            ],
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                isExpanded: true,
+                                initialValue: _method,
+                                decoration: InputDecoration(
+                                  labelText: tr(
+                                    context,
+                                    'Method',
+                                    'Phương thức',
+                                  ),
+                                ),
+                                items:
+                                    const [
+                                          'Cash',
+                                          'Bank transfer',
+                                          'Card',
+                                          'Other',
+                                        ]
+                                        .map(
+                                          (v) => DropdownMenuItem(
+                                            value: v,
+                                            child: Text(
+                                              tr(context, v, v),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                onChanged: (v) => _method = v!,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _notes,
+                        maxLines: 2,
+                        decoration: InputDecoration(
+                          labelText: tr(context, 'Notes', 'Ghi chú'),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: _busy ? null : _submit,
-                      icon: const Icon(Icons.check),
-                      label: Text(
-                        tr(context, 'Post sale', 'Ghi nhận bán hàng'),
+                      const SizedBox(height: 20),
+                      FilledButton.icon(
+                        onPressed: _busy ? null : _submit,
+                        icon: const Icon(Icons.check),
+                        label: Text(
+                          tr(context, 'Post sale', 'Ghi nhận bán hàng'),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class SaleDetailScreen extends StatefulWidget {

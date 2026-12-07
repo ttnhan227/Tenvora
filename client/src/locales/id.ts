@@ -763,4 +763,9 @@ export const idTranslations: Record<string, string> = {
   "receipt.statusPartial": "Sebagian dibayar",
   "receipt.statusUnpaid": "Belum dibayar",
   "receipt.statusVoided": "Dibatalkan",
+  "sales.walkInCashOnly": "Penjualan pelanggan umum harus dibayar lunas. Pilih pelanggan terdaftar untuk mencatat hutang.",
+  "sales.cashTendered": "Uang tunai diterima (opsional)",
+  "sales.changeDue": "Kembalian",
+  "sales.walkInSelected": "Pelanggan umum dipilih (bayar lunas)",
+  "sales.mergedDuplicateLine": "Jumlah digabungkan ke baris produk yang sudah ada.",
 };

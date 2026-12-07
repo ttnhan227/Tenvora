@@ -140,6 +140,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(e => e.Address).HasMaxLength(300);
             entity.Property(e => e.Notes).HasMaxLength(1000);
             entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("Active").IsRequired();
+            entity.Property(e => e.IsWalkIn).HasDefaultValue(false);
             entity.HasIndex(e => new { e.TenantId, e.Email });
             entity.HasIndex(e => new { e.TenantId, e.Status });
             entity.ToTable(t => t.HasCheckConstraint("CK_Customers_Status", "\"Status\" IN ('Active','Archived')"));

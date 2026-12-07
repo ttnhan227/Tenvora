@@ -114,6 +114,7 @@ class Customer {
     required this.totalPaid,
     required this.outstandingBalance,
     required this.salesCount,
+    this.isWalkIn = false,
     this.phone,
     this.email,
     this.address,
@@ -133,6 +134,7 @@ class Customer {
     totalPaid: jsonDouble(json['totalPaid']),
     outstandingBalance: jsonDouble(json['outstandingBalance']),
     salesCount: jsonInt(json['salesCount']),
+    isWalkIn: jsonBool(json['isWalkIn']),
   );
 
   final String id;
@@ -147,6 +149,7 @@ class Customer {
   final double totalPaid;
   final double outstandingBalance;
   final int salesCount;
+  final bool isWalkIn;
 
   Json toInput() => {
     'name': name,

@@ -16,7 +16,8 @@ public record BusinessCustomerDto(
     decimal TotalPaid,
     decimal OutstandingBalance,
     int SalesCount,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    bool IsWalkIn = false
 );
 
 public record BusinessCustomerDetailDto(
@@ -30,7 +31,8 @@ public record CreateBusinessCustomerRequest(
     [MaxLength(50)] string? Phone,
     [OptionalEmailAddress, MaxLength(200)] string? Email,
     [MaxLength(300)] string? Address,
-    [MaxLength(1000)] string? Notes
+    [MaxLength(1000)] string? Notes,
+    bool IsWalkIn = false
 );
 
 public record UpdateBusinessCustomerRequest(
@@ -97,12 +99,13 @@ public record UpdateProductRequest(
 public record CreateSaleItemRequest(Guid ProductId, decimal Quantity, decimal? UnitPrice = null);
 
 public record CreateSaleRequest(
-    Guid CustomerId,
+    Guid? CustomerId,
     [MinLength(1)] List<CreateSaleItemRequest> Items,
     decimal PaymentAmount = 0m,
     [MaxLength(50)] string PaymentMethod = "Other",
     [MaxLength(1000)] string? Notes = null,
-    DateTime? SoldAt = null
+    DateTime? SoldAt = null,
+    bool IsWalkIn = false
 );
 
 public record RecordBusinessPaymentRequest(

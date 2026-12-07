@@ -50,7 +50,7 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
         {
             Id = Guid.NewGuid(), TenantId = tenantId, Name = name, Phone = Clean(request.Phone),
             Email = Clean(request.Email)?.ToLowerInvariant(), Address = Clean(request.Address), Notes = Clean(request.Notes),
-            Status = "Active", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+            Status = "Active", IsWalkIn = request.IsWalkIn, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
         };
         db.Customers.Add(customer);
         await db.SaveChangesAsync();
@@ -253,12 +253,38 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
             return ApiResult<SaleSummaryDto>.Ok(MapSale(replay!));
         }
 
-        var customer = await db.Customers.FirstOrDefaultAsync(c => c.TenantId == tenantId && c.Id == request.CustomerId && c.Status == "Active");
+        var currency = await Currency(tenantId);
+        Customer? customer;
+        if (request.IsWalkIn)
+        {
+            customer = await db.Customers.FirstOrDefaultAsync(c => c.TenantId == tenantId && c.IsWalkIn && c.Status == "Active");
+            if (customer == null)
+            {
+                customer = new Customer
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    Name = IsZeroDecimalCurrency(currency) ? "Khách lẻ" : "Walk-in Customer",
+                    Status = "Active",
+                    IsWalkIn = true,
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow
+                };
+                db.Customers.Add(customer);
+            }
+        }
+        else if (request.CustomerId.HasValue)
+        {
+            customer = await db.Customers.FirstOrDefaultAsync(c => c.TenantId == tenantId && c.Id == request.CustomerId.Value && c.Status == "Active");
+        }
+        else
+        {
+            customer = null;
+        }
         if (customer == null) return ApiResult<SaleSummaryDto>.Fail("Choose an active customer in this business.");
         var productIds = request.Items.Select(i => i.ProductId).ToList();
         var products = await db.Products.Where(p => p.TenantId == tenantId && productIds.Contains(p.Id) && p.IsActive).ToListAsync();
         if (products.Count != productIds.Count) return ApiResult<SaleSummaryDto>.Fail("One or more products are unavailable in this business.");
-        var currency = await Currency(tenantId);
         if (products.Any(p => p.Currency != currency)) return ApiResult<SaleSummaryDto>.Fail("All products must use the business currency.");
 
         var soldAt = Utc(request.SoldAt ?? DateTime.UtcNow);
@@ -307,12 +333,15 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
             return ApiResult<SaleSummaryDto>.Fail(IsZeroDecimalCurrency(currency)
                 ? "Initial payment cannot be negative, must be a whole VND amount, and cannot exceed the sale total."
                 : "Initial payment cannot be negative or exceed the sale total.");
-        if (request.PaymentAmount > 0)
+        var initialPayment = RoundMoney(request.PaymentAmount, currency);
+        if (customer.IsWalkIn && initialPayment < sale.TotalAmount)
+            return ApiResult<SaleSummaryDto>.Fail("Walk-in sales must be paid in full. Choose a named customer to record credit or partial payment.");
+        if (initialPayment > 0)
         {
             sale.Payments.Add(new Payment
             {
                 Id = Guid.NewGuid(), TenantId = tenantId, SaleId = sale.Id, CustomerId = customer.Id,
-                Amount = RoundMoney(request.PaymentAmount, currency), Currency = currency, Method = NormalizeMethod(request.PaymentMethod),
+                Amount = initialPayment, Currency = currency, Method = NormalizeMethod(request.PaymentMethod),
                 IdempotencyKey = $"{sale.Id:N}:initial", RequestHash = requestHash,
                 PaidAt = soldAt, CreatedAt = DateTime.UtcNow, Customer = customer
             });
@@ -611,7 +640,7 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
         var total = Money(sales.Sum(s => s.TotalAmount));
         var paid = Money(sales.SelectMany(s => s.Payments).Where(p => !p.IsReversed).Sum(p => p.Amount));
         return new(customer.Id, customer.Name, customer.Phone, customer.Email, customer.Address, customer.Notes,
-            customer.Status, currency, total, paid, Money(total - paid), sales.Count, customer.CreatedAt);
+            customer.Status, currency, total, paid, Money(total - paid), sales.Count, customer.CreatedAt, customer.IsWalkIn);
     }
 
     private static ProductDto MapProduct(Product p) =>

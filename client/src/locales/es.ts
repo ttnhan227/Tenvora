@@ -763,4 +763,9 @@ export const esTranslations: Record<string, string> = {
   "receipt.statusPartial": "Pago parcial",
   "receipt.statusUnpaid": "Pendiente",
   "receipt.statusVoided": "Anulado",
+  "sales.walkInCashOnly": "Las ventas a clientes ocasionales deben pagarse completas. Elige un cliente registrado para crédito.",
+  "sales.cashTendered": "Efectivo recibido (opcional)",
+  "sales.changeDue": "Cambio",
+  "sales.walkInSelected": "Cliente ocasional seleccionado (pago completo)",
+  "sales.mergedDuplicateLine": "Cantidad combinada en la línea existente del producto.",
 };

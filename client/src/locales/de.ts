@@ -763,4 +763,9 @@ export const deTranslations: Record<string, string> = {
   "receipt.statusPartial": "Teilweise bezahlt",
   "receipt.statusUnpaid": "Offen",
   "receipt.statusVoided": "Storniert",
+  "sales.walkInCashOnly": "Laufkunden-Verkäufe müssen vollständig bezahlt werden. Wählen Sie für Kredit einen benannten Kunden.",
+  "sales.cashTendered": "Erhaltenes Bargeld (optional)",
+  "sales.changeDue": "Rückgeld",
+  "sales.walkInSelected": "Laufkunde ausgewählt (vollständig bezahlt)",
+  "sales.mergedDuplicateLine": "Menge in bestehende Produktzeile zusammengeführt.",
 };

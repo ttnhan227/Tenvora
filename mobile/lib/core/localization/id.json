@@ -347,5 +347,16 @@
   "Reset or recover access": "Atur ulang atau pulihkan akses",
   "Sign in with Google if your account is linked, or ask your workspace administrator to update your password in Settings.": "Masuk dengan Google jika akun Anda terhubung, atau minta admin ruang kerja memperbarui kata sandi Anda di Pengaturan.",
   "Prefilled from sign-up": "Diisi dari pendaftaran",
-  "Edit": "Ubah"
+  "Edit": "Ubah",
+  "Walk-in guest": "Pelanggan umum",
+  "Search customer…": "Cari pelanggan…",
+  "Search product…": "Cari produk…",
+  "Paid in full": "Bayar lunas",
+  "Partly paid": "Bayar sebagian",
+  "On credit": "Hutang",
+  "Walk-in sales must be paid in full.": "Penjualan pelanggan umum harus dibayar lunas.",
+  "Unit price": "Harga satuan",
+  "Edit line": "Ubah baris",
+  "Decrease quantity": "Kurangi jumlah",
+  "Increase quantity": "Tambah jumlah"
 }

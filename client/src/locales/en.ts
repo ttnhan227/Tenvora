@@ -763,4 +763,9 @@ export const enTranslations: Record<string, string> = {
   "receipt.statusPartial": "Partially paid",
   "receipt.statusUnpaid": "Unpaid",
   "receipt.statusVoided": "Voided",
+  "sales.walkInCashOnly": "Walk-in sales must be paid in full. Choose a named customer to record credit.",
+  "sales.cashTendered": "Cash tendered (optional)",
+  "sales.changeDue": "Change due",
+  "sales.walkInSelected": "Selected Walk-in Guest (paid in full)",
+  "sales.mergedDuplicateLine": "Merged quantity into existing product line.",
 };

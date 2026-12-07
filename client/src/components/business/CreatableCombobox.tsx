@@ -151,6 +151,8 @@ export function CreatableCombobox<T = any>({
           phone: createPhone.trim() || undefined,
         });
         await qc.invalidateQueries({ queryKey: ["customers"] });
+        await qc.invalidateQueries({ queryKey: ["business-customers"] });
+        await qc.invalidateQueries({ queryKey: ["business-customers-paged"] });
         onChange(res.id, res as unknown as T);
         onCreated?.(res);
         toast.success(t("Customer created"));
@@ -164,6 +166,7 @@ export function CreatableCombobox<T = any>({
           costPrice: costNum,
         });
         await qc.invalidateQueries({ queryKey: ["products"] });
+        await qc.invalidateQueries({ queryKey: ["products-paged"] });
         onChange(res.id, res as unknown as T);
         onCreated?.(res);
         toast.success(t("Product created"));

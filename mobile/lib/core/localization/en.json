@@ -347,5 +347,16 @@
   "Reset or recover access": "Reset or recover access",
   "Sign in with Google if your account is linked, or ask your workspace administrator to update your password in Settings.": "Sign in with Google if your account is linked, or ask your workspace administrator to update your password in Settings.",
   "Prefilled from sign-up": "Prefilled from sign-up",
-  "Edit": "Edit"
+  "Edit": "Edit",
+  "Walk-in guest": "Walk-in guest",
+  "Search customer…": "Search customer…",
+  "Search product…": "Search product…",
+  "Paid in full": "Paid in full",
+  "Partly paid": "Partly paid",
+  "On credit": "On credit",
+  "Walk-in sales must be paid in full.": "Walk-in sales must be paid in full.",
+  "Unit price": "Unit price",
+  "Edit line": "Edit line",
+  "Decrease quantity": "Decrease quantity",
+  "Increase quantity": "Increase quantity"
 }

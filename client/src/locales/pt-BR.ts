@@ -763,4 +763,9 @@ export const pt_BRTranslations: Record<string, string> = {
   "receipt.statusPartial": "Parcialmente pago",
   "receipt.statusUnpaid": "Em aberto",
   "receipt.statusVoided": "Cancelado",
+  "sales.walkInCashOnly": "Vendas avulsas devem ser pagas integralmente. Escolha um cliente cadastrado para fiado.",
+  "sales.cashTendered": "Valor recebido em dinheiro (opcional)",
+  "sales.changeDue": "Troco",
+  "sales.walkInSelected": "Cliente avulso selecionado (pago integral)",
+  "sales.mergedDuplicateLine": "Quantidade somada à linha existente do produto.",
 };

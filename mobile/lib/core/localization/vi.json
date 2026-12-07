@@ -347,5 +347,16 @@
   "Reset or recover access": "Khôi phục quyền truy cập",
   "Sign in with Google if your account is linked, or ask your workspace administrator to update your password in Settings.": "Đăng nhập bằng Google nếu tài khoản đã liên kết, hoặc liên hệ quản trị viên cửa hàng để đặt lại mật khẩu trong Cài đặt.",
   "Prefilled from sign-up": "Đã lấy từ bước đăng ký",
-  "Edit": "Chỉnh sửa"
+  "Edit": "Chỉnh sửa",
+  "Walk-in guest": "Khách lẻ",
+  "Search customer…": "Tìm khách hàng…",
+  "Search product…": "Tìm sản phẩm…",
+  "Paid in full": "Trả đủ",
+  "Partly paid": "Trả một phần",
+  "On credit": "Ghi nợ",
+  "Walk-in sales must be paid in full.": "Đơn khách lẻ cần thanh toán đủ.",
+  "Unit price": "Đơn giá",
+  "Edit line": "Sửa giá / SL",
+  "Decrease quantity": "Giảm số lượng",
+  "Increase quantity": "Tăng số lượng"
 }

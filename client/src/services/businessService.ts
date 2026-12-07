@@ -26,6 +26,7 @@ export interface BusinessCustomer {
   outstandingBalance: number;
   salesCount: number;
   createdAt: string;
+  isWalkIn?: boolean;
 }
 
 export interface Product {
@@ -251,6 +252,7 @@ export interface CustomerInput {
   address?: string;
   notes?: string;
   status?: "Active" | "Archived";
+  isWalkIn?: boolean;
 }
 
 export interface ProductInput {
@@ -269,7 +271,8 @@ export interface ProductInput {
 }
 
 export interface SaleInput {
-  customerId: string;
+  customerId?: string;
+  isWalkIn?: boolean;
   items: Array<{ productId: string; quantity: number; unitPrice?: number }>;
   paymentAmount: number;
   paymentMethod: string;
