@@ -19,10 +19,12 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { apiError, businessMoney, businessService, Sale } from "@/services/businessService";
+import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useBusinessPermissions } from "@/hooks/useBusinessPermissions";
 
 export default function CustomerDetailPage() {
+  const { user } = useAuth();
   const { isVietnamese, t } = useLanguage();
   const { canManageRecords } = useBusinessPermissions();
   const methodLabel = (method: string) =>
@@ -573,6 +575,11 @@ export default function CustomerDetailPage() {
         open={!!receiptSale}
         onOpenChange={(open) => !open && setReceiptSale(null)}
         sale={receiptSale}
+        companyName={user?.companyName || undefined}
+        bankBin={user?.bankBin}
+        bankAccountNumber={user?.bankAccountNumber}
+        bankAccountName={user?.bankAccountName}
+        receiptFooter={user?.receiptFooter}
       />
 
       {/* Debt Collection Reminder Modal */}
@@ -582,6 +589,7 @@ export default function CustomerDetailPage() {
           onOpenChange={setReminderOpen}
           customer={customer}
           sales={sales}
+          storeName={user?.companyName || undefined}
         />
       )}
 
@@ -591,6 +599,7 @@ export default function CustomerDetailPage() {
         onOpenChange={setStatementOpen}
         customerId={customer.id}
         customerName={customer.name}
+        companyName={user?.companyName || undefined}
       />
 
       {/* Payment Reversal Modal */}

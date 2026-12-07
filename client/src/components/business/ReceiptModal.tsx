@@ -10,16 +10,63 @@ interface ReceiptModalProps {
   onOpenChange: (open: boolean) => void;
   sale: Sale | null;
   companyName?: string;
+  bankBin?: string | null;
+  bankAccountNumber?: string | null;
+  bankAccountName?: string | null;
+  receiptFooter?: string | null;
 }
 
-export function ReceiptModal({ open, onOpenChange, sale, companyName = "Tenvora Store" }: ReceiptModalProps) {
-  const { isVietnamese } = useLanguage();
+const SAFE_BANK_BIN = /^[A-Za-z0-9]{2,16}$/;
+const SAFE_BANK_ACCOUNT = /^[A-Za-z0-9]{4,34}$/;
+
+export function ReceiptModal({
+  open,
+  onOpenChange,
+  sale,
+  companyName = "Tenvora Store",
+  bankBin,
+  bankAccountNumber,
+  bankAccountName,
+  receiptFooter,
+}: ReceiptModalProps) {
+  const { isVietnamese, t } = useLanguage();
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
 
   if (!sale) return null;
 
   const isVnd = sale.currency.toUpperCase() === "VND";
+  const normalizedBin = (bankBin || "").trim().toUpperCase();
+  const normalizedAccount = (bankAccountNumber || "").replace(/\s+/g, "");
+  const normalizedAccountName = (bankAccountName || "").trim();
+  const customFooter = (receiptFooter || "").trim();
+  const hasVietQr =
+    isVnd &&
+    SAFE_BANK_BIN.test(normalizedBin) &&
+    SAFE_BANK_ACCOUNT.test(normalizedAccount);
+
+  const qrAmount = Math.round(
+    sale.outstandingBalance > 0 ? sale.outstandingBalance : sale.totalAmount,
+  );
+  const vietQrUrl = hasVietQr
+    ? `https://img.vietqr.io/image/${encodeURIComponent(normalizedBin)}-${encodeURIComponent(normalizedAccount)}-compact2.png?amount=${qrAmount}&addInfo=${encodeURIComponent(sale.saleNumber)}${normalizedAccountName ? `&accountName=${encodeURIComponent(normalizedAccountName)}` : ""}`
+    : null;
+
+  const paymentStatusLabel = (() => {
+    if (sale.status === "Voided") {
+      return t("receipt.statusVoided", isVietnamese ? "Đã hủy" : "Voided");
+    }
+    switch (sale.paymentStatus) {
+      case "Paid":
+        return t("receipt.statusPaid", isVietnamese ? "Đã thanh toán" : "Paid");
+      case "Partially paid":
+        return t("receipt.statusPartial", isVietnamese ? "Trả một phần" : "Partially paid");
+      case "Unpaid":
+        return t("receipt.statusUnpaid", isVietnamese ? "Chưa thanh toán" : "Unpaid");
+      default:
+        return sale.paymentStatus;
+    }
+  })();
 
   const dateFormatted = new Date(sale.soldAt).toLocaleString(isVietnamese ? "vi-VN" : "en-US", {
     year: "numeric",
@@ -40,6 +87,7 @@ export function ReceiptModal({ open, onOpenChange, sale, companyName = "Tenvora 
       `${isVietnamese ? "Mã đơn" : "Invoice"}: ${sale.saleNumber}`,
       `${isVietnamese ? "Ngày" : "Date"}: ${dateFormatted}`,
       `${isVietnamese ? "Khách hàng" : "Customer"}: ${sale.customerName}`,
+      `${isVietnamese ? "Trạng thái" : "Status"}: ${paymentStatusLabel}`,
       "--------------------------------",
       ...sale.items.map(
         (item) =>
@@ -51,7 +99,7 @@ export function ReceiptModal({ open, onOpenChange, sale, companyName = "Tenvora 
       `${isVietnamese ? "Còn nợ" : "Balance Due"}: ${businessMoney(sale.outstandingBalance, sale.currency)}`,
       sale.notes ? `${isVietnamese ? "Ghi chú" : "Notes"}: ${sale.notes}` : "",
       "--------------------------------",
-      isVietnamese ? "Cảm ơn quý khách!" : "Thank you for your business!",
+      customFooter || (isVietnamese ? "Cảm ơn quý khách!" : "Thank you for your business!"),
     ]
       .filter(Boolean)
       .join("\n");
@@ -97,7 +145,7 @@ export function ReceiptModal({ open, onOpenChange, sale, companyName = "Tenvora 
             </div>
             <div className="flex justify-between">
               <span>{isVietnamese ? "Trạng thái:" : "Status:"}</span>
-              <span className="font-semibold text-foreground">{sale.paymentStatus}</span>
+              <span className="font-semibold text-foreground">{paymentStatusLabel}</span>
             </div>
           </div>
 
@@ -146,33 +194,48 @@ export function ReceiptModal({ open, onOpenChange, sale, companyName = "Tenvora 
             </div>
           )}
 
-          {/* Dynamic VietQR Payment Code — only for VND currency */}
-          {isVnd && showQr && (
+          {/* Dynamic VietQR Payment Code — only when tenant bank settings are configured */}
+          {vietQrUrl && showQr && (
             <div className="mt-3 pt-3 border-t border-dashed border-border/80 text-center space-y-1">
               <p className="text-[11px] font-bold uppercase tracking-wider text-foreground">
-                {isVietnamese ? "Quét mã VietQR chuyển khoản" : "Scan VietQR to Pay"}
+                {t("receipt.scanVietQr", isVietnamese ? "Quét mã VietQR chuyển khoản" : "Scan VietQR to Pay")}
               </p>
               <div className="flex justify-center py-1">
                 <img
-                  src={`https://img.vietqr.io/image/MB-0901234567-compact2.png?amount=${Math.round(sale.outstandingBalance > 0 ? sale.outstandingBalance : sale.totalAmount)}&addInfo=${encodeURIComponent(sale.saleNumber)}`}
+                  src={vietQrUrl}
                   alt="VietQR"
                   className="h-28 w-28 object-contain rounded-lg border bg-white p-1"
                   loading="lazy"
                 />
               </div>
               <p className="text-[10px] text-muted-foreground font-medium">
-                {sale.saleNumber} · {businessMoney(sale.outstandingBalance > 0 ? sale.outstandingBalance : sale.totalAmount, sale.currency)}
+                {normalizedBin} · {normalizedAccount}
+                {normalizedAccountName ? ` · ${normalizedAccountName}` : ""}
+              </p>
+              <p className="text-[10px] text-muted-foreground font-medium">
+                {sale.saleNumber} · {businessMoney(qrAmount, sale.currency)}
               </p>
             </div>
           )}
 
           <div className="mt-3 pt-2.5 border-t border-dashed border-border/80 text-center text-[11px] text-muted-foreground">
-            {isVietnamese ? "Cảm ơn quý khách và hẹn gặp lại!" : "Thank you for your business!"}
+            {customFooter || (isVietnamese ? "Cảm ơn quý khách và hẹn gặp lại!" : "Thank you for your business!")}
           </div>
         </div>
 
+        {isVnd && !hasVietQr && (
+          <p className="text-xs text-muted-foreground">
+            {t(
+              "receipt.configureVietQrHint",
+              isVietnamese
+                ? "Thêm tài khoản ngân hàng trong Cài đặt để hiện mã VietQR trên phiếu bán hàng."
+                : "Add your bank account in Settings to show a VietQR payment code on receipts."
+            )}
+          </p>
+        )}
+
         <DialogFooter className="flex-row justify-end gap-2 mt-3">
-          {isVnd && (
+          {hasVietQr && (
             <Button
               type="button"
               variant="outline"

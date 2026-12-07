@@ -87,6 +87,10 @@ export default function SettingsPage() {
   const [currency, setCurrency] = useState(user?.preferredCurrency || "VND");
   const [fullName, setFullName] = useState(user?.fullName || "");
   const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber || "");
+  const [bankBin, setBankBin] = useState(user?.bankBin || "");
+  const [bankAccountNumber, setBankAccountNumber] = useState(user?.bankAccountNumber || "");
+  const [bankAccountName, setBankAccountName] = useState(user?.bankAccountName || "");
+  const [receiptFooter, setReceiptFooter] = useState(user?.receiptFooter || "");
   const [isSavingStore, setIsSavingStore] = useState(false);
 
   // Password form state
@@ -107,6 +111,10 @@ export default function SettingsPage() {
   const profileCurrency = user?.preferredCurrency || "VND";
   const profileFullName = user?.fullName || "";
   const profilePhoneNumber = user?.phoneNumber || "";
+  const profileBankBin = user?.bankBin || "";
+  const profileBankAccountNumber = user?.bankAccountNumber || "";
+  const profileBankAccountName = user?.bankAccountName || "";
+  const profileReceiptFooter = user?.receiptFooter || "";
 
   // Keep state synced if user profile loads asynchronously
   useEffect(() => {
@@ -116,13 +124,21 @@ export default function SettingsPage() {
     setCurrency(profileCurrency);
     setFullName(profileFullName);
     setPhoneNumber(profilePhoneNumber);
+    setBankBin(profileBankBin);
+    setBankAccountNumber(profileBankAccountNumber);
+    setBankAccountName(profileBankAccountName);
+    setReceiptFooter(profileReceiptFooter);
   }, [
+    profileBankAccountName,
+    profileBankAccountNumber,
+    profileBankBin,
     profileBusinessType,
     profileCompanyName,
     profileCurrency,
     profileFullName,
     profileId,
     profilePhoneNumber,
+    profileReceiptFooter,
   ]);
 
   const handleSaveStore = async (e: React.FormEvent) => {
@@ -132,15 +148,35 @@ export default function SettingsPage() {
       return;
     }
 
+    const hasBankChanges =
+      bankBin.trim() !== profileBankBin ||
+      bankAccountNumber.trim() !== profileBankAccountNumber ||
+      bankAccountName.trim() !== profileBankAccountName ||
+      receiptFooter.trim() !== profileReceiptFooter;
+
     setIsSavingStore(true);
     try {
-      const res = await updateSettings(
-        companyName.trim(),
-        currency.trim().toUpperCase(),
-        businessType,
-        fullName.trim() || undefined,
-        phoneNumber.trim() || undefined
-      );
+      const res = hasBankChanges
+        ? await updateSettings(
+            companyName.trim(),
+            currency.trim().toUpperCase(),
+            businessType,
+            fullName.trim() || undefined,
+            phoneNumber.trim() || undefined,
+            {
+              bankBin: bankBin.trim(),
+              bankAccountNumber: bankAccountNumber.trim(),
+              bankAccountName: bankAccountName.trim(),
+              receiptFooter: receiptFooter.trim(),
+            }
+          )
+        : await updateSettings(
+            companyName.trim(),
+            currency.trim().toUpperCase(),
+            businessType,
+            fullName.trim() || undefined,
+            phoneNumber.trim() || undefined
+          );
 
       if (res.success) {
         queryClient.invalidateQueries();
@@ -506,6 +542,74 @@ export default function SettingsPage() {
                       placeholder={t("settings.ownerNamePlaceholder", "Nguyễn Văn An, Cô Ba...")}
                       className="pl-10 min-h-[48px] text-base rounded-xl"
                     />
+                  </div>
+                </div>
+
+                {/* Merchant Bank / VietQR & Receipt Footer */}
+                <div className="space-y-4 rounded-2xl border bg-muted/20 p-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-foreground">
+                      {t("settings.bankSectionTitle", "Tài khoản ngân hàng & Phiếu bán hàng")}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {t("settings.bankSectionDesc", "Dùng để tạo mã VietQR chuyển khoản và lời cảm ơn trên phiếu bán hàng.")}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="bank-bin" className="text-sm font-bold">
+                        {t("settings.bankBin", "Mã ngân hàng / BIN (VietQR)")}
+                      </Label>
+                      <Input
+                        id="bank-bin"
+                        value={bankBin}
+                        onChange={(e) => setBankBin(e.target.value)}
+                        placeholder={t("settings.bankBinPlaceholder", "VD: VCB, MB, TCB, BIDV, ACB")}
+                        maxLength={16}
+                        className="min-h-[44px] rounded-xl"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="bank-account-number" className="text-sm font-bold">
+                        {t("settings.bankAccountNumber", "Số tài khoản ngân hàng")}
+                      </Label>
+                      <Input
+                        id="bank-account-number"
+                        value={bankAccountNumber}
+                        onChange={(e) => setBankAccountNumber(e.target.value)}
+                        placeholder={t("settings.bankAccountNumberPlaceholder", "Nhập số tài khoản nhận tiền")}
+                        maxLength={34}
+                        className="min-h-[44px] rounded-xl"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="bank-account-name" className="text-sm font-bold">
+                        {t("settings.bankAccountName", "Tên chủ tài khoản")}
+                      </Label>
+                      <Input
+                        id="bank-account-name"
+                        value={bankAccountName}
+                        onChange={(e) => setBankAccountName(e.target.value)}
+                        placeholder={t("settings.bankAccountNamePlaceholder", "VD: NGUYEN THI BA")}
+                        maxLength={120}
+                        className="min-h-[44px] rounded-xl"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="receipt-footer" className="text-sm font-bold">
+                        {t("settings.receiptFooter", "Lời nhắn cuối phiếu bán hàng")}
+                      </Label>
+                      <Input
+                        id="receipt-footer"
+                        value={receiptFooter}
+                        onChange={(e) => setReceiptFooter(e.target.value)}
+                        placeholder={t("settings.receiptFooterPlaceholder", "Cảm ơn quý khách và hẹn gặp lại!")}
+                        maxLength={300}
+                        className="min-h-[44px] rounded-xl"
+                      />
+                    </div>
                   </div>
                 </div>
 

@@ -27,6 +27,10 @@ class UserProfile {
     this.onboardingCompleted = false,
     this.fullName,
     this.phoneNumber,
+    this.bankBin,
+    this.bankAccountNumber,
+    this.bankAccountName,
+    this.receiptFooter,
   });
 
   factory UserProfile.fromJson(Json json) => UserProfile(
@@ -43,6 +47,10 @@ class UserProfile {
     onboardingCompleted: jsonBool(json['onboardingCompleted']),
     fullName: jsonString(json['fullName']),
     phoneNumber: jsonString(json['phoneNumber']),
+    bankBin: jsonString(json['bankBin']),
+    bankAccountNumber: jsonString(json['bankAccountNumber']),
+    bankAccountName: jsonString(json['bankAccountName']),
+    receiptFooter: jsonString(json['receiptFooter']),
   );
 
   final String id;
@@ -58,6 +66,10 @@ class UserProfile {
   final bool onboardingCompleted;
   final String? fullName;
   final String? phoneNumber;
+  final String? bankBin;
+  final String? bankAccountNumber;
+  final String? bankAccountName;
+  final String? receiptFooter;
 
   bool get canManage => role == 'TenantAdmin' || role == 'OperationsManager';
   bool get isAdmin => role == 'TenantAdmin';

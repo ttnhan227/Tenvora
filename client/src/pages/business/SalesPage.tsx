@@ -1269,6 +1269,10 @@ export default function SalesPage() {
         onOpenChange={(open) => !open && setReceiptSale(null)}
         sale={receiptSale}
         companyName={user?.companyName}
+        bankBin={user?.bankBin}
+        bankAccountNumber={user?.bankAccountNumber}
+        bankAccountName={user?.bankAccountName}
+        receiptFooter={user?.receiptFooter}
       />
       {reversingPayment && (
         <PaymentReversalModal

@@ -45,6 +45,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(e => e.BaseCurrency).HasMaxLength(3).HasDefaultValue("USD").IsRequired();
             entity.Property(e => e.BusinessType).HasMaxLength(50);
             entity.Property(e => e.OnboardingCompleted).HasDefaultValue(false);
+            entity.Property(e => e.BankBin).HasMaxLength(16);
+            entity.Property(e => e.BankAccountNumber).HasMaxLength(34);
+            entity.Property(e => e.BankAccountName).HasMaxLength(120);
+            entity.Property(e => e.ReceiptFooter).HasMaxLength(300);
             entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("Active").IsRequired();
             entity.HasMany(e => e.Users).WithOne(u => u.Tenant).HasForeignKey(u => u.TenantId).OnDelete(DeleteBehavior.Cascade);
             entity.HasMany(e => e.Customers).WithOne().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.Cascade);

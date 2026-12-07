@@ -36,6 +36,10 @@ export interface UpdateSettingsRequest {
   businessType: string;
   fullName?: string;
   phoneNumber?: string;
+  bankBin?: string;
+  bankAccountNumber?: string;
+  bankAccountName?: string;
+  receiptFooter?: string;
 }
 
 
@@ -53,6 +57,10 @@ export interface UserProfile {
   onboardingCompleted?: boolean;
   fullName?: string | null;
   phoneNumber?: string | null;
+  bankBin?: string | null;
+  bankAccountNumber?: string | null;
+  bankAccountName?: string | null;
+  receiptFooter?: string | null;
 }
 
 export interface AuthResponse {
@@ -70,6 +78,10 @@ export interface AuthResponse {
   onboardingCompleted?: boolean;
   fullName?: string | null;
   phoneNumber?: string | null;
+  bankBin?: string | null;
+  bankAccountNumber?: string | null;
+  bankAccountName?: string | null;
+  receiptFooter?: string | null;
 }
 
 export interface ApiResponse<T> {

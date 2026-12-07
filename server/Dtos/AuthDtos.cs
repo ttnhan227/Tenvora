@@ -44,7 +44,11 @@ public record UpdateSettingsRequest(
     [Required, StringLength(3, MinimumLength = 3)] string PreferredCurrency,
     [Required] string BusinessType,
     string? FullName = null,
-    string? PhoneNumber = null
+    string? PhoneNumber = null,
+    string? BankBin = null,
+    string? BankAccountNumber = null,
+    string? BankAccountName = null,
+    string? ReceiptFooter = null
 );
 
 
@@ -62,7 +66,11 @@ public record AuthResponse(
     string? BusinessType = null,
     bool OnboardingCompleted = false,
     string? FullName = null,
-    string? PhoneNumber = null
+    string? PhoneNumber = null,
+    string? BankBin = null,
+    string? BankAccountNumber = null,
+    string? BankAccountName = null,
+    string? ReceiptFooter = null
 );
 
 public record UserProfileResponse(
@@ -78,5 +86,9 @@ public record UserProfileResponse(
     string? BusinessType = null,
     bool OnboardingCompleted = false,
     string? FullName = null,
-    string? PhoneNumber = null
+    string? PhoneNumber = null,
+    string? BankBin = null,
+    string? BankAccountNumber = null,
+    string? BankAccountName = null,
+    string? ReceiptFooter = null
 );

@@ -266,7 +266,11 @@ public sealed class AuthService : IAuthService
             token.User.Tenant?.BusinessType,
             token.User.Tenant?.OnboardingCompleted ?? false,
             token.User.FullName,
-            token.User.PhoneNumber
+            token.User.PhoneNumber,
+            token.User.Tenant?.BankBin,
+            token.User.Tenant?.BankAccountNumber,
+            token.User.Tenant?.BankAccountName,
+            token.User.Tenant?.ReceiptFooter
         );
 
         if (write != null) await write.CommitAsync();
@@ -313,7 +317,11 @@ public sealed class AuthService : IAuthService
             user.Tenant?.BusinessType,
             user.Tenant?.OnboardingCompleted ?? false,
             user.FullName,
-            user.PhoneNumber
+            user.PhoneNumber,
+            user.Tenant?.BankBin,
+            user.Tenant?.BankAccountNumber,
+            user.Tenant?.BankAccountName,
+            user.Tenant?.ReceiptFooter
         );
 
         return ApiResult<UserProfileResponse>.Ok(profile);
@@ -482,9 +490,36 @@ public sealed class AuthService : IAuthService
         var currency = request.PreferredCurrency.Trim().ToUpperInvariant();
         var currencyChanged = !oldCurrency.Equals(currency, StringComparison.OrdinalIgnoreCase);
 
+        if (!TryNormalizeBankBin(request.BankBin, out var bankBin, out var bankBinError))
+        {
+            return ApiResult<UserProfileResponse>.Fail(bankBinError!);
+        }
+        if (!TryNormalizeBankAccountNumber(request.BankAccountNumber, out var bankAccountNumber, out var bankAccountError))
+        {
+            return ApiResult<UserProfileResponse>.Fail(bankAccountError!);
+        }
+        var bankAccountName = request.BankAccountName != null
+            ? (string.IsNullOrWhiteSpace(request.BankAccountName) ? null : request.BankAccountName.Trim())
+            : null;
+        if (bankAccountName != null && bankAccountName.Length > 120)
+        {
+            return ApiResult<UserProfileResponse>.Fail("Bank account holder name must be 120 characters or fewer.");
+        }
+        var receiptFooter = request.ReceiptFooter != null
+            ? (string.IsNullOrWhiteSpace(request.ReceiptFooter) ? null : request.ReceiptFooter.Trim())
+            : null;
+        if (receiptFooter != null && receiptFooter.Length > 300)
+        {
+            return ApiResult<UserProfileResponse>.Fail("Receipt footer must be 300 characters or fewer.");
+        }
+
         tenant.CompanyName = request.CompanyName.Trim();
         tenant.BusinessType = request.BusinessType.Trim().ToLowerInvariant();
         tenant.BaseCurrency = currency;
+        if (request.BankBin != null) tenant.BankBin = bankBin;
+        if (request.BankAccountNumber != null) tenant.BankAccountNumber = bankAccountNumber;
+        if (request.BankAccountName != null) tenant.BankAccountName = bankAccountName;
+        if (request.ReceiptFooter != null) tenant.ReceiptFooter = receiptFooter;
         tenant.UpdatedAt = DateTime.UtcNow;
 
         user.PreferredCurrency = currency;
@@ -514,10 +549,52 @@ public sealed class AuthService : IAuthService
             tenant.BusinessType,
             tenant.OnboardingCompleted,
             user.FullName,
-            user.PhoneNumber
+            user.PhoneNumber,
+            tenant.BankBin,
+            tenant.BankAccountNumber,
+            tenant.BankAccountName,
+            tenant.ReceiptFooter
         );
 
         return ApiResult<UserProfileResponse>.Ok(profile);
+    }
+
+    private static bool TryNormalizeBankBin(string? raw, out string? normalized, out string? error)
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            normalized = null;
+            return true;
+        }
+        var cleaned = raw.Trim().ToUpperInvariant();
+        if (cleaned.Length < 2 || cleaned.Length > 16 || !cleaned.All(char.IsAsciiLetterOrDigit))
+        {
+            normalized = null;
+            error = "Bank code / BIN must be 2 to 16 letters or digits.";
+            return false;
+        }
+        normalized = cleaned;
+        return true;
+    }
+
+    private static bool TryNormalizeBankAccountNumber(string? raw, out string? normalized, out string? error)
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            normalized = null;
+            return true;
+        }
+        var cleaned = new string(raw.Where(c => !char.IsWhiteSpace(c)).ToArray());
+        if (cleaned.Length < 4 || cleaned.Length > 34 || !cleaned.All(char.IsAsciiLetterOrDigit))
+        {
+            normalized = null;
+            error = "Bank account number must be 4 to 34 letters or digits.";
+            return false;
+        }
+        normalized = cleaned;
+        return true;
     }
 
     private async Task<ApiResult<AuthResponse>> BuildAuthResponseAsync(User user, string companyName)
@@ -542,7 +619,11 @@ public sealed class AuthService : IAuthService
             user.Tenant?.BusinessType,
             user.Tenant?.OnboardingCompleted ?? false,
             user.FullName,
-            user.PhoneNumber
+            user.PhoneNumber,
+            user.Tenant?.BankBin,
+            user.Tenant?.BankAccountNumber,
+            user.Tenant?.BankAccountName,
+            user.Tenant?.ReceiptFooter
         );
 
         return ApiResult<AuthResponse>.Ok(response);

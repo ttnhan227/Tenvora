@@ -338,5 +338,9 @@
   "Supplies": "Supplies",
   "All": "All",
   "Saving…": "Saving…",
-  "You can delete some of your data without deleting your account. On the website, open Settings, then Account and Your data: erase your AI conversations, remove your name, email and device IP from the workspace activity history, or sign out your devices. Shared business records stay with your workspace.": "You can delete some of your data without deleting your account. On the website, open Settings, then Account and Your data: erase your AI conversations, remove your name, email and device IP from the workspace activity history, or sign out your devices. Shared business records stay with your workspace."
+  "You can delete some of your data without deleting your account. On the website, open Settings, then Account and Your data: erase your AI conversations, remove your name, email and device IP from the workspace activity history, or sign out your devices. Shared business records stay with your workspace.": "You can delete some of your data without deleting your account. On the website, open Settings, then Account and Your data: erase your AI conversations, remove your name, email and device IP from the workspace activity history, or sign out your devices. Shared business records stay with your workspace.",
+  "Bank code / BIN (VietQR)": "Bank code / BIN (VietQR)",
+  "Bank account number": "Bank account number",
+  "Account holder name": "Account holder name",
+  "Receipt footer note": "Receipt footer note"
 }

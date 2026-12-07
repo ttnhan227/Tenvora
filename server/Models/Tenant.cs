@@ -12,6 +12,10 @@ public sealed class Tenant
     public string BaseCurrency { get; set; } = "USD";
     public string? BusinessType { get; set; }
     public bool OnboardingCompleted { get; set; } = false;
+    public string? BankBin { get; set; }
+    public string? BankAccountNumber { get; set; }
+    public string? BankAccountName { get; set; }
+    public string? ReceiptFooter { get; set; }
     public string Status { get; set; } = "Active";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

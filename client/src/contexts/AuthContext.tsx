@@ -2,6 +2,13 @@ import React, { createContext, useContext, useEffect, useState, useRef } from "r
 import { UserProfile, authService, AuthResponse, ApiResponse } from "@/services/authService";
 import { setFinancialWriteScope } from "@/lib/financialWrite";
 
+export interface WorkspaceBankSettings {
+  bankBin?: string;
+  bankAccountNumber?: string;
+  bankAccountName?: string;
+  receiptFooter?: string;
+}
+
 interface AuthContextType {
   user: UserProfile | null;
   isAuthenticated: boolean;
@@ -11,7 +18,14 @@ interface AuthContextType {
   register: (companyName: string, email: string, password: string, baseCurrency?: string) => Promise<ApiResponse<AuthResponse>>;
   setPassword: (currentPassword: string | undefined, newPassword: string) => Promise<ApiResponse<void>>;
   completeOnboarding: (companyName: string, preferredCurrency: string, businessType: string, fullName?: string, phoneNumber?: string) => Promise<ApiResponse<UserProfile>>;
-  updateSettings: (companyName: string, preferredCurrency: string, businessType: string, fullName?: string, phoneNumber?: string) => Promise<ApiResponse<UserProfile>>;
+  updateSettings: (
+    companyName: string,
+    preferredCurrency: string,
+    businessType: string,
+    fullName?: string,
+    phoneNumber?: string,
+    bankSettings?: WorkspaceBankSettings
+  ) => Promise<ApiResponse<UserProfile>>;
   logout: () => void;
 
   refreshProfile: () => Promise<void>;
@@ -78,6 +92,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           onboardingCompleted: result.data.onboardingCompleted ?? false,
           fullName: result.data.fullName,
           phoneNumber: result.data.phoneNumber,
+          bankBin: result.data.bankBin,
+          bankAccountNumber: result.data.bankAccountNumber,
+          bankAccountName: result.data.bankAccountName,
+          receiptFooter: result.data.receiptFooter,
         };
         setUser(profile);
         setFinancialWriteScope(scopeForUser(profile));
@@ -110,6 +128,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           onboardingCompleted: result.data.onboardingCompleted ?? false,
           fullName: result.data.fullName,
           phoneNumber: result.data.phoneNumber,
+          bankBin: result.data.bankBin,
+          bankAccountNumber: result.data.bankAccountNumber,
+          bankAccountName: result.data.bankAccountName,
+          receiptFooter: result.data.receiptFooter,
         };
         setUser(profile);
         setFinancialWriteScope(scopeForUser(profile));
@@ -146,6 +168,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           onboardingCompleted: result.data.onboardingCompleted ?? false,
           fullName: result.data.fullName,
           phoneNumber: result.data.phoneNumber,
+          bankBin: result.data.bankBin,
+          bankAccountNumber: result.data.bankAccountNumber,
+          bankAccountName: result.data.bankAccountName,
+          receiptFooter: result.data.receiptFooter,
         };
         setUser(profile);
         setFinancialWriteScope(scopeForUser(profile));
@@ -214,7 +240,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     preferredCurrency: string,
     businessType: string,
     fullName?: string,
-    phoneNumber?: string
+    phoneNumber?: string,
+    bankSettings?: WorkspaceBankSettings
   ): Promise<ApiResponse<UserProfile>> => {
     try {
       const result = await authService.updateSettings({
@@ -223,6 +250,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         businessType,
         fullName,
         phoneNumber,
+        ...(bankSettings ?? {}),
       });
       if (result.success && result.data) {
         setUser(result.data);

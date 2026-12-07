@@ -256,6 +256,10 @@ class _SettingsScreenState extends State<SettingsScreen> with ActionGuard {
   final _company = TextEditingController();
   final _name = TextEditingController();
   final _phone = TextEditingController();
+  final _bankBin = TextEditingController();
+  final _bankAccountNumber = TextEditingController();
+  final _bankAccountName = TextEditingController();
+  final _receiptFooter = TextEditingController();
   String _currency = 'VND';
   String _type = 'Retail';
   bool _busy = false;
@@ -268,6 +272,10 @@ class _SettingsScreenState extends State<SettingsScreen> with ActionGuard {
       _company.text = user.companyName;
       _name.text = user.fullName ?? '';
       _phone.text = user.phoneNumber ?? '';
+      _bankBin.text = user.bankBin ?? '';
+      _bankAccountNumber.text = user.bankAccountNumber ?? '';
+      _bankAccountName.text = user.bankAccountName ?? '';
+      _receiptFooter.text = user.receiptFooter ?? '';
       _currency = user.preferredCurrency;
       _type = user.businessType ?? 'Retail';
       _loaded = true;
@@ -279,6 +287,10 @@ class _SettingsScreenState extends State<SettingsScreen> with ActionGuard {
     _company.dispose();
     _name.dispose();
     _phone.dispose();
+    _bankBin.dispose();
+    _bankAccountNumber.dispose();
+    _bankAccountName.dispose();
+    _receiptFooter.dispose();
     super.dispose();
   }
 
@@ -294,6 +306,10 @@ class _SettingsScreenState extends State<SettingsScreen> with ActionGuard {
         'businessType': _type,
         'fullName': _name.text.trim(),
         'phoneNumber': _phone.text.trim(),
+        'bankBin': _bankBin.text.trim(),
+        'bankAccountNumber': _bankAccountNumber.text.trim(),
+        'bankAccountName': _bankAccountName.text.trim(),
+        'receiptFooter': _receiptFooter.text.trim(),
       });
       await app.updateProfile(profile);
       if (mounted) {
@@ -480,6 +496,58 @@ class _SettingsScreenState extends State<SettingsScreen> with ActionGuard {
                           )
                           .toList(),
                   onChanged: (v) => _currency = v!,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _bankBin,
+                  maxLength: 16,
+                  decoration: InputDecoration(
+                    labelText: tr(
+                      context,
+                      'Bank code / BIN (VietQR)',
+                      'Mã ngân hàng / BIN (VietQR)',
+                    ),
+                    counterText: '',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _bankAccountNumber,
+                  maxLength: 34,
+                  decoration: InputDecoration(
+                    labelText: tr(
+                      context,
+                      'Bank account number',
+                      'Số tài khoản ngân hàng',
+                    ),
+                    counterText: '',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _bankAccountName,
+                  maxLength: 120,
+                  decoration: InputDecoration(
+                    labelText: tr(
+                      context,
+                      'Account holder name',
+                      'Tên chủ tài khoản',
+                    ),
+                    counterText: '',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _receiptFooter,
+                  maxLength: 300,
+                  decoration: InputDecoration(
+                    labelText: tr(
+                      context,
+                      'Receipt footer note',
+                      'Lời nhắn cuối phiếu bán hàng',
+                    ),
+                    counterText: '',
+                  ),
                 ),
                 const SizedBox(height: 18),
                 FilledButton(
