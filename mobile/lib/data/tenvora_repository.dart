@@ -349,6 +349,16 @@ class TenvoraRepository {
       data: {'reversePayments': reversePayments, 'reason': reason},
     ),
   );
+  Future<Sale> correctSale(String id, Json input) async =>
+      Sale.fromJson(await _financialPost('/sales/$id/correct', data: input));
+  Future<Json> reverseCustomerPaymentBatch(
+    String customerId,
+    String batchId, {
+    String? reason,
+  }) async => await _financialPost(
+    '/customers/$customerId/payment-batches/$batchId/reverse',
+    data: {'reason': reason},
+  );
 
   Future<PagedResult<Supplier>> suppliers({
     String search = '',
@@ -456,6 +466,16 @@ class TenvoraRepository {
       data: {'reversePayments': reversePayments, 'reason': reason},
     ),
   );
+  Future<Purchase> correctPurchase(String id, Json input) async {
+    final payload = await _withUploadedImage(
+      input,
+      'invoiceImageDataUrl',
+      'purchases',
+    );
+    return Purchase.fromJson(
+      await _financialPost('/purchases/$id/correct', data: payload),
+    );
+  }
 
   Future<PagedResult<Expense>> expenses({
     String search = '',

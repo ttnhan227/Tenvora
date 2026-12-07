@@ -1,7 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, FileText, Mail, MapPin, MessageCircle, Pencil, Phone, Plus, Printer, ReceiptText, Undo2, WalletCards } from "lucide-react";
+import { ArrowLeft, Ban, FileText, Mail, MapPin, MessageCircle, Pencil, Phone, Plus, Printer, ReceiptText, Undo2, WalletCards } from "lucide-react";
 import { toast } from "sonner";
 import { QueryErrorState } from "@/components/business/QueryErrorState";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -10,6 +10,7 @@ import { ReceiptModal } from "@/components/business/ReceiptModal";
 import { DebtReminderModal } from "@/components/business/DebtReminderModal";
 import { CustomerStatementModal } from "@/components/business/CustomerStatementModal";
 import { PaymentReversalModal } from "@/components/business/PaymentReversalModal";
+import { VoidDocumentModal } from "@/components/business/VoidDocumentModal";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { formatAppDate, formatAppDateTime } from "@/lib/formatting";
@@ -37,6 +38,7 @@ export default function CustomerDetailPage() {
 
   // Individual sale payment
   const [sale, setSale] = useState<Sale | null>(null);
+  const [voidingSale, setVoidingSale] = useState<Sale | null>(null);
   const [amount, setAmount] = useState(0);
   const [method, setMethod] = useState("Cash");
 
@@ -366,6 +368,16 @@ export default function CustomerDetailPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-xs font-bold text-muted-foreground">{entry.saleNumber}</p>
                         <StatusPill status={entry.paymentStatus} />
+                        {entry.replacedBySaleId && (
+                          <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                            {t("correction.replacedBadge")}
+                          </span>
+                        )}
+                        {entry.replacesSaleId && (
+                          <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                            {t("correction.correctedBadge")}
+                          </span>
+                        )}
                       </div>
                       <p className="mt-3 font-bold">
                         {entry.items.map((item) => `${item.quantity} ${item.unit} ${item.productName}`).join(" · ")}
@@ -382,11 +394,30 @@ export default function CustomerDetailPage() {
                           <Printer className="h-3.5 w-3.5" />
                           {isVietnamese ? "In phiếu" : "Receipt"}
                         </Button>
-                        {canManageRecords && entry.outstandingBalance > 0 && (
+                        {canManageRecords && entry.outstandingBalance > 0 && entry.status !== "Voided" && (
                           <Button size="sm" variant="outline" onClick={() => openPayment(entry)} className="gap-1.5">
                             <WalletCards className="h-3.5 w-3.5" />
                             {isVietnamese ? "Nhận thanh toán" : "Receive payment"}
                           </Button>
+                        )}
+                        {canManageRecords && entry.status !== "Voided" && (
+                          <>
+                            <Button asChild size="sm" variant="outline" className="gap-1.5">
+                              <Link to={`/sales?correct=${entry.id}`}>
+                                <Pencil className="h-3.5 w-3.5" />
+                                {t("correction.editOrder")}
+                              </Link>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setVoidingSale(entry)}
+                              className="gap-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                            >
+                              <Ban className="h-3.5 w-3.5" />
+                              {isVietnamese ? "Hủy đơn" : "Void"}
+                            </Button>
+                          </>
                         )}
                       </div>
                     </div>
@@ -716,6 +747,33 @@ export default function CustomerDetailPage() {
           paymentMethod={reversingPayment.method}
           referenceDocNumber={reversingPayment.saleNumber}
           onConfirm={handleReversePayment}
+        />
+      )}
+
+      {/* Void Sale Modal */}
+      {voidingSale && (
+        <VoidDocumentModal
+          open={!!voidingSale}
+          onOpenChange={(open) => !open && setVoidingSale(null)}
+          documentType="sale"
+          documentNumber={voidingSale.saleNumber}
+          totalAmountFormatted={businessMoney(voidingSale.totalAmount, voidingSale.currency)}
+          hasPayments={voidingSale.payments.some((p) => !p.isReversed)}
+          onConfirm={async ({ reversePayments, reason }) => {
+            await businessService.voidSale(voidingSale.id, { reversePayments, reason });
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: ["business-customer", id] }),
+              queryClient.invalidateQueries({ queryKey: ["business-customers"] }),
+              queryClient.invalidateQueries({ queryKey: ["business-customers-paged"] }),
+              queryClient.invalidateQueries({ queryKey: ["sales"] }),
+              queryClient.invalidateQueries({ queryKey: ["sales-paged"] }),
+              queryClient.invalidateQueries({ queryKey: ["products"] }),
+              queryClient.invalidateQueries({ queryKey: ["products-paged"] }),
+              queryClient.invalidateQueries({ queryKey: ["business-dashboard"] }),
+            ]);
+            setVoidingSale(null);
+            toast.success(isVietnamese ? "Đã hủy đơn bán" : "Sale voided");
+          }}
         />
       )}
     </DashboardLayout>

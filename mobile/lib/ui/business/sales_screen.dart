@@ -281,7 +281,8 @@ class _DraftLine {
 enum _SalePaymentMode { paid, partial, unpaid }
 
 class SaleFormScreen extends StatefulWidget {
-  const SaleFormScreen({super.key});
+  const SaleFormScreen({super.key, this.correctingSale});
+  final Sale? correctingSale;
   @override
   State<SaleFormScreen> createState() => _SaleFormScreenState();
 }
@@ -333,7 +334,64 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
         setState(() {
           _customers = values[0] as List<Customer>;
           _products = values[1] as List<Product>;
-          if (!_isWalkIn) {
+          final editing = widget.correctingSale;
+          if (editing != null) {
+            final matchedCustomer = _customers.where(
+              (c) => c.id == editing.customerId,
+            );
+            _customer =
+                matchedCustomer.isNotEmpty
+                    ? matchedCustomer.first
+                    : (_customers.isEmpty ? null : _customers.first);
+            _isWalkIn = _customer?.isWalkIn ?? false;
+            _lines.clear();
+            for (final item in editing.items) {
+              final matched = _products.where((p) => p.id == item.productId);
+              final product =
+                  matched.isNotEmpty
+                      ? matched.first
+                      : Product(
+                        id: item.productId,
+                        name: item.productName,
+                        sku: null,
+                        unit: item.unit,
+                        defaultPrice: item.unitPrice,
+                        costPrice: 0,
+                        stockQuantity: 0,
+                        minStockLevel: null,
+                        currency: editing.currency,
+                        isActive: true,
+                        trackInventory: true,
+                        notes: null,
+                        imageDataUrl: null,
+                      );
+              _lines.add(
+                _DraftLine(
+                  product,
+                  quantity: item.quantity,
+                  unitPrice: item.unitPrice,
+                ),
+              );
+            }
+            if (editing.paidAmount >= editing.totalAmount) {
+              _paymentMode = _SalePaymentMode.paid;
+              _payment.text = '';
+            } else if (editing.paidAmount <= 0) {
+              _paymentMode = _SalePaymentMode.unpaid;
+              _payment.text = '';
+            } else {
+              _paymentMode = _SalePaymentMode.partial;
+              _payment.text = editableMoneyText(
+                editing.paidAmount,
+                editing.currency,
+              );
+            }
+            final activePay = editing.payments.where((p) => !p.isReversed);
+            if (activePay.isNotEmpty) {
+              _method = activePay.first.method;
+            }
+            _notes.text = editing.notes ?? '';
+          } else if (!_isWalkIn) {
             _customer = _customers.isEmpty ? null : _customers.first;
             if (_customer?.isWalkIn ?? false) {
               _paymentMode = _SalePaymentMode.paid;
@@ -616,7 +674,7 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
     }
     setState(() => _busy = true);
     try {
-      await AppScope.of(context).repository.createSale({
+      final payload = {
         if (!_isWalkIn && _customer != null) 'customerId': _customer!.id,
         'isWalkIn': _walkInActive,
         'items':
@@ -632,7 +690,13 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
         'paymentAmount': effectivePayment,
         'paymentMethod': _method,
         'notes': _notes.text.trim(),
-      });
+      };
+      final repo = AppScope.of(context).repository;
+      if (widget.correctingSale != null) {
+        await repo.correctSale(widget.correctingSale!.id, payload);
+      } else {
+        await repo.createSale(payload);
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) showMessage(context, readableError(e), error: true);
@@ -646,7 +710,13 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
     final currency = AppScope.of(context).user?.preferredCurrency ?? 'VND';
     return guardActions(
       Scaffold(
-        appBar: AppBar(title: Text(tr(context, 'New sale', 'Tạo đơn bán'))),
+        appBar: AppBar(
+          title: Text(
+            widget.correctingSale != null
+                ? '${tr(context, 'Edit / Correct', 'Sửa đơn')} · ${widget.correctingSale!.saleNumber}'
+                : tr(context, 'New sale', 'Tạo đơn bán'),
+          ),
+        ),
         body:
             _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -655,6 +725,19 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
                 : PagePadding(
                   child: ListView(
                     children: [
+                      if (widget.correctingSale != null) ...[
+                        PaperCard(
+                          child: Text(
+                            tr(
+                              context,
+                              'The original order will be marked Replaced in audit history and replaced atomically.',
+                              'Đơn cũ sẽ được lưu ở trạng thái Đã thay thế trong lịch sử kiểm toán và thay thế nguyên tử.',
+                            ),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       PageIntro(
                         title: tr(context, 'Build the sale', 'Tạo đơn hàng'),
                         subtitle: tr(
@@ -1134,10 +1217,10 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with ActionGuard {
     }
   }
 
-  Future<void> _void() => runAction(() => _voidAction());
+  Future<void> _void(Sale sale) => runAction(() => _voidAction(sale));
 
-  Future<void> _voidAction() async {
-    if (!await confirm(
+  Future<void> _voidAction(Sale sale) async {
+    final choice = await showVoidDocumentDialog(
       context,
       title: tr(context, 'Void this sale?', 'Hủy giao dịch?'),
       message: tr(
@@ -1145,20 +1228,28 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with ActionGuard {
         'Stock will be restored. Existing payments can also be reversed.',
         'Tồn kho sẽ được khôi phục. Thanh toán có thể được hoàn tác.',
       ),
-      destructive: true,
-    )) {
-      return;
-    }
-    if (!mounted) return;
+      hasPayments: sale.payments.any((p) => !p.isReversed),
+    );
+    if (choice == null || !mounted) return;
     try {
       await AppScope.of(context).repository.voidSale(
         widget.saleId,
-        reversePayments: true,
-        reason: 'Voided from mobile',
+        reversePayments: choice.reversePayments,
+        reason: choice.reason.isEmpty ? null : choice.reason,
       );
       _reload();
     } catch (e) {
       if (mounted) showMessage(context, readableError(e), error: true);
+    }
+  }
+
+  Future<void> _correct(Sale sale) async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => SaleFormScreen(correctingSale: sale)),
+    );
+    if (changed == true && mounted) {
+      Navigator.pop(context, true);
     }
   }
 
@@ -1371,14 +1462,21 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with ActionGuard {
                   ),
                 ],
                 if (s.status != 'Voided' &&
-                    AppScope.of(context).user!.canManage)
+                    AppScope.of(context).user!.canManage) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () => _correct(s),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(tr(context, 'Edit / Correct', 'Sửa đơn')),
+                  ),
                   TextButton(
-                    onPressed: _void,
+                    onPressed: () => _void(s),
                     style: TextButton.styleFrom(
                       foregroundColor: Theme.of(context).colorScheme.error,
                     ),
                     child: Text(tr(context, 'Void sale', 'Hủy giao dịch')),
                   ),
+                ],
               ],
             );
           },

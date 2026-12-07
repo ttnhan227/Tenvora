@@ -46,4 +46,12 @@ public sealed class BusinessCustomersController(IBusinessService service) : Cont
     [HttpPost("{id:guid}/payments"), Authorize(Roles = "TenantAdmin,OperationsManager"), EnableRateLimiting("payments-rate-limit")]
     public async Task<IActionResult> RecordAccountPayment(Guid id, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, RecordCustomerAccountPaymentRequest request) =>
         (await service.RecordCustomerAccountPaymentAsync(User.GetTenantId(), id, idempotencyKey?.Trim() ?? string.Empty, request)).ToActionResult();
+
+    [HttpPost("{id:guid}/payment-batches/{batchId:guid}/reverse"), Authorize(Roles = "TenantAdmin,OperationsManager"), EnableRateLimiting("payments-rate-limit")]
+    public async Task<IActionResult> ReversePaymentBatch(Guid id, Guid batchId, [FromBody] ReversePaymentRequest? request = null)
+    {
+        var userId = User.GetUserId();
+        return (await service.ReverseCustomerPaymentBatchAsync(
+            User.GetTenantId(), id, batchId, userId == Guid.Empty ? null : userId, request)).ToActionResult();
+    }
 }

@@ -779,4 +779,10 @@ export const esTranslations: Record<string, string> = {
   "products.movementPurchaseVoid": "Compra anulada",
   "products.movementAdjustment": "Conteo de stock",
   "products.noMovements": "Aún no hay movimientos de stock.",
+  "correction.editOrder": "Editar / Corregir",
+  "correction.replacedBadge": "Reemplazada",
+  "correction.correctedBadge": "Orden corregida",
+  "correction.auditNotice": "Guardar reemplaza esta orden de forma atómica. El documento original se conserva como Reemplazada en el historial de auditoría.",
+  "correction.saleUpdated": "¡Venta corregida correctamente!",
+  "correction.purchaseUpdated": "¡Compra corregida correctamente!",
 };

@@ -22,14 +22,15 @@ internal sealed class AccountPaymentAdapter<TParty, TDocument, TPayment, TDocume
     public required Func<TPayment, string?> GetPaymentRequestHash { get; init; }
     public required Func<TPayment, Guid> GetPaymentDocumentId { get; init; }
     public required Func<TPayment, decimal> GetPaymentAmount { get; init; }
+    public required Func<TPayment, Guid?> GetPaymentBatchId { get; init; }
     public required Func<AppDbContext, Guid, List<Guid>, Task<List<TDocument>>> LoadReplayDocumentsAsync { get; init; }
     public required Func<AppDbContext, Guid, Guid, Task<List<TDocument>>> LoadAllPostedDocumentsNoTrackingAsync { get; init; }
     public required Func<AppDbContext, Guid, Guid, Task<TParty?>> LoadActivePartyAsync { get; init; }
     public required Func<AppDbContext, Guid, Guid, Task<List<TDocument>>> LoadOpenPostedDocumentsTrackedAsync { get; init; }
     public required Func<TDocument, decimal> GetDocumentOutstanding { get; init; }
-    public required Func<AppDbContext, Guid, TParty, TDocument, decimal, AccountPaymentInput, string, string, DateTime, Task> AttachAllocationPaymentAsync { get; init; }
+    public required Func<AppDbContext, Guid, TParty, TDocument, decimal, AccountPaymentInput, string, string, DateTime, Guid, Task> AttachAllocationPaymentAsync { get; init; }
     public required Func<TDocument, TDocumentDto> MapDocument { get; init; }
-    public required Func<decimal, decimal, decimal, List<TDocumentDto>, TResultDto> BuildResult { get; init; }
+    public required Func<decimal, decimal, decimal, List<TDocumentDto>, Guid?, TResultDto> BuildResult { get; init; }
 }
 
 internal static class AccountPaymentAllocator
@@ -57,6 +58,7 @@ internal static class AccountPaymentAllocator
             GetPaymentRequestHash = p => p.RequestHash,
             GetPaymentDocumentId = p => p.SaleId,
             GetPaymentAmount = p => p.Amount,
+            GetPaymentBatchId = p => p.PaymentBatchId,
             LoadReplayDocumentsAsync = (ctx, tid, ids) => ctx.Sales.AsNoTracking()
                 .Where(s => s.TenantId == tid && ids.Contains(s.Id))
                 .Include(s => s.Customer)
@@ -79,7 +81,7 @@ internal static class AccountPaymentAllocator
                 .ThenBy(s => s.CreatedAt)
                 .ToListAsync(),
             GetDocumentOutstanding = s => Money(s.TotalAmount - s.Payments.Where(p => !p.IsReversed).Sum(p => p.Amount)),
-            AttachAllocationPaymentAsync = async (ctx, tid, customer, sale, portion, input, allocationKey, hash, paidAt) =>
+            AttachAllocationPaymentAsync = async (ctx, tid, customer, sale, portion, input, allocationKey, hash, paidAt, batchId) =>
             {
                 var payment = new Payment
                 {
@@ -96,6 +98,7 @@ internal static class AccountPaymentAllocator
                     RequestHash = hash,
                     PaidAt = paidAt,
                     CreatedAt = DateTime.UtcNow,
+                    PaymentBatchId = batchId,
                     Customer = customer,
                     Sale = sale
                 };
@@ -121,11 +124,12 @@ internal static class AccountPaymentAllocator
                     });
             },
             MapDocument = mapSale,
-            BuildResult = (paid, allocated, remaining, docs) => new(
+            BuildResult = (paid, allocated, remaining, docs, batchId) => new(
                 TotalAmountPaid: paid,
                 TotalAllocated: allocated,
                 RemainingBalance: remaining,
-                AffectedSales: docs)
+                AffectedSales: docs,
+                PaymentBatchId: batchId)
         };
 
         return AllocateAsync(
@@ -161,6 +165,7 @@ internal static class AccountPaymentAllocator
             GetPaymentRequestHash = p => p.RequestHash,
             GetPaymentDocumentId = p => p.PurchaseId,
             GetPaymentAmount = p => p.Amount,
+            GetPaymentBatchId = p => p.PaymentBatchId,
             LoadReplayDocumentsAsync = (ctx, tid, ids) => ctx.Purchases.AsNoTracking()
                 .Where(p => p.TenantId == tid && ids.Contains(p.Id))
                 .Include(p => p.Supplier)
@@ -183,7 +188,7 @@ internal static class AccountPaymentAllocator
                 .ThenBy(p => p.CreatedAt)
                 .ToListAsync(),
             GetDocumentOutstanding = p => Money(p.TotalAmount - p.Payments.Where(x => !x.IsReversed).Sum(x => x.Amount)),
-            AttachAllocationPaymentAsync = (ctx, tid, supplier, purchase, portion, input, allocationKey, hash, paidAt) =>
+            AttachAllocationPaymentAsync = (ctx, tid, supplier, purchase, portion, input, allocationKey, hash, paidAt, batchId) =>
             {
                 var payment = new PurchasePayment
                 {
@@ -200,6 +205,7 @@ internal static class AccountPaymentAllocator
                     RequestHash = hash,
                     PaidAt = paidAt,
                     CreatedAt = DateTime.UtcNow,
+                    PaymentBatchId = batchId,
                     Supplier = supplier,
                     Purchase = purchase
                 };
@@ -210,11 +216,12 @@ internal static class AccountPaymentAllocator
                 return Task.CompletedTask;
             },
             MapDocument = mapPurchase,
-            BuildResult = (paid, allocated, remaining, docs) => new(
+            BuildResult = (paid, allocated, remaining, docs, batchId) => new(
                 TotalAmountPaid: paid,
                 TotalAllocated: allocated,
                 RemainingBalance: remaining,
-                AffectedPurchases: docs)
+                AffectedPurchases: docs,
+                PaymentBatchId: batchId)
         };
 
         return AllocateAsync(
@@ -267,6 +274,7 @@ internal static class AccountPaymentAllocator
 
             var totalAllocated = Money(existingPayments.Sum(adapter.GetPaymentAmount));
             var remainingBalance = Money(allPostedDocs.Sum(adapter.GetDocumentOutstanding));
+            var existingBatchId = existingPayments.Select(adapter.GetPaymentBatchId).FirstOrDefault(id => id.HasValue);
 
             if (write != null) await write.CommitAsync();
 
@@ -274,7 +282,8 @@ internal static class AccountPaymentAllocator
                 Money(input.Amount),
                 totalAllocated,
                 remainingBalance,
-                replayDocs.Select(adapter.MapDocument).ToList()));
+                replayDocs.Select(adapter.MapDocument).ToList(),
+                existingBatchId));
         }
 
         var party = await adapter.LoadActivePartyAsync(db, tenantId, partyId);
@@ -292,6 +301,7 @@ internal static class AccountPaymentAllocator
 
         var remainingToAllocate = roundedInputAmount;
         var paidAt = Utc(input.PaidAt ?? DateTime.UtcNow);
+        var paymentBatchId = Guid.NewGuid();
         var affectedDocs = new List<TDocumentDto>();
         var paymentIndex = 1;
 
@@ -312,7 +322,8 @@ internal static class AccountPaymentAllocator
                 input,
                 allocationKey,
                 requestHash,
-                paidAt);
+                paidAt,
+                paymentBatchId);
 
             remainingToAllocate = BusinessService.RoundMoney(remainingToAllocate - paymentPortion, tenantCurrency);
             affectedDocs.Add(adapter.MapDocument(doc));
@@ -326,7 +337,8 @@ internal static class AccountPaymentAllocator
             roundedInputAmount,
             BusinessService.RoundMoney(roundedInputAmount - remainingToAllocate, tenantCurrency),
             newTotalOutstanding,
-            affectedDocs));
+            affectedDocs,
+            paymentBatchId));
     }
 
     internal static bool IsAccountPaymentAllocationKey(string? storedKey, string idempotencyKey)

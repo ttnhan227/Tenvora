@@ -387,5 +387,10 @@
   "Stock movements": "Pergerakan stok",
   "No stock movements yet": "Belum ada pergerakan stok",
   "Voided sale": "Penjualan dibatalkan",
-  "Voided purchase": "Pembelian dibatalkan"
+  "Voided purchase": "Pembelian dibatalkan",
+  "Edit / Correct": "Ubah / Koreksi",
+  "Reason (optional)": "Alasan (opsional)",
+  "Reverse recorded payments": "Batalkan pembayaran tercatat",
+  "Confirm void": "Konfirmasi pembatalan",
+  "The original order will be marked Replaced in audit history and replaced atomically.": "Pesanan asli akan ditandai Digantikan di riwayat audit dan diganti secara atomik."
 }

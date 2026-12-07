@@ -240,6 +240,9 @@ namespace Tenvora.Api.Migrations
                     b.Property<DateTime>("PaidAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("PaymentBatchId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Reference")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -271,6 +274,8 @@ namespace Tenvora.Api.Migrations
                         .IsUnique();
 
                     b.HasIndex("TenantId", "IsReversed");
+
+                    b.HasIndex("TenantId", "PaymentBatchId");
 
                     b.HasIndex("TenantId", "CustomerId", "PaidAt");
 
@@ -417,6 +422,12 @@ namespace Tenvora.Api.Migrations
                     b.Property<DateTime>("PurchasedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("ReplacedByPurchaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReplacesPurchaseId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("RequestHash")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -449,6 +460,10 @@ namespace Tenvora.Api.Migrations
 
                     b.HasIndex("TenantId", "PurchaseNumber")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "ReplacedByPurchaseId");
+
+                    b.HasIndex("TenantId", "ReplacesPurchaseId");
 
                     b.HasIndex("TenantId", "SupplierId", "PurchasedAt");
 
@@ -549,6 +564,9 @@ namespace Tenvora.Api.Migrations
                     b.Property<DateTime>("PaidAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("PaymentBatchId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("PurchaseId")
                         .HasColumnType("uuid");
 
@@ -583,6 +601,8 @@ namespace Tenvora.Api.Migrations
                         .IsUnique();
 
                     b.HasIndex("TenantId", "IsReversed");
+
+                    b.HasIndex("TenantId", "PaymentBatchId");
 
                     b.HasIndex("TenantId", "SupplierId");
 
@@ -686,6 +706,12 @@ namespace Tenvora.Api.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<Guid?>("ReplacedBySaleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReplacesSaleId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("RequestHash")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -718,6 +744,10 @@ namespace Tenvora.Api.Migrations
 
                     b.HasIndex("TenantId", "IdempotencyKey")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "ReplacedBySaleId");
+
+                    b.HasIndex("TenantId", "ReplacesSaleId");
 
                     b.HasIndex("TenantId", "SaleNumber")
                         .IsUnique();

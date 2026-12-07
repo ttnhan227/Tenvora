@@ -779,4 +779,10 @@ export const idTranslations: Record<string, string> = {
   "products.movementPurchaseVoid": "Pembelian dibatalkan",
   "products.movementAdjustment": "Cek stok",
   "products.noMovements": "Belum ada pergerakan stok.",
+  "correction.editOrder": "Ubah / Koreksi",
+  "correction.replacedBadge": "Digantikan",
+  "correction.correctedBadge": "Pesanan koreksi",
+  "correction.auditNotice": "Menyimpan akan mengganti pesanan ini secara atomik. Dokumen asli tetap tersimpan sebagai Digantikan dalam riwayat audit.",
+  "correction.saleUpdated": "Penjualan berhasil dikoreksi!",
+  "correction.purchaseUpdated": "Pembelian berhasil dikoreksi!",
 };

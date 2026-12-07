@@ -240,7 +240,8 @@ class _PurchaseLineDraft {
 }
 
 class PurchaseFormScreen extends StatefulWidget {
-  const PurchaseFormScreen({super.key});
+  const PurchaseFormScreen({super.key, this.correctingPurchase});
+  final Purchase? correctingPurchase;
   @override
   State<PurchaseFormScreen> createState() => _PurchaseFormScreenState();
 }
@@ -283,7 +284,38 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen>
         setState(() {
           _suppliers = values[0] as List<Supplier>;
           _products = values[1] as List<Product>;
-          _supplier = _suppliers.isEmpty ? null : _suppliers.first;
+          final editing = widget.correctingPurchase;
+          if (editing != null) {
+            final matched = _suppliers.where((s) => s.id == editing.supplierId);
+            _supplier =
+                matched.isNotEmpty
+                    ? matched.first
+                    : (_suppliers.isEmpty ? null : _suppliers.first);
+            _lines.clear();
+            for (final item in editing.items) {
+              _lines.add(
+                _PurchaseLineDraft(
+                  description: item.description,
+                  unit: item.unit,
+                  quantity: item.quantity,
+                  cost: item.unitCost,
+                  productId: item.productId,
+                ),
+              );
+            }
+            _payment.text = editableMoneyText(
+              editing.paidAmount,
+              editing.currency,
+            );
+            final activePay = editing.payments.where((p) => !p.isReversed);
+            if (activePay.isNotEmpty) {
+              _method = activePay.first.method;
+            }
+            _notes.text = editing.notes ?? '';
+            _invoiceImage = editing.invoiceImageDataUrl;
+          } else {
+            _supplier = _suppliers.isEmpty ? null : _suppliers.first;
+          }
           _loading = false;
         });
       }
@@ -491,7 +523,7 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen>
     }
     setState(() => _busy = true);
     try {
-      await AppScope.of(context).repository.createPurchase({
+      final payload = {
         'supplierId': _supplier!.id,
         'items':
             _lines
@@ -512,7 +544,13 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen>
         'paymentMethod': _method,
         'notes': _notes.text.trim(),
         if (_invoiceImage != null) 'invoiceImageDataUrl': _invoiceImage,
-      });
+      };
+      final repo = AppScope.of(context).repository;
+      if (widget.correctingPurchase != null) {
+        await repo.correctPurchase(widget.correctingPurchase!.id, payload);
+      } else {
+        await repo.createPurchase(payload);
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) showMessage(context, readableError(e), error: true);
@@ -525,7 +563,11 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen>
   Widget build(BuildContext context) => guardActions(
     Scaffold(
       appBar: AppBar(
-        title: Text(tr(context, 'New purchase', 'Phiếu nhập mới')),
+        title: Text(
+          widget.correctingPurchase != null
+              ? '${tr(context, 'Edit / Correct', 'Sửa đơn')} · ${widget.correctingPurchase!.purchaseNumber}'
+              : tr(context, 'New purchase', 'Phiếu nhập mới'),
+        ),
       ),
       body:
           _loading
@@ -535,6 +577,19 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen>
               : PagePadding(
                 child: ListView(
                   children: [
+                    if (widget.correctingPurchase != null) ...[
+                      PaperCard(
+                        child: Text(
+                          tr(
+                            context,
+                            'The original order will be marked Replaced in audit history and replaced atomically.',
+                            'Đơn cũ sẽ được lưu ở trạng thái Đã thay thế trong lịch sử kiểm toán và thay thế nguyên tử.',
+                          ),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     if (_suppliers.isEmpty)
                       EmptyState(
                         icon: Icons.person_add_alt_1,
@@ -894,10 +949,11 @@ class _PurchaseDetailScreenState extends State<PurchaseDetailScreen>
     }
   }
 
-  Future<void> _void() => runAction(() => _voidAction());
+  Future<void> _void(Purchase purchase) =>
+      runAction(() => _voidAction(purchase));
 
-  Future<void> _voidAction() async {
-    if (!await confirm(
+  Future<void> _voidAction(Purchase purchase) async {
+    final choice = await showVoidDocumentDialog(
       context,
       title: tr(context, 'Void purchase?', 'Hủy phiếu nhập?'),
       message: tr(
@@ -905,20 +961,30 @@ class _PurchaseDetailScreenState extends State<PurchaseDetailScreen>
         'Inventory and payments will be reversed.',
         'Tồn kho và thanh toán sẽ được hoàn tác.',
       ),
-      destructive: true,
-    )) {
-      return;
-    }
-    if (!mounted) return;
+      hasPayments: purchase.payments.any((p) => !p.isReversed),
+    );
+    if (choice == null || !mounted) return;
     try {
       await AppScope.of(context).repository.voidPurchase(
         widget.purchaseId,
-        reversePayments: true,
-        reason: 'Voided from mobile',
+        reversePayments: choice.reversePayments,
+        reason: choice.reason.isEmpty ? null : choice.reason,
       );
       _reload();
     } catch (e) {
       if (mounted) showMessage(context, readableError(e), error: true);
+    }
+  }
+
+  Future<void> _correct(Purchase purchase) async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PurchaseFormScreen(correctingPurchase: purchase),
+      ),
+    );
+    if (changed == true && mounted) {
+      Navigator.pop(context, true);
     }
   }
 
@@ -1051,14 +1117,21 @@ class _PurchaseDetailScreenState extends State<PurchaseDetailScreen>
                     ),
                   ),
                 if (p.status != 'Voided' &&
-                    AppScope.of(context).user!.canManage)
+                    AppScope.of(context).user!.canManage) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () => _correct(p),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(tr(context, 'Edit / Correct', 'Sửa đơn')),
+                  ),
                   TextButton(
-                    onPressed: _void,
+                    onPressed: () => _void(p),
                     style: TextButton.styleFrom(
                       foregroundColor: Theme.of(context).colorScheme.error,
                     ),
                     child: Text(tr(context, 'Void purchase', 'Hủy phiếu nhập')),
                   ),
+                ],
               ],
             );
           },

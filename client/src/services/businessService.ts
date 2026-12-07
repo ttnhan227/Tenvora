@@ -79,6 +79,7 @@ export interface BusinessPayment {
   isReversed?: boolean;
   reversedAt?: string;
   reversalReason?: string;
+  paymentBatchId?: string | null;
 }
 
 export interface Sale {
@@ -97,6 +98,8 @@ export interface Sale {
   createdAt: string;
   items: SaleItem[];
   payments: BusinessPayment[];
+  replacesSaleId?: string | null;
+  replacedBySaleId?: string | null;
 }
 
 export interface CustomerDetail {
@@ -138,6 +141,14 @@ export interface CustomerAccountPaymentResult {
   totalAmountPaid: number;
   totalAllocated: number;
   remainingBalance: number;
+  affectedSales: Sale[];
+  paymentBatchId?: string | null;
+}
+
+export interface ReversePaymentBatchResult {
+  paymentBatchId: string;
+  reversedCount: number;
+  totalReversedAmount: number;
   affectedSales: Sale[];
 }
 
@@ -199,8 +210,9 @@ export interface PurchasePayment {
   isReversed?: boolean;
   reversedAt?: string;
   reversalReason?: string;
+  paymentBatchId?: string | null;
 }
-export interface Purchase { id: string; purchaseNumber: string; supplierId: string; supplierName: string; currency: string; totalAmount: number; paidAmount: number; outstandingBalance: number; paymentStatus: "Paid" | "Partially paid" | "Unpaid"; status: "Posted" | "Voided"; notes?: string; invoiceImageDataUrl?: string; dueDate?: string; purchasedAt: string; createdAt: string; items: PurchaseItem[]; payments: PurchasePayment[]; }
+export interface Purchase { id: string; purchaseNumber: string; supplierId: string; supplierName: string; currency: string; totalAmount: number; paidAmount: number; outstandingBalance: number; paymentStatus: "Paid" | "Partially paid" | "Unpaid"; status: "Posted" | "Voided"; notes?: string; invoiceImageDataUrl?: string; dueDate?: string; purchasedAt: string; createdAt: string; items: PurchaseItem[]; payments: PurchasePayment[]; replacesPurchaseId?: string | null; replacedByPurchaseId?: string | null; }
 export interface BusinessExpense { id: string; category: string; amount: number; currency: string; description?: string; receiptImageDataUrl?: string; expenseDate: string; createdAt: string; }
 export interface BusinessActivity { type: string; id: string; title: string; detail: string; amount: number; occurredAt: string; }
 
@@ -503,6 +515,16 @@ export const businessService = {
     return response.data.data;
   },
 
+  async correctSale(saleId: string, input: SaleInput & { reason?: string }): Promise<Sale> {
+    const response = await financialWrite(`/sales/${saleId}/correct`, input);
+    return response.data.data;
+  },
+
+  async reverseCustomerPaymentBatch(customerId: string, batchId: string, reason?: string): Promise<ReversePaymentBatchResult> {
+    const response = await financialWrite(`/customers/${customerId}/payment-batches/${batchId}/reverse`, { reason });
+    return response.data.data;
+  },
+
   async getSuppliers(search = "", status = "Active"): Promise<Supplier[]> {
     const response = await apiClient.get("/suppliers", { params: { search: search || undefined, status } });
     return response.data.data;
@@ -587,6 +609,25 @@ export const businessService = {
 
   async voidPurchase(purchaseId: string, options?: { reversePayments?: boolean; reason?: string }): Promise<Purchase> {
     const response = await financialWrite(`/purchases/${purchaseId}/void`, options ?? {});
+    return response.data.data;
+  },
+
+  async correctPurchase(
+    purchaseId: string,
+    input: {
+      supplierId: string;
+      items: Array<{ description: string; unit: string; quantity: number; unitCost: number; productId?: string }>;
+      paymentAmount: number;
+      paymentMethod: string;
+      notes?: string;
+      purchasedAt?: string;
+      invoiceImageDataUrl?: string;
+      dueDate?: string;
+      reason?: string;
+    },
+  ): Promise<Purchase> {
+    const invoiceImageDataUrl = await ensureUploadedImageUrl(input.invoiceImageDataUrl, "purchases");
+    const response = await financialWrite(`/purchases/${purchaseId}/correct`, { ...input, invoiceImageDataUrl });
     return response.data.data;
   },
 

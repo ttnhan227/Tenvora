@@ -39,6 +39,7 @@ public sealed class Payment
     public Guid? ReversedByUserId { get; set; }
     [MaxLength(500)]
     public string? ReversalReason { get; set; }
+    public Guid? PaymentBatchId { get; set; }
 
     public Sale? Sale { get; set; }
     public Customer? Customer { get; set; }

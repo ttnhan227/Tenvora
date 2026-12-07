@@ -192,6 +192,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasIndex(e => new { e.TenantId, e.IdempotencyKey }).IsUnique();
             entity.HasIndex(e => new { e.TenantId, e.CustomerId, e.SoldAt });
             entity.HasIndex(e => new { e.TenantId, e.SoldAt });
+            entity.HasIndex(e => new { e.TenantId, e.ReplacesSaleId });
+            entity.HasIndex(e => new { e.TenantId, e.ReplacedBySaleId });
             entity.ToTable(t => { t.HasCheckConstraint("CK_Sales_Total_Positive", "\"TotalAmount\" > 0"); t.HasCheckConstraint("CK_Sales_Status", "\"Status\" IN ('Posted','Voided')"); });
         });
 
@@ -233,6 +235,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasIndex(e => new { e.TenantId, e.CustomerId, e.PaidAt });
             entity.HasIndex(e => new { e.TenantId, e.SaleId, e.PaidAt });
             entity.HasIndex(e => new { e.TenantId, e.IsReversed });
+            entity.HasIndex(e => new { e.TenantId, e.PaymentBatchId });
             entity.ToTable(t => t.HasCheckConstraint("CK_BusinessPayments_Amount_Positive", "\"Amount\" > 0"));
         });
 
@@ -271,6 +274,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasIndex(e => new { e.TenantId, e.PurchaseNumber }).IsUnique();
             entity.HasIndex(e => new { e.TenantId, e.IdempotencyKey }).IsUnique();
             entity.HasIndex(e => new { e.TenantId, e.SupplierId, e.PurchasedAt });
+            entity.HasIndex(e => new { e.TenantId, e.ReplacesPurchaseId });
+            entity.HasIndex(e => new { e.TenantId, e.ReplacedByPurchaseId });
             entity.ToTable(t => { t.HasCheckConstraint("CK_Purchases_Total_Positive", "\"TotalAmount\" > 0"); t.HasCheckConstraint("CK_Purchases_Status", "\"Status\" IN ('Posted','Voided')"); });
         });
 
@@ -309,6 +314,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasIndex(e => new { e.TenantId, e.IdempotencyKey }).IsUnique();
             entity.HasIndex(e => new { e.TenantId, e.PurchaseId, e.PaidAt });
             entity.HasIndex(e => new { e.TenantId, e.IsReversed });
+            entity.HasIndex(e => new { e.TenantId, e.PaymentBatchId });
             entity.ToTable(t => t.HasCheckConstraint("CK_PurchasePayments_Amount_Positive", "\"Amount\" > 0"));
         });
 

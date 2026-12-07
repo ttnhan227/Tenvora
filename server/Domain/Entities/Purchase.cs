@@ -21,6 +21,8 @@ public sealed class Purchase
     public DateTime? DueDate { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public Guid? ReplacesPurchaseId { get; set; }
+    public Guid? ReplacedByPurchaseId { get; set; }
 
     public Supplier? Supplier { get; set; }
     public ICollection<PurchaseItem> Items { get; set; } = new List<PurchaseItem>();
@@ -67,6 +69,7 @@ public sealed class PurchasePayment
     public DateTime? ReversedAt { get; set; }
     public Guid? ReversedByUserId { get; set; }
     [MaxLength(500)] public string? ReversalReason { get; set; }
+    public Guid? PaymentBatchId { get; set; }
     public Purchase? Purchase { get; set; }
     public Supplier? Supplier { get; set; }
 }

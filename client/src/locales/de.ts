@@ -779,4 +779,10 @@ export const deTranslations: Record<string, string> = {
   "products.movementPurchaseVoid": "Stornierter Einkauf",
   "products.movementAdjustment": "Bestandsprüfung",
   "products.noMovements": "Noch keine Bestandsbewegungen erfasst.",
+  "correction.editOrder": "Bearbeiten / Korrigieren",
+  "correction.replacedBadge": "Ersetzt",
+  "correction.correctedBadge": "Korrigierter Beleg",
+  "correction.auditNotice": "Das Speichern ersetzt diesen Beleg atomar. Das Original bleibt als Ersetzt im Prüfprotokoll erhalten.",
+  "correction.saleUpdated": "Verkauf erfolgreich korrigiert!",
+  "correction.purchaseUpdated": "Einkauf erfolgreich korrigiert!",
 };

@@ -33,6 +33,8 @@ public sealed class Sale
     public DateTime SoldAt { get; set; } = DateTime.UtcNow;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public Guid? ReplacesSaleId { get; set; }
+    public Guid? ReplacedBySaleId { get; set; }
 
     public Customer? Customer { get; set; }
     public ICollection<SaleItem> Items { get; set; } = new List<SaleItem>();

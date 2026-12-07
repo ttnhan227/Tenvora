@@ -779,4 +779,10 @@ export const viTranslations: Record<string, string> = {
   "products.movementPurchaseVoid": "Huỷ đơn nhập",
   "products.movementAdjustment": "Kiểm kho",
   "products.noMovements": "Chưa có biến động tồn kho nào.",
+  "correction.editOrder": "Sửa đơn",
+  "correction.replacedBadge": "Đã thay thế",
+  "correction.correctedBadge": "Đơn thay thế",
+  "correction.auditNotice": "Lưu sẽ thay thế đơn này một cách nguyên tử. Đơn cũ vẫn được giữ ở trạng thái Đã thay thế trong lịch sử kiểm toán.",
+  "correction.saleUpdated": "Đã sửa đơn bán thành công!",
+  "correction.purchaseUpdated": "Đã sửa đơn nhập thành công!",
 };

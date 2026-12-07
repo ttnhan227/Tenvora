@@ -46,4 +46,15 @@ public sealed class PurchasesController(IBusinessService service) : ControllerBa
         var userId = User.GetUserId();
         return (await service.VoidPurchaseAsync(User.GetTenantId(), id, userId == Guid.Empty ? null : userId, request)).ToActionResult();
     }
+
+    [HttpPost("{id:guid}/correct"), Authorize(Roles = "TenantAdmin,OperationsManager"), EnableRateLimiting("payments-rate-limit")]
+    public async Task<IActionResult> Correct(
+        Guid id,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
+        [FromBody] CorrectPurchaseRequest request)
+    {
+        var userId = User.GetUserId();
+        return (await service.CorrectPurchaseAsync(
+            User.GetTenantId(), id, userId == Guid.Empty ? null : userId, idempotencyKey?.Trim() ?? string.Empty, request)).ToActionResult();
+    }
 }

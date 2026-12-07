@@ -11,6 +11,7 @@ import {
   Minus,
   PackagePlus,
   PauseCircle,
+  Pencil,
   PlayCircle,
   Plus,
   Printer,
@@ -141,6 +142,7 @@ export default function SalesPage() {
   }, [params]);
 
   const [createOpen, setCreateOpen] = useState(canManageRecords && params.get("create") === "1");
+  const [editingSale, setEditingSale] = useState<Sale | null>(null);
   const [customerId, setCustomerId] = useState(params.get("customer") ?? "");
   const [isWalkIn, setIsWalkIn] = useState(false);
   const [items, setItems] = useState<DraftItem[]>([newItem()]);
@@ -251,40 +253,97 @@ export default function SalesPage() {
   );
 
   const create = useMutation({
-    mutationFn: () =>
-      businessService.createSale({
+    mutationFn: () => {
+      const payload = {
         customerId: isWalkIn ? undefined : customerId,
         isWalkIn: walkInActive,
         items,
         paymentAmount: walkInActive || paymentChoice === "paid" ? total : paymentChoice === "unpaid" ? 0 : paymentAmount,
         paymentMethod,
         notes: notes || undefined,
-      }),
+      };
+      return editingSale
+        ? businessService.correctSale(editingSale.id, payload)
+        : businessService.createSale(payload);
+    },
     onSuccess: (sale) => {
+      const wasCorrection = Boolean(editingSale);
       queryClient.invalidateQueries({ queryKey: ["sales-paged"] });
       queryClient.invalidateQueries({ queryKey: ["sales"] });
-      queryClient.invalidateQueries({ queryKey: ["sales-paged"] });
       queryClient.invalidateQueries({ queryKey: ["business-customers"] });
       queryClient.invalidateQueries({ queryKey: ["business-customers-paged"] });
+      queryClient.invalidateQueries({ queryKey: ["business-customer"] });
       queryClient.invalidateQueries({ queryKey: ["products"] });
       queryClient.invalidateQueries({ queryKey: ["products-paged"] });
       queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
       setCreateOpen(false);
+      setEditingSale(null);
       resetForm();
       playCashierSound("success");
-      toast.success(isVietnamese ? "Đã ghi đơn bán thành công!" : "Sale recorded successfully!", {
-        description: sale.outstandingBalance > 0
-          ? (isVietnamese ? `${sale.customerName} còn nợ ${businessMoney(sale.outstandingBalance, sale.currency)}.` : `${sale.customerName} now owes ${businessMoney(sale.outstandingBalance, sale.currency)}.`)
-          : (isVietnamese ? `${sale.customerName} đã thanh toán đủ.` : `${sale.customerName} paid in full.`),
-        action: {
-          label: isVietnamese ? "In phiếu" : "Receipt",
-          onClick: () => setReceiptSale(sale),
+      toast.success(
+        wasCorrection
+          ? t("correction.saleUpdated")
+          : isVietnamese ? "Đã ghi đơn bán thành công!" : "Sale recorded successfully!",
+        {
+          description: sale.outstandingBalance > 0
+            ? (isVietnamese ? `${sale.customerName} còn nợ ${businessMoney(sale.outstandingBalance, sale.currency)}.` : `${sale.customerName} now owes ${businessMoney(sale.outstandingBalance, sale.currency)}.`)
+            : (isVietnamese ? `${sale.customerName} đã thanh toán đủ.` : `${sale.customerName} paid in full.`),
+          action: {
+            label: isVietnamese ? "In phiếu" : "Receipt",
+            onClick: () => setReceiptSale(sale),
+          },
         },
-      });
+      );
     },
     onError: (error) =>
       toast.error(apiError(error, isVietnamese ? "Không thể ghi đơn bán." : "Could not record the sale.")),
   });
+
+  const openCorrectSale = (target: Sale) => {
+    setEditingSale(target);
+    setCustomerId(target.customerId);
+    setIsWalkIn(false);
+    setItems(
+      target.items.map((item) => ({
+        productId: item.productId,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+      })),
+    );
+    if (target.paidAmount >= target.totalAmount) {
+      setPaymentChoice("paid");
+      setPaymentAmount(0);
+    } else if (target.paidAmount <= 0) {
+      setPaymentChoice("unpaid");
+      setPaymentAmount(0);
+    } else {
+      setPaymentChoice("partial");
+      setPaymentAmount(target.paidAmount);
+    }
+    const firstActivePayment = target.payments.find((p) => !p.isReversed);
+    setPaymentMethod(firstActivePayment?.method || "Cash");
+    setNotes(target.notes ?? "");
+    setCreateOpen(true);
+  };
+
+  useEffect(() => {
+    const correctId = params.get("correct");
+    if (!correctId || !canManageRecords) return;
+    let active = true;
+    businessService
+      .getSale(correctId)
+      .then((found) => {
+        if (active && found.status === "Posted") {
+          openCorrectSale(found);
+        }
+      })
+      .catch(() => {
+        // Ignore invalid/unauthorized deep link
+      });
+    return () => {
+      active = false;
+    };
+  }, [params, canManageRecords]);
   const pay = useMutation({
     mutationFn: () =>
       businessService.recordPayment(payingSale!.id, {
@@ -614,6 +673,16 @@ export default function SalesPage() {
                             {sale.saleNumber}
                           </span>
                           <StatusPill status={sale.paymentStatus} />
+                          {sale.replacedBySaleId && (
+                            <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                              {t("correction.replacedBadge")}
+                            </span>
+                          )}
+                          {sale.replacesSaleId && (
+                            <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                              {t("correction.correctedBadge")}
+                            </span>
+                          )}
                         </div>
                         <Link
                           to={`/customers/${sale.customerId}`}
@@ -671,15 +740,26 @@ export default function SalesPage() {
                             </Button>
                           )}
                           {canManageRecords && !isVoided && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setVoidingSale(sale)}
-                              className="gap-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                            >
-                              <Ban className="h-4 w-4" />
-                              {isVietnamese ? "Hủy đơn" : "Void"}
-                            </Button>
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openCorrectSale(sale)}
+                                className="gap-1.5"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                                {t("correction.editOrder")}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setVoidingSale(sale)}
+                                className="gap-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                              >
+                                <Ban className="h-4 w-4" />
+                                {isVietnamese ? "Hủy đơn" : "Void"}
+                              </Button>
+                            </>
                           )}
                         </div>
                       </div>
@@ -746,13 +826,31 @@ export default function SalesPage() {
         )}
       </div>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog
+        open={createOpen}
+        onOpenChange={(nextOpen) => {
+          setCreateOpen(nextOpen);
+          if (!nextOpen) {
+            setEditingSale(null);
+            resetForm();
+          }
+        }}
+      >
         <DialogContent className="max-h-[90vh] overflow-y-auto overflow-x-hidden sm:max-w-2xl">
           <DialogHeader className="pr-10 text-left">
             <span className="notebook-label w-fit">{isVietnamese ? "Phiếu bán hàng" : "Digital sales slip"}</span>
-            <DialogTitle className="mt-2">{isVietnamese ? "Đơn bán mới" : "New sale"}</DialogTitle>
+            <DialogTitle className="mt-2">
+              {editingSale
+                ? `${t("correction.editOrder")} · ${editingSale.saleNumber}`
+                : isVietnamese ? "Đơn bán mới" : "New sale"}
+            </DialogTitle>
             <DialogDescription>{isVietnamese ? "Chọn người mua, hàng hoá, số tiền và tình trạng thanh toán." : "Just answer: who bought what, how much, and did they pay?"}</DialogDescription>
           </DialogHeader>
+          {editingSale && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
+              {t("correction.auditNotice")}
+            </div>
+          )}
           {customersQuery.isError || productsQuery.isError ? (
             <QueryErrorState error={customersQuery.error ?? productsQuery.error} retrying={customersQuery.isFetching || productsQuery.isFetching} onRetry={() => { void customersQuery.refetch(); void productsQuery.refetch(); }} />
           ) : customersQuery.isPending || productsQuery.isPending ? <LoadingState /> : (

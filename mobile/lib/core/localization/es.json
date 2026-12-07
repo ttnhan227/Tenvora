@@ -387,5 +387,10 @@
   "Stock movements": "Movimientos de stock",
   "No stock movements yet": "Aún no hay movimientos",
   "Voided sale": "Venta anulada",
-  "Voided purchase": "Compra anulada"
+  "Voided purchase": "Compra anulada",
+  "Edit / Correct": "Editar / Corregir",
+  "Reason (optional)": "Motivo (opcional)",
+  "Reverse recorded payments": "Revertir pagos registrados",
+  "Confirm void": "Confirmar anulación",
+  "The original order will be marked Replaced in audit history and replaced atomically.": "La orden original se marcará como Reemplazada en el historial de auditoría y se reemplazará de forma atómica."
 }

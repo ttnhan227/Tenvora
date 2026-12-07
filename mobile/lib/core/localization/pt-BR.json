@@ -387,5 +387,10 @@
   "Stock movements": "Movimentações de estoque",
   "No stock movements yet": "Nenhuma movimentação ainda",
   "Voided sale": "Venda estornada",
-  "Voided purchase": "Compra estornada"
+  "Voided purchase": "Compra estornada",
+  "Edit / Correct": "Editar / Corrigir",
+  "Reason (optional)": "Motivo (opcional)",
+  "Reverse recorded payments": "Estornar pagamentos registrados",
+  "Confirm void": "Confirmar estorno",
+  "The original order will be marked Replaced in audit history and replaced atomically.": "O pedido original será marcado como Substituído no histórico de auditoria e substituído de forma atômica."
 }

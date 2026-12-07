@@ -387,5 +387,10 @@
   "Stock movements": "Biến động kho",
   "No stock movements yet": "Chưa có biến động kho",
   "Voided sale": "Huỷ đơn bán",
-  "Voided purchase": "Huỷ đơn nhập"
+  "Voided purchase": "Huỷ đơn nhập",
+  "Edit / Correct": "Sửa đơn",
+  "Reason (optional)": "Lý do (không bắt buộc)",
+  "Reverse recorded payments": "Hoàn tác các khoản thanh toán đã ghi",
+  "Confirm void": "Xác nhận hủy",
+  "The original order will be marked Replaced in audit history and replaced atomically.": "Đơn cũ sẽ được lưu ở trạng thái Đã thay thế trong lịch sử kiểm toán và thay thế nguyên tử."
 }

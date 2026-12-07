@@ -387,5 +387,10 @@
   "Stock movements": "Stock movements",
   "No stock movements yet": "No stock movements yet",
   "Voided sale": "Voided sale",
-  "Voided purchase": "Voided purchase"
+  "Voided purchase": "Voided purchase",
+  "Edit / Correct": "Edit / Correct",
+  "Reason (optional)": "Reason (optional)",
+  "Reverse recorded payments": "Reverse recorded payments",
+  "Confirm void": "Confirm void",
+  "The original order will be marked Replaced in audit history and replaced atomically.": "The original order will be marked Replaced in audit history and replaced atomically."
 }

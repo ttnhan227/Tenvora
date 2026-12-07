@@ -779,4 +779,10 @@ export const frTranslations: Record<string, string> = {
   "products.movementPurchaseVoid": "Achat annulé",
   "products.movementAdjustment": "Inventaire",
   "products.noMovements": "Aucun mouvement de stock enregistré.",
+  "correction.editOrder": "Modifier / Corriger",
+  "correction.replacedBadge": "Remplacée",
+  "correction.correctedBadge": "Commande corrigée",
+  "correction.auditNotice": "L'enregistrement remplace cette commande de manière atomique. Le document original est conservé comme Remplacée dans l'historique d'audit.",
+  "correction.saleUpdated": "Vente corrigée avec succès !",
+  "correction.purchaseUpdated": "Achat corrigé avec succès !",
 };

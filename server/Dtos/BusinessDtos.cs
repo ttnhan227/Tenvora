@@ -128,7 +128,38 @@ public record CustomerAccountPaymentResultDto(
     decimal TotalAmountPaid,
     decimal TotalAllocated,
     decimal RemainingBalance,
+    List<SaleSummaryDto> AffectedSales,
+    Guid? PaymentBatchId = null
+);
+
+public record ReversePaymentBatchResultDto(
+    Guid PaymentBatchId,
+    int ReversedCount,
+    decimal TotalReversedAmount,
     List<SaleSummaryDto> AffectedSales
+);
+
+public record CorrectSaleRequest(
+    Guid? CustomerId,
+    [MinLength(1)] List<CreateSaleItemRequest> Items,
+    decimal PaymentAmount = 0m,
+    [MaxLength(50)] string PaymentMethod = "Other",
+    [MaxLength(1000)] string? Notes = null,
+    DateTime? SoldAt = null,
+    bool IsWalkIn = false,
+    [MaxLength(500)] string? Reason = null
+);
+
+public record CorrectPurchaseRequest(
+    Guid SupplierId,
+    [MinLength(1)] List<CreatePurchaseItemRequest> Items,
+    decimal PaymentAmount = 0m,
+    [MaxLength(50)] string PaymentMethod = "Other",
+    [MaxLength(1000)] string? Notes = null,
+    DateTime? PurchasedAt = null,
+    string? InvoiceImageDataUrl = null,
+    DateTime? DueDate = null,
+    [MaxLength(500)] string? Reason = null
 );
 
 public record SaleItemDto(
@@ -155,7 +186,8 @@ public record BusinessPaymentDto(
     DateTime PaidAt,
     bool IsReversed = false,
     DateTime? ReversedAt = null,
-    string? ReversalReason = null
+    string? ReversalReason = null,
+    Guid? PaymentBatchId = null
 );
 
 public record SaleSummaryDto(
@@ -173,7 +205,9 @@ public record SaleSummaryDto(
     DateTime SoldAt,
     DateTime CreatedAt,
     List<SaleItemDto> Items,
-    List<BusinessPaymentDto> Payments
+    List<BusinessPaymentDto> Payments,
+    Guid? ReplacesSaleId = null,
+    Guid? ReplacedBySaleId = null
 );
 
 public record SupplierDto(Guid Id, string Name, string? Phone, string? Email, string? Address, string? Notes,
@@ -213,7 +247,8 @@ public record SupplierAccountPaymentResultDto(
     decimal TotalAmountPaid,
     decimal TotalAllocated,
     decimal RemainingBalance,
-    List<PurchaseDto> AffectedPurchases
+    List<PurchaseDto> AffectedPurchases,
+    Guid? PaymentBatchId = null
 );
 
 public record DashboardAttentionItemDto(
@@ -254,13 +289,15 @@ public record PurchasePaymentDto(
     DateTime PaidAt,
     bool IsReversed = false,
     DateTime? ReversedAt = null,
-    string? ReversalReason = null
+    string? ReversalReason = null,
+    Guid? PaymentBatchId = null
 );
 
 public record PurchaseDto(Guid Id, string PurchaseNumber, Guid SupplierId, string SupplierName, string Currency,
     decimal TotalAmount, decimal PaidAmount, decimal OutstandingBalance, string PaymentStatus, string Status,
     string? Notes, DateTime PurchasedAt, DateTime CreatedAt, List<PurchaseItemDto> Items,
-    List<PurchasePaymentDto> Payments, string? InvoiceImageDataUrl = null, DateTime? DueDate = null);
+    List<PurchasePaymentDto> Payments, string? InvoiceImageDataUrl = null, DateTime? DueDate = null,
+    Guid? ReplacesPurchaseId = null, Guid? ReplacedByPurchaseId = null);
 
 public record CreateBusinessExpenseRequest([Required, MaxLength(50)] string Category, decimal Amount,
     DateTime? ExpenseDate = null, [MaxLength(1000)] string? Description = null,

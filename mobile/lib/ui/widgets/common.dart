@@ -356,6 +356,78 @@ Future<bool> confirm(
     ) ??
     false;
 
+Future<({bool reversePayments, String reason})?> showVoidDocumentDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required bool hasPayments,
+}) async {
+  final reasonController = TextEditingController();
+  var reversePayments = hasPayments;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder:
+        (c) => StatefulBuilder(
+          builder:
+              (c, setDialogState) => AlertDialog(
+                scrollable: true,
+                title: Text(title),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(message),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: reasonController,
+                      decoration: InputDecoration(
+                        labelText: tr(
+                          context,
+                          'Reason (optional)',
+                          'Lý do (không bắt buộc)',
+                        ),
+                      ),
+                    ),
+                    if (hasPayments) ...[
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          tr(
+                            context,
+                            'Reverse recorded payments',
+                            'Hoàn tác các khoản thanh toán đã ghi',
+                          ),
+                        ),
+                        value: reversePayments,
+                        onChanged:
+                            (v) => setDialogState(() => reversePayments = v),
+                      ),
+                    ],
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(c, false),
+                    child: Text(tr(context, 'Cancel', 'Hủy')),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                    onPressed: () => Navigator.pop(c, true),
+                    child: Text(tr(context, 'Confirm void', 'Xác nhận hủy')),
+                  ),
+                ],
+              ),
+        ),
+  );
+  final reasonText = reasonController.text.trim();
+  reasonController.dispose();
+  if (confirmed != true) return null;
+  return (reversePayments: reversePayments, reason: reasonText);
+}
+
 void showMessage(BuildContext context, String message, {bool error = false}) {
   final colors = Theme.of(context).colorScheme;
   final background = error ? colors.errorContainer : colors.inverseSurface;

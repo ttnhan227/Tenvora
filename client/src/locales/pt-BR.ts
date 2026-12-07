@@ -779,4 +779,10 @@ export const pt_BRTranslations: Record<string, string> = {
   "products.movementPurchaseVoid": "Compra estornada",
   "products.movementAdjustment": "Conferência de estoque",
   "products.noMovements": "Nenhuma movimentação de estoque ainda.",
+  "correction.editOrder": "Editar / Corrigir",
+  "correction.replacedBadge": "Substituída",
+  "correction.correctedBadge": "Pedido corrigido",
+  "correction.auditNotice": "Salvar substitui este pedido de forma atômica. O documento original é preservado como Substituída no histórico de auditoria.",
+  "correction.saleUpdated": "Venda corrigida com sucesso!",
+  "correction.purchaseUpdated": "Compra corrigida com sucesso!",
 };

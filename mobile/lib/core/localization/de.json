@@ -387,5 +387,10 @@
   "Stock movements": "Bestandsbewegungen",
   "No stock movements yet": "Noch keine Bewegungen",
   "Voided sale": "Stornierter Verkauf",
-  "Voided purchase": "Stornierter Einkauf"
+  "Voided purchase": "Stornierter Einkauf",
+  "Edit / Correct": "Bearbeiten / Korrigieren",
+  "Reason (optional)": "Grund (optional)",
+  "Reverse recorded payments": "Erfasste Zahlungen stornieren",
+  "Confirm void": "Stornierung bestätigen",
+  "The original order will be marked Replaced in audit history and replaced atomically.": "Der ursprüngliche Beleg wird im Prüfprotokoll als Ersetzt markiert und atomar ersetzt."
 }

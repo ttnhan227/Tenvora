@@ -32,8 +32,10 @@ public interface IBusinessService
     Task<ApiResult<SaleSummaryDto>> RecordPaymentAsync(Guid tenantId, Guid saleId, string idempotencyKey, RecordBusinessPaymentRequest request);
     Task<ApiResult<SaleSummaryDto>> ReverseSalePaymentAsync(Guid tenantId, Guid saleId, Guid paymentId, Guid? userId, ReversePaymentRequest request);
     Task<ApiResult<SaleSummaryDto>> VoidSaleAsync(Guid tenantId, Guid saleId, Guid? userId = null, VoidSaleRequest? request = null);
+    Task<ApiResult<SaleSummaryDto>> CorrectSaleAsync(Guid tenantId, Guid saleId, Guid? userId, string idempotencyKey, CorrectSaleRequest request);
 
     Task<ApiResult<CustomerAccountPaymentResultDto>> RecordCustomerAccountPaymentAsync(Guid tenantId, Guid customerId, string idempotencyKey, RecordCustomerAccountPaymentRequest request);
+    Task<ApiResult<ReversePaymentBatchResultDto>> ReverseCustomerPaymentBatchAsync(Guid tenantId, Guid customerId, Guid batchId, Guid? userId, ReversePaymentRequest? request = null);
 
     Task<ApiResult<List<SupplierDto>>> GetSuppliersAsync(Guid tenantId, string? search, string? status, bool? hasBalance = null, string? sort = null);
     Task<ApiResult<PagedResult<SupplierDto>>> GetSuppliersPagedAsync(Guid tenantId, string? search, string? status, int page, int pageSize, bool? hasBalance = null, string? sort = null);
@@ -49,6 +51,7 @@ public interface IBusinessService
     Task<ApiResult<PurchaseDto>> RecordPurchasePaymentAsync(Guid tenantId, Guid purchaseId, string idempotencyKey, RecordPurchasePaymentRequest request);
     Task<ApiResult<PurchaseDto>> ReversePurchasePaymentAsync(Guid tenantId, Guid purchaseId, Guid paymentId, Guid? userId, ReversePaymentRequest request);
     Task<ApiResult<PurchaseDto>> VoidPurchaseAsync(Guid tenantId, Guid purchaseId, Guid? userId = null, VoidPurchaseRequest? request = null);
+    Task<ApiResult<PurchaseDto>> CorrectPurchaseAsync(Guid tenantId, Guid purchaseId, Guid? userId, string idempotencyKey, CorrectPurchaseRequest request);
     Task<ApiResult<SupplierAccountPaymentResultDto>> RecordSupplierAccountPaymentAsync(Guid tenantId, Guid supplierId, string idempotencyKey, RecordSupplierAccountPaymentRequest request);
     Task<ApiResult<List<string>>> GetDistinctProductUnitsAsync(Guid tenantId);
     Task<ApiResult<List<DashboardAttentionItemDto>>> GetDashboardAttentionItemsAsync(Guid tenantId);

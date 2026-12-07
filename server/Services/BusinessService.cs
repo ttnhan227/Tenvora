@@ -673,7 +673,8 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
             sale.Items.Select(i => new SaleItemDto(i.Id, i.ProductId, i.ProductName, i.Unit, i.Quantity, i.UnitPrice, i.LineTotal, i.UnitCost)).ToList(),
             sale.Payments.OrderByDescending(p => p.PaidAt).Select(p => new BusinessPaymentDto(
                 p.Id, p.SaleId, sale.SaleNumber, p.CustomerId, p.Amount, p.Currency, p.Method, p.Reference, p.Notes, p.PaidAt,
-                p.IsReversed, p.ReversedAt, p.ReversalReason)).ToList());
+                p.IsReversed, p.ReversedAt, p.ReversalReason, p.PaymentBatchId)).ToList(),
+            sale.ReplacesSaleId, sale.ReplacedBySaleId);
     }
 
     private static string? ValidateProduct(string name, string unit, decimal price, string currency)

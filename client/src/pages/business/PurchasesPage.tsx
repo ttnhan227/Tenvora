@@ -9,6 +9,7 @@ import {
   Minus,
   PackageOpen,
   PackagePlus,
+  Pencil,
   Plus,
   Search,
   Truck,
@@ -89,6 +90,7 @@ export default function PurchasesPage() {
   const [open, setOpen] = useState(
     canManageRecords && (params.get("create") === "1" || !!params.get("supplier")),
   );
+  const [editingPurchase, setEditingPurchase] = useState<Purchase | null>(null);
   const [scanInvoiceOpen, setScanInvoiceOpen] = useState(false);
   const [supplierId, setSupplierId] = useState(params.get("supplier") ?? "");
   const [items, setItems] = useState<Line[]>([line()]);
@@ -146,8 +148,8 @@ export default function PurchasesPage() {
       qc.invalidateQueries({ queryKey: ["business-dashboard"] }),
     ]);
   const create = useMutation({
-    mutationFn: () =>
-      businessService.createPurchase({
+    mutationFn: () => {
+      const payload = {
         supplierId,
         items,
         paymentAmount,
@@ -155,20 +157,51 @@ export default function PurchasesPage() {
         dueDate: dueDate ? new Date(dueDate).toISOString() : undefined,
         notes: notes || undefined,
         invoiceImageDataUrl,
-      }),
+      };
+      return editingPurchase
+        ? businessService.correctPurchase(editingPurchase.id, payload)
+        : businessService.createPurchase(payload);
+    },
     onSuccess: async (p) => {
+      const wasCorrection = Boolean(editingPurchase);
       await refresh();
       setOpen(false);
+      setEditingPurchase(null);
       setSupplierId("");
       setItems([line()]);
       setPaymentAmount(0);
       setDueDate("");
       setNotes("");
       setInvoiceImageDataUrl(undefined);
-      toast.success(isVietnamese ? `Đã ghi ${p.purchaseNumber}` : `${p.purchaseNumber} recorded`);
+      toast.success(
+        wasCorrection
+          ? t("correction.purchaseUpdated")
+          : isVietnamese ? `Đã ghi ${p.purchaseNumber}` : `${p.purchaseNumber} recorded`,
+      );
     },
     onError: (e) => toast.error(apiError(e, isVietnamese ? "Không thể ghi lần nhập hàng." : "Could not record the purchase.")),
   });
+
+  const openCorrectPurchase = (target: Purchase) => {
+    setEditingPurchase(target);
+    setSupplierId(target.supplierId);
+    setItems(
+      target.items.map((item) => ({
+        productId: item.productId,
+        description: item.description,
+        unit: item.unit,
+        quantity: item.quantity,
+        unitCost: item.unitCost,
+      })),
+    );
+    setPaymentAmount(target.paidAmount);
+    const firstActivePayment = target.payments?.find((x) => !x.isReversed);
+    setMethod(firstActivePayment?.method || "Cash");
+    setDueDate(target.dueDate ? target.dueDate.slice(0, 10) : "");
+    setNotes(target.notes ?? "");
+    setInvoiceImageDataUrl(target.invoiceImageDataUrl);
+    setOpen(true);
+  };
   const pay = useMutation({
     mutationFn: () =>
       businessService.recordPurchasePayment(paying!.id, {
@@ -280,9 +313,19 @@ export default function PurchasesPage() {
                           </a>
                         )}
                         <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <p className="text-xs font-semibold text-muted-foreground">{p.purchaseNumber}</p>
                           <StatusPill status={p.paymentStatus} />
+                          {p.replacedByPurchaseId && (
+                            <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                              {t("correction.replacedBadge")}
+                            </span>
+                          )}
+                          {p.replacesPurchaseId && (
+                            <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                              {t("correction.correctedBadge")}
+                            </span>
+                          )}
                         </div>
                         <h2 className="mt-2 text-lg font-semibold">
                           {p.supplierName}
@@ -324,15 +367,26 @@ export default function PurchasesPage() {
                             </Button>
                           )}
                           {canManageRecords && !isVoided && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setVoidingPurchase(p)}
-                              className="gap-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                            >
-                              <Ban className="h-4 w-4" />
-                              {isVietnamese ? "Hủy đơn" : "Void"}
-                            </Button>
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openCorrectPurchase(p)}
+                                className="gap-1.5"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                                {t("correction.editOrder")}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setVoidingPurchase(p)}
+                                className="gap-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                              >
+                                <Ban className="h-4 w-4" />
+                                {isVietnamese ? "Hủy đơn" : "Void"}
+                              </Button>
+                            </>
                           )}
                         </div>
                       </div>
@@ -398,12 +452,29 @@ export default function PurchasesPage() {
           </div>
         )}
       </div>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          setOpen(nextOpen);
+          if (!nextOpen) {
+            setEditingPurchase(null);
+          }
+        }}
+      >
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{isVietnamese ? "Nhập hàng mới" : "New purchase"}</DialogTitle>
+            <DialogTitle>
+              {editingPurchase
+                ? `${t("correction.editOrder")} · ${editingPurchase.purchaseNumber}`
+                : isVietnamese ? "Nhập hàng mới" : "New purchase"}
+            </DialogTitle>
             <DialogDescription>{isVietnamese ? "Ghi mặt hàng đã mua, chi phí và số tiền thanh toán ngay." : "Record what was bought, its cost, and any payment made now."}</DialogDescription>
           </DialogHeader>
+          {editingPurchase && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
+              {t("correction.auditNotice")}
+            </div>
+          )}
           {suppliers.isError || products.isError ? (
             <QueryErrorState error={suppliers.error ?? products.error} retrying={suppliers.isFetching || products.isFetching} onRetry={() => { void suppliers.refetch(); void products.refetch(); }} />
           ) : suppliers.isPending || products.isPending ? <LoadingState /> : (
