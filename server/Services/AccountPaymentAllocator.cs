@@ -239,8 +239,14 @@ internal static class AccountPaymentAllocator
     {
         var keyError = ValidateKey(idempotencyKey);
         if (keyError != null) return ApiResult<TResultDto>.Fail(keyError);
-        if (input.Amount <= 0 || Scale(input.Amount) > 4)
-            return ApiResult<TResultDto>.Fail("Payment amount must be positive with at most four decimal places.");
+        var tenantCurrency = await db.Tenants.AsNoTracking()
+            .Where(t => t.Id == tenantId)
+            .Select(t => t.BaseCurrency)
+            .FirstOrDefaultAsync() ?? "VND";
+        if (input.Amount <= 0 || !BusinessService.HasValidMonetaryScale(input.Amount, tenantCurrency))
+            return ApiResult<TResultDto>.Fail(BusinessService.IsZeroDecimalCurrency(tenantCurrency)
+                ? "Payment amount must be a positive whole VND amount."
+                : "Payment amount must be positive with at most four decimal places.");
 
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
 
@@ -280,10 +286,11 @@ internal static class AccountPaymentAllocator
         if (totalOutstanding <= 0)
             return ApiResult<TResultDto>.Fail($"{adapter.PartyLabel} does not have any outstanding balance.");
 
-        if (input.Amount > totalOutstanding)
+        var roundedInputAmount = BusinessService.RoundMoney(input.Amount, tenantCurrency);
+        if (roundedInputAmount > totalOutstanding)
             return ApiResult<TResultDto>.Fail($"Payment amount cannot exceed the total outstanding balance of {totalOutstanding}.");
 
-        var remainingToAllocate = Money(input.Amount);
+        var remainingToAllocate = roundedInputAmount;
         var paidAt = Utc(input.PaidAt ?? DateTime.UtcNow);
         var affectedDocs = new List<TDocumentDto>();
         var paymentIndex = 1;
@@ -293,7 +300,7 @@ internal static class AccountPaymentAllocator
             if (remainingToAllocate <= 0) break;
 
             var docRemaining = adapter.GetDocumentOutstanding(doc);
-            var paymentPortion = Math.Min(remainingToAllocate, docRemaining);
+            var paymentPortion = BusinessService.RoundMoney(Math.Min(remainingToAllocate, docRemaining), tenantCurrency);
             var allocationKey = $"{idempotencyKey}:{paymentIndex++}";
 
             await adapter.AttachAllocationPaymentAsync(
@@ -307,17 +314,17 @@ internal static class AccountPaymentAllocator
                 requestHash,
                 paidAt);
 
-            remainingToAllocate = Money(remainingToAllocate - paymentPortion);
+            remainingToAllocate = BusinessService.RoundMoney(remainingToAllocate - paymentPortion, tenantCurrency);
             affectedDocs.Add(adapter.MapDocument(doc));
         }
 
         await db.SaveChangesAsync();
         if (write != null) await write.CommitAsync();
 
-        var newTotalOutstanding = Money(totalOutstanding - input.Amount);
+        var newTotalOutstanding = BusinessService.RoundMoney(totalOutstanding - roundedInputAmount, tenantCurrency);
         return ApiResult<TResultDto>.Ok(adapter.BuildResult(
-            Money(input.Amount),
-            Money(input.Amount - remainingToAllocate),
+            roundedInputAmount,
+            BusinessService.RoundMoney(roundedInputAmount - remainingToAllocate, tenantCurrency),
             newTotalOutstanding,
             affectedDocs));
     }

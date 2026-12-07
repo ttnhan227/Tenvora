@@ -280,16 +280,22 @@ class _ProductFormState extends State<_ProductForm> with ActionGuard {
     text: widget.product?.unit ?? 'item',
   );
   late final _price = TextEditingController(
-    text: widget.product?.defaultPrice.toString() ?? '',
+    text: editableMoneyText(
+      widget.product?.defaultPrice,
+      widget.product?.currency ?? 'VND',
+    ),
   );
   late final _cost = TextEditingController(
-    text: widget.product?.costPrice.toString() ?? '',
+    text: editableMoneyText(
+      widget.product?.costPrice,
+      widget.product?.currency ?? 'VND',
+    ),
   );
   late final _stock = TextEditingController(
-    text: widget.product?.stockQuantity.toString() ?? '0',
+    text: editableNumberText(widget.product?.stockQuantity ?? 0),
   );
   late final _minimum = TextEditingController(
-    text: widget.product?.minStockLevel?.toString() ?? '',
+    text: editableNumberText(widget.product?.minStockLevel),
   );
   late bool _track = widget.product?.trackInventory ?? true;
   late final _notes = TextEditingController(text: widget.product?.notes);
@@ -372,12 +378,16 @@ class _ProductFormState extends State<_ProductForm> with ActionGuard {
     if (!(_form.currentState?.validate() ?? false)) return;
     setState(() => _busy = true);
     try {
+      final currency =
+          widget.product?.currency ??
+          AppScope.of(context).user?.preferredCurrency ??
+          'VND';
       final input = {
         'name': _name.text.trim(),
         'sku': _sku.text.trim(),
         'unit': _unit.text.trim(),
-        'defaultPrice': numberOf(_price.text),
-        'costPrice': numberOf(_cost.text),
+        'defaultPrice': numberOf(_price.text, currency: currency),
+        'costPrice': numberOf(_cost.text, currency: currency),
         'stockQuantity': numberOf(_stock.text),
         'minStockLevel': _minimum.text.isEmpty ? null : numberOf(_minimum.text),
         'trackInventory': _track,
@@ -633,26 +643,50 @@ class _ProductFormState extends State<_ProductForm> with ActionGuard {
                   Expanded(
                     child: TextFormField(
                       controller: _price,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        CurrencyInputFormatter(
+                          currency:
+                              widget.product?.currency ??
+                              AppScope.of(context).user?.preferredCurrency ??
+                              'VND',
+                        ),
+                      ],
                       decoration: InputDecoration(
                         labelText: tr(context, 'Sale price', 'Giá bán'),
                       ),
-                      validator:
-                          (v) =>
-                              (v?.trim().isEmpty ?? true) ||
-                                      !RegExp(
-                                        r'^[-+]?\d[\d.,\s]*$',
-                                      ).hasMatch(v!.trim()) ||
-                                      numberOf(v) < 0
-                                  ? tr(context, 'Enter a price', 'Nhập giá')
-                                  : null,
+                      validator: (v) {
+                        final currency =
+                            widget.product?.currency ??
+                            AppScope.of(context).user?.preferredCurrency ??
+                            'VND';
+                        return (v?.trim().isEmpty ?? true) ||
+                                !RegExp(
+                                  r'^[-+]?\d[\d.,\s]*$',
+                                ).hasMatch(v!.trim()) ||
+                                numberOf(v, currency: currency) < 0
+                            ? tr(context, 'Enter a price', 'Nhập giá')
+                            : null;
+                      },
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: TextFormField(
                       controller: _cost,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        CurrencyInputFormatter(
+                          currency:
+                              widget.product?.currency ??
+                              AppScope.of(context).user?.preferredCurrency ??
+                              'VND',
+                        ),
+                      ],
                       decoration: InputDecoration(
                         labelText: tr(context, 'Cost', 'Giá vốn'),
                       ),

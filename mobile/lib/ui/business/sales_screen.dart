@@ -442,7 +442,10 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
                   },
                 )
                 .toList(),
-        'paymentAmount': numberOf(_payment.text).clamp(0, total),
+        'paymentAmount': numberOf(
+          _payment.text,
+          currency: AppScope.of(context).user?.preferredCurrency ?? 'VND',
+        ).clamp(0, total),
         'paymentMethod': _method,
         'notes': _notes.text.trim(),
       });
@@ -632,7 +635,18 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
                         Expanded(
                           child: TextField(
                             controller: _payment,
-                            keyboardType: TextInputType.number,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            inputFormatters: [
+                              CurrencyInputFormatter(
+                                currency:
+                                    AppScope.of(context)
+                                        .user
+                                        ?.preferredCurrency ??
+                                    'VND',
+                              ),
+                            ],
                             decoration: InputDecoration(
                               labelText: tr(
                                 context,
@@ -716,7 +730,7 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with ActionGuard {
 
   Future<void> _payAction(Sale sale) async {
     final amount = TextEditingController(
-      text: sale.outstandingBalance.toString(),
+      text: editableMoneyText(sale.outstandingBalance, sale.currency),
     );
     String method = 'Cash';
     final ok = await showDialog<bool>(
@@ -734,7 +748,12 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with ActionGuard {
                     children: [
                       TextField(
                         controller: amount,
-                        keyboardType: TextInputType.number,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [
+                          CurrencyInputFormatter(currency: sale.currency),
+                        ],
                         decoration: InputDecoration(
                           labelText: tr(context, 'Amount', 'Số tiền'),
                         ),
@@ -775,7 +794,7 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with ActionGuard {
     if (ok == true) {
       try {
         await AppScope.of(context).repository.recordSalePayment(sale.id, {
-          'amount': numberOf(amount.text),
+          'amount': numberOf(amount.text, currency: sale.currency),
           'method': method,
         });
         if (mounted) _reload();

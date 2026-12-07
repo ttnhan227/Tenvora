@@ -346,8 +346,12 @@ class _CustomerFormState extends State<_CustomerForm> with ActionGuard {
   Future<void> _payAccount() => runAction(() => _payAccountAction());
 
   Future<void> _payAccountAction() async {
+    final currency =
+        widget.customer!.currency.isNotEmpty
+            ? widget.customer!.currency
+            : (AppScope.of(context).user?.preferredCurrency ?? 'VND');
     final amount = TextEditingController(
-      text: widget.customer!.outstandingBalance.toString(),
+      text: editableMoneyText(widget.customer!.outstandingBalance, currency),
     );
     String method = 'Cash';
     final ok = await showDialog<bool>(
@@ -365,7 +369,12 @@ class _CustomerFormState extends State<_CustomerForm> with ActionGuard {
                     children: [
                       TextField(
                         controller: amount,
-                        keyboardType: TextInputType.number,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [
+                          CurrencyInputFormatter(currency: currency),
+                        ],
                         decoration: InputDecoration(
                           labelText: tr(context, 'Amount', 'Số tiền'),
                         ),
@@ -407,7 +416,7 @@ class _CustomerFormState extends State<_CustomerForm> with ActionGuard {
       try {
         await AppScope.of(context).repository.recordCustomerPayment(
           widget.customer!.id,
-          {'amount': numberOf(amount.text), 'method': method},
+          {'amount': numberOf(amount.text, currency: currency), 'method': method},
         );
         if (mounted) Navigator.pop(context, true);
       } catch (e) {

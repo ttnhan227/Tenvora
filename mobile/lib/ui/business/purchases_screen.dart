@@ -376,7 +376,10 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen>
                                 if (v != null) {
                                   description.text = v.name;
                                   unit.text = v.unit;
-                                  cost.text = v.costPrice.toString();
+                                  cost.text = editableMoneyText(
+                                    v.costPrice,
+                                    v.currency,
+                                  );
                                 }
                               }),
                         ),
@@ -416,7 +419,19 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen>
                             Expanded(
                               child: TextField(
                                 controller: cost,
-                                keyboardType: TextInputType.number,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                inputFormatters: [
+                                  CurrencyInputFormatter(
+                                    currency:
+                                        AppScope.of(context)
+                                            .user
+                                            ?.preferredCurrency ??
+                                        'VND',
+                                  ),
+                                ],
                                 decoration: InputDecoration(
                                   labelText: tr(
                                     context,
@@ -448,7 +463,10 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen>
             description: description.text.trim(),
             unit: unit.text.trim(),
             quantity: numberOf(quantity.text),
-            cost: numberOf(cost.text),
+            cost: numberOf(
+              cost.text,
+              currency: AppScope.of(context).user?.preferredCurrency ?? 'VND',
+            ),
             productId: product?.id,
           ),
         ),
@@ -487,7 +505,10 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen>
                   },
                 )
                 .toList(),
-        'paymentAmount': numberOf(_payment.text).clamp(0, total),
+        'paymentAmount': numberOf(
+          _payment.text,
+          currency: AppScope.of(context).user?.preferredCurrency ?? 'VND',
+        ).clamp(0, total),
         'paymentMethod': _method,
         'notes': _notes.text.trim(),
         if (_invoiceImage != null) 'invoiceImageDataUrl': _invoiceImage,
@@ -656,7 +677,18 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen>
                         Expanded(
                           child: TextField(
                             controller: _payment,
-                            keyboardType: TextInputType.number,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            inputFormatters: [
+                              CurrencyInputFormatter(
+                                currency:
+                                    AppScope.of(context)
+                                        .user
+                                        ?.preferredCurrency ??
+                                    'VND',
+                              ),
+                            ],
                             decoration: InputDecoration(
                               labelText: tr(
                                 context,
@@ -746,7 +778,7 @@ class _PurchaseDetailScreenState extends State<PurchaseDetailScreen>
 
   Future<void> _payAction(Purchase purchase) async {
     final amount = TextEditingController(
-      text: purchase.outstandingBalance.toString(),
+      text: editableMoneyText(purchase.outstandingBalance, purchase.currency),
     );
     String method = 'Cash';
     final ok = await showDialog<bool>(
@@ -764,7 +796,12 @@ class _PurchaseDetailScreenState extends State<PurchaseDetailScreen>
                     children: [
                       TextField(
                         controller: amount,
-                        keyboardType: TextInputType.number,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [
+                          CurrencyInputFormatter(currency: purchase.currency),
+                        ],
                         decoration: InputDecoration(
                           labelText: tr(context, 'Amount', 'Số tiền'),
                         ),
@@ -803,7 +840,7 @@ class _PurchaseDetailScreenState extends State<PurchaseDetailScreen>
       try {
         await AppScope.of(context).repository.recordPurchasePayment(
           purchase.id,
-          {'amount': numberOf(amount.text), 'method': method},
+          {'amount': numberOf(amount.text, currency: purchase.currency), 'method': method},
         );
         if (mounted) _reload();
       } catch (e) {

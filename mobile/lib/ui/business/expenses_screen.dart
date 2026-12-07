@@ -219,7 +219,10 @@ class _ExpenseFormState extends State<_ExpenseForm> with ActionGuard {
   final _form = GlobalKey<FormState>();
   late String _category = widget.expense?.category ?? 'Utilities';
   late final _amount = TextEditingController(
-    text: widget.expense?.amount.toString(),
+    text: editableMoneyText(
+      widget.expense?.amount,
+      widget.expense?.currency ?? 'VND',
+    ),
   );
   late final _description = TextEditingController(
     text: widget.expense?.description,
@@ -240,9 +243,13 @@ class _ExpenseFormState extends State<_ExpenseForm> with ActionGuard {
     if (!(_form.currentState?.validate() ?? false)) return;
     setState(() => _busy = true);
     try {
+      final currency =
+          widget.expense?.currency ??
+          AppScope.of(context).user?.preferredCurrency ??
+          'VND';
       final input = {
         'category': _category,
-        'amount': numberOf(_amount.text),
+        'amount': numberOf(_amount.text, currency: currency),
         'expenseDate': _date.toIso8601String(),
         'description': _description.text.trim(),
         if (_receipt != null) 'receiptImageDataUrl': _receipt,
@@ -345,15 +352,29 @@ class _ExpenseFormState extends State<_ExpenseForm> with ActionGuard {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _amount,
-                keyboardType: TextInputType.number,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  CurrencyInputFormatter(
+                    currency:
+                        widget.expense?.currency ??
+                        AppScope.of(context).user?.preferredCurrency ??
+                        'VND',
+                  ),
+                ],
                 decoration: InputDecoration(
                   labelText: tr(context, 'Amount', 'Số tiền'),
                 ),
-                validator:
-                    (v) =>
-                        numberOf(v ?? '') <= 0
-                            ? tr(context, 'Enter an amount', 'Nhập số tiền')
-                            : null,
+                validator: (v) {
+                  final currency =
+                      widget.expense?.currency ??
+                      AppScope.of(context).user?.preferredCurrency ??
+                      'VND';
+                  return numberOf(v ?? '', currency: currency) <= 0
+                      ? tr(context, 'Enter an amount', 'Nhập số tiền')
+                      : null;
+                },
               ),
               const SizedBox(height: 12),
               ListTile(

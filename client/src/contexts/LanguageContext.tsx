@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from "react";
 import { translationsMap, type SupportedLanguage, enTranslations } from "@/locales";
+import { formatMoney, resolveLocaleTag } from "@/lib/formatting";
 
 export type Language = SupportedLanguage;
 
@@ -49,20 +50,6 @@ function interpolate(template: string, params?: Record<string, string | number>)
   return template.replace(/\{(\w+)\}/g, (_, key) => {
     return key in params ? String(params[key]) : `{${key}}`;
   });
-}
-
-function resolveLocaleTag(lang: Language): string {
-  switch (lang) {
-    case "vi": return "vi-VN";
-    case "es": return "es-ES";
-    case "fr": return "fr-FR";
-    case "de": return "de-DE";
-    case "pt-BR": return "pt-BR";
-    case "id": return "id-ID";
-    case "en":
-    default:
-      return "en-US";
-  }
 }
 
 export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children, defaultLanguage, fixedLanguage }) => {
@@ -123,19 +110,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children, de
   }, [language]);
 
   const formatCurrency = useCallback((amount: number, currency = "VND"): string => {
-    const localeTag = resolveLocaleTag(language);
-    try {
-      if (currency === "VND") {
-        return `${Math.round(amount).toLocaleString(localeTag)} ₫`;
-      }
-      return new Intl.NumberFormat(localeTag, {
-        style: "currency",
-        currency,
-        maximumFractionDigits: 2,
-      }).format(amount);
-    } catch {
-      return `${amount.toLocaleString(localeTag)} ${currency}`;
-    }
+    return formatMoney(amount, currency, language);
   }, [language]);
 
   const formatNumber = useCallback((value: number, decimals?: number): string => {

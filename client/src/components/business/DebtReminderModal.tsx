@@ -49,7 +49,7 @@ ${storeName} is sending an account balance update as of ${todayStr}:
 
 - Current Outstanding Balance: ${businessMoney(customer.outstandingBalance, customer.currency)}
 - Unpaid Invoices:
-${unpaidSales.map((s) => `  • Invoice ${s.saleNumber} (${new Date(s.soldAt).toLocaleDateString()}): ${businessMoney(s.outstandingBalance, s.currency)}`).join("\n")}
+${unpaidSales.map((s) => `  • Invoice ${s.saleNumber} (${new Date(s.soldAt).toLocaleDateString("en-US")}): ${businessMoney(s.outstandingBalance, s.currency)}`).join("\n")}
 
 Please review and arrange payment at your earliest convenience.
 Thank you for your business!`;

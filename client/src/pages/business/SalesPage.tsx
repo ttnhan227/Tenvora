@@ -36,6 +36,8 @@ import { ReceiptModal } from "@/components/business/ReceiptModal";
 import { VoidDocumentModal } from "@/components/business/VoidDocumentModal";
 import { CreatableCombobox, ComboboxOption } from "@/components/business/CreatableCombobox";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import { formatAppDate, formatAppDateTime } from "@/lib/formatting";
 import {
   Dialog,
   DialogContent,
@@ -512,7 +514,7 @@ export default function SalesPage() {
       [
         { header: isVietnamese ? "Mã đơn bán" : "Sale Number", accessor: (s) => s.saleNumber },
         { header: isVietnamese ? "Khách hàng" : "Customer", accessor: (s) => s.customerName },
-        { header: isVietnamese ? "Thời gian" : "Sold At", accessor: (s) => new Date(s.soldAt).toLocaleString() },
+        { header: isVietnamese ? "Thời gian" : "Sold At", accessor: (s) => formatAppDateTime(s.soldAt) },
         { header: isVietnamese ? "Mặt hàng" : "Items", accessor: (s) => s.items.map((i) => `${i.productName} (${i.quantity} ${i.unit})`).join("; ") },
         { header: isVietnamese ? "Tổng tiền" : "Total Amount", accessor: (s) => s.totalAmount },
         { header: isVietnamese ? "Đã thanh toán" : "Paid Amount", accessor: (s) => s.paidAmount },
@@ -615,7 +617,7 @@ export default function SalesPage() {
                             .join(" · ")}
                         </p>
                         <p className="mt-2 text-xs text-muted-foreground">
-                          {new Date(sale.soldAt).toLocaleString()}
+                          {formatAppDateTime(sale.soldAt)}
                         </p>
                       </div>
                       <div className="sm:text-right">
@@ -687,7 +689,7 @@ export default function SalesPage() {
                               <span>
                                 {businessMoney(payment.amount, payment.currency)} ·{" "}
                                 {methodLabel(payment.method)} ·{" "}
-                                {new Date(payment.paidAt).toLocaleDateString()}
+                                {formatAppDate(payment.paidAt)}
                               </span>
                               {payment.isReversed ? (
                                 <span className="no-underline rounded bg-destructive/20 px-1 py-0.5 text-[10px] font-semibold text-destructive">
@@ -942,17 +944,16 @@ export default function SalesPage() {
                       <Label htmlFor={`sale-item-price-${index}`} className="text-xs font-medium text-muted-foreground">
                         {isVietnamese ? "Đơn giá" : "Unit price"}
                       </Label>
-                      <Input
+                      <CurrencyInput
                         id={`sale-item-price-${index}`}
                         aria-label={isVietnamese ? "Đơn giá" : "Unit price"}
-                        type="number"
+                        currency={product?.currency ?? currency}
+                        allowEmptyZero={false}
                         min="0"
                         step="0.0001"
                         value={item.unitPrice}
-                        onChange={(e) =>
-                          updateItem(index, {
-                            unitPrice: Number(e.target.value),
-                          })
+                        onValueChange={(unitPrice) =>
+                          updateItem(index, { unitPrice })
                         }
                       />
                     </div>
@@ -1022,14 +1023,14 @@ export default function SalesPage() {
             {paymentChoice === "partial" && <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="initial-payment">{isVietnamese ? "Khách đã trả bao nhiêu?" : "How much did they pay?"}</Label>
-                <Input
+                <CurrencyInput
                   id="initial-payment"
-                  type="number"
+                  currency={currency}
                   min="0"
                   max={total}
                   step="0.0001"
                   value={paymentAmount}
-                  onChange={(e) => setPaymentAmount(Number(e.target.value))}
+                  onValueChange={setPaymentAmount}
                 />
                 <p className="text-xs text-muted-foreground">
                   {isVietnamese ? "Khách còn nợ:" : "They will still owe:"}{" "}
@@ -1221,16 +1222,16 @@ export default function SalesPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="payment-amount">{isVietnamese ? "Số tiền" : "Amount"} *</Label>
-                <Input
+                <CurrencyInput
                   id="payment-amount"
                   autoFocus
                   required
-                  type="number"
+                  currency={payingSale.currency}
                   min="0.0001"
                   max={payingSale.outstandingBalance}
                   step="0.0001"
                   value={laterPayment}
-                  onChange={(e) => setLaterPayment(Number(e.target.value))}
+                  onValueChange={setLaterPayment}
                 />
               </div>
               <div className="space-y-2">

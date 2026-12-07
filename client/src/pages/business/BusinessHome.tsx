@@ -21,6 +21,7 @@ import {
   Camera,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatAppDate } from "@/lib/formatting";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { EmptyState, LoadingState, MoneyCard, PageHeader } from "@/components/business/BusinessUI";
 import { GettingStartedGuide } from "@/components/business/GettingStartedGuide";
@@ -561,7 +562,7 @@ function capitalize(value?: string) {
 
 function friendlyDate(value: string) {
   const date = new Date(value);
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return formatAppDate(date, { month: "short", day: "numeric" });
 }
 
 function friendlyType(type: string, isVietnamese: boolean) {

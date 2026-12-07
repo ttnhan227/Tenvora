@@ -928,7 +928,7 @@ export function exportReportCsv(data: BusinessReportData, filename?: string): vo
     `"${isVietnamese ? "BÁO CÁO KINH DOANH TENVORA" : "TENVORA BUSINESS STATEMENT"}"`,
     `"${isVietnamese ? "Cửa hàng" : "Store"}","${data.companyName.replace(/"/g, '""')}"`,
     `"${isVietnamese ? "Kỳ báo cáo" : "Period"}","${data.periodLabel.replace(/"/g, '""')}"`,
-    `"${isVietnamese ? "Ngày tạo" : "Generated"}","${new Date().toLocaleDateString()}"`,
+    `"${isVietnamese ? "Ngày tạo" : "Generated"}","${new Date().toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")}"`,
     `"${isVietnamese ? "Đơn vị tiền tệ" : "Currency"}","${currency}"`,
     "",
     `"=== ${isVietnamese ? "TỔNG QUAN TÀI CHÍNH" : "FINANCIAL SUMMARY"} ==="`,

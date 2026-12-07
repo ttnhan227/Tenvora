@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { formatAppDate } from "@/lib/formatting";
 import { useToast } from "@/hooks/use-toast";
 import {
   captureService,
@@ -259,7 +260,7 @@ export function ReviewQueueModal({
 
                           <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
                             <span>
-                              {item.draft.date ? new Date(item.draft.date).toLocaleDateString() : new Date().toLocaleDateString()}
+                              {item.draft.date ? formatAppDate(item.draft.date) : formatAppDate(new Date())}
                             </span>
                             {item.draft.lineItems.length > 0 && (
                               <span>• {item.draft.lineItems.length} {t("capture.items", undefined, "items")}</span>

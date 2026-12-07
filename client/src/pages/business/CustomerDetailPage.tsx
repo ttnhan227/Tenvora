@@ -11,6 +11,8 @@ import { DebtReminderModal } from "@/components/business/DebtReminderModal";
 import { CustomerStatementModal } from "@/components/business/CustomerStatementModal";
 import { PaymentReversalModal } from "@/components/business/PaymentReversalModal";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import { formatAppDate, formatAppDateTime } from "@/lib/formatting";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -316,7 +318,7 @@ export default function CustomerDetailPage() {
                       <p className="mt-3 font-bold">
                         {entry.items.map((item) => `${item.quantity} ${item.unit} ${item.productName}`).join(" · ")}
                       </p>
-                      <p className="mt-2 text-sm text-muted-foreground">{new Date(entry.soldAt).toLocaleString()}</p>
+                      <p className="mt-2 text-sm text-muted-foreground">{formatAppDateTime(entry.soldAt)}</p>
                     </div>
                     <div className="sm:text-right">
                       <p className="tabular-nums text-xl font-bold">{businessMoney(entry.totalAmount, entry.currency)}</p>
@@ -345,7 +347,7 @@ export default function CustomerDetailPage() {
                         {entry.payments.map((item) => (
                           <div key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                             <span className={`text-muted-foreground ${item.isReversed ? "line-through text-destructive/70" : ""}`}>
-                              {new Date(item.paidAt).toLocaleDateString()} · {methodLabel(item.method)}
+                              {formatAppDate(item.paidAt)} · {methodLabel(item.method)}
                               {item.reference && ` · Ref: ${item.reference}`}
                             </span>
                             <div className="flex items-center gap-2">
@@ -420,16 +422,16 @@ export default function CustomerDetailPage() {
                 <Label htmlFor="customer-payment">
                   {isVietnamese ? "Khách đã trả bao nhiêu?" : "How much did they pay?"} *
                 </Label>
-                <Input
+                <CurrencyInput
                   id="customer-payment"
                   autoFocus
                   required
-                  type="number"
+                  currency={sale.currency}
                   min="0.0001"
                   max={sale.outstandingBalance}
                   step="any"
-                  value={amount === 0 ? "" : amount}
-                  onChange={(e) => setAmount(e.target.value === "" ? 0 : Number(e.target.value))}
+                  value={amount}
+                  onValueChange={setAmount}
                 />
               </div>
               <div className="space-y-2">
@@ -500,16 +502,16 @@ export default function CustomerDetailPage() {
               <Label htmlFor="account-payment-amount">
                 {isVietnamese ? "Số tiền khách trả" : "Payment amount"} *
               </Label>
-              <Input
+              <CurrencyInput
                 id="account-payment-amount"
                 autoFocus
                 required
-                type="number"
+                currency={customer.currency}
                 min="0.0001"
                 max={customer.outstandingBalance}
                 step="any"
-                value={accountAmount === 0 ? "" : accountAmount}
-                onChange={(e) => setAccountAmount(e.target.value === "" ? 0 : Number(e.target.value))}
+                value={accountAmount}
+                onValueChange={setAccountAmount}
               />
             </div>
 

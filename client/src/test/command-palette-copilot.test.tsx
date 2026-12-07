@@ -226,7 +226,7 @@ describe("Phase 4: Everywhere Access (Command Bar & AI Copilot)", () => {
         expect(screen.getAllByText("Nguyen Van An").length).toBeGreaterThan(0);
       }, { timeout: 3000 });
       expect(screen.getByText(/0901234567/)).toBeInTheDocument();
-      expect(screen.getByText(/1,500,000/)).toBeInTheDocument();
+      expect(screen.getByText(/1\.500\.000/)).toBeInTheDocument();
 
       // Product section
       expect(screen.getByText("Arabica Premium 1kg")).toBeInTheDocument();

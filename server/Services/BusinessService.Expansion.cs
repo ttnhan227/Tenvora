@@ -141,8 +141,9 @@ public sealed partial class BusinessService
         var dayStart = purchasedAt.Date;
         var next = await db.Purchases.CountAsync(p => p.TenantId == tenantId && p.PurchasedAt >= dayStart && p.PurchasedAt < dayStart.AddDays(1)) + 1;
         var dueDate = request.DueDate ?? (supplier.PaymentTermsDays.HasValue ? purchasedAt.AddDays(supplier.PaymentTermsDays.Value) : (DateTime?)null);
+        var currency = await Currency(tenantId);
         var purchase = new Purchase { Id = Guid.NewGuid(), TenantId = tenantId, SupplierId = supplier.Id,
-            PurchaseNumber = $"PUR-{purchasedAt:yyyyMMdd}-{next:D4}", Currency = await Currency(tenantId), Status = PurchaseStatuses.Posted,
+            PurchaseNumber = $"PUR-{purchasedAt:yyyyMMdd}-{next:D4}", Currency = currency, Status = PurchaseStatuses.Posted,
             Notes = Clean(request.Notes), InvoiceImageDataUrl = invoiceImage, IdempotencyKey = idempotencyKey, RequestHash = requestHash,
             DueDate = dueDate,
             PurchasedAt = purchasedAt, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow, Supplier = supplier };
@@ -150,31 +151,36 @@ public sealed partial class BusinessService
         {
             if (string.IsNullOrWhiteSpace(requested.Description) || string.IsNullOrWhiteSpace(requested.Unit))
                 return ApiResult<PurchaseDto>.Fail("Every purchase line needs a description and unit.");
-            if (requested.Quantity <= 0 || requested.UnitCost < 0 || Scale(requested.Quantity) > 4 || Scale(requested.UnitCost) > 4)
-                return ApiResult<PurchaseDto>.Fail("Purchase quantities must be positive and costs non-negative, with at most four decimal places.");
+            if (requested.Quantity <= 0 || requested.UnitCost < 0 || Scale(requested.Quantity) > 4 || !HasValidMonetaryScale(requested.UnitCost, currency))
+                return ApiResult<PurchaseDto>.Fail(IsZeroDecimalCurrency(currency)
+                    ? "Purchase quantities must be positive and unit costs must be non-negative whole VND amounts."
+                    : "Purchase quantities must be positive and costs non-negative, with at most four decimal places.");
+            var roundedUnitCost = RoundMoney(requested.UnitCost, currency);
             if (requested.ProductId.HasValue && products.TryGetValue(requested.ProductId.Value, out var prod))
             {
                 if (prod.TrackInventory)
                 {
                     prod.StockQuantity = Money(prod.StockQuantity + requested.Quantity);
                 }
-                if (requested.UnitCost > 0)
+                if (roundedUnitCost > 0)
                 {
-                    prod.CostPrice = Money(requested.UnitCost);
+                    prod.CostPrice = roundedUnitCost;
                 }
                 prod.UpdatedAt = DateTime.UtcNow;
             }
             purchase.Items.Add(new PurchaseItem { Id = Guid.NewGuid(), TenantId = tenantId, PurchaseId = purchase.Id,
                 ProductId = requested.ProductId, Product = requested.ProductId.HasValue ? products[requested.ProductId.Value] : null,
                 Description = requested.Description.Trim(), Unit = requested.Unit.Trim(), Quantity = requested.Quantity,
-                UnitCost = Money(requested.UnitCost), LineTotal = Money(requested.Quantity * requested.UnitCost) });
+                UnitCost = roundedUnitCost, LineTotal = RoundMoney(requested.Quantity * roundedUnitCost, currency) });
         }
-        purchase.TotalAmount = Money(purchase.Items.Sum(i => i.LineTotal));
+        purchase.TotalAmount = RoundMoney(purchase.Items.Sum(i => i.LineTotal), currency);
         if (purchase.TotalAmount <= 0) return ApiResult<PurchaseDto>.Fail("Purchase total must be greater than zero.");
-        if (request.PaymentAmount < 0 || request.PaymentAmount > purchase.TotalAmount || Scale(request.PaymentAmount) > 4)
-            return ApiResult<PurchaseDto>.Fail("Initial payment cannot be negative or exceed the purchase total.");
+        if (request.PaymentAmount < 0 || request.PaymentAmount > purchase.TotalAmount || !HasValidMonetaryScale(request.PaymentAmount, currency))
+            return ApiResult<PurchaseDto>.Fail(IsZeroDecimalCurrency(currency)
+                ? "Initial payment cannot be negative, must be a whole VND amount, and cannot exceed the purchase total."
+                : "Initial payment cannot be negative or exceed the purchase total.");
         if (request.PaymentAmount > 0) purchase.Payments.Add(new PurchasePayment { Id = Guid.NewGuid(), TenantId = tenantId,
-            PurchaseId = purchase.Id, SupplierId = supplier.Id, Amount = Money(request.PaymentAmount), Currency = purchase.Currency,
+            PurchaseId = purchase.Id, SupplierId = supplier.Id, Amount = RoundMoney(request.PaymentAmount, currency), Currency = purchase.Currency,
             Method = NormalizeMethod(request.PaymentMethod), IdempotencyKey = $"{purchase.Id:N}:initial", RequestHash = requestHash,
             PaidAt = purchasedAt, CreatedAt = DateTime.UtcNow, Supplier = supplier });
         db.Purchases.Add(purchase);
@@ -201,11 +207,13 @@ public sealed partial class BusinessService
         if (purchase == null) return ApiResult<PurchaseDto>.Fail("Purchase not found.");
         if (purchase.Status != PurchaseStatuses.Posted) return ApiResult<PurchaseDto>.Fail("This purchase cannot receive payments.");
         var activePayments = purchase.Payments.Where(p => !p.IsReversed).ToList();
-        var remaining = Money(purchase.TotalAmount - activePayments.Sum(p => p.Amount));
-        if (request.Amount <= 0 || request.Amount > remaining || Scale(request.Amount) > 4)
-            return ApiResult<PurchaseDto>.Fail("Payment must be positive, may have at most four decimal places, and cannot exceed the outstanding balance.");
+        var remaining = RoundMoney(purchase.TotalAmount - activePayments.Sum(p => p.Amount), purchase.Currency);
+        if (request.Amount <= 0 || request.Amount > remaining || !HasValidMonetaryScale(request.Amount, purchase.Currency))
+            return ApiResult<PurchaseDto>.Fail(IsZeroDecimalCurrency(purchase.Currency)
+                ? "Payment must be a positive whole VND amount and cannot exceed the outstanding balance."
+                : "Payment must be positive, may have at most four decimal places, and cannot exceed the outstanding balance.");
         var payment = new PurchasePayment { Id = Guid.NewGuid(), TenantId = tenantId, PurchaseId = purchase.Id,
-            SupplierId = purchase.SupplierId, Amount = Money(request.Amount), Currency = purchase.Currency,
+            SupplierId = purchase.SupplierId, Amount = RoundMoney(request.Amount, purchase.Currency), Currency = purchase.Currency,
             Method = NormalizeMethod(request.Method), Reference = Clean(request.Reference), Notes = Clean(request.Notes),
             IdempotencyKey = idempotencyKey, RequestHash = requestHash, PaidAt = Utc(request.PaidAt ?? DateTime.UtcNow),
             CreatedAt = DateTime.UtcNow, Supplier = purchase.Supplier };
@@ -315,7 +323,11 @@ public sealed partial class BusinessService
         if (keyError != null) return ApiResult<BusinessExpenseDto>.Fail(keyError);
         var category = request.Category?.Trim();
         if (string.IsNullOrWhiteSpace(category)) return ApiResult<BusinessExpenseDto>.Fail("Expense category is required.");
-        if (request.Amount <= 0 || Scale(request.Amount) > 4) return ApiResult<BusinessExpenseDto>.Fail("Expense amount must be positive with at most four decimal places.");
+        var currency = await Currency(tenantId);
+        if (request.Amount <= 0 || !HasValidMonetaryScale(request.Amount, currency))
+            return ApiResult<BusinessExpenseDto>.Fail(IsZeroDecimalCurrency(currency)
+                ? "Expense amount must be a positive whole VND amount."
+                : "Expense amount must be positive with at most four decimal places.");
         var receiptImage = NormalizeImageUrl(request.ReceiptImageDataUrl, tenantId, out var receiptImageError);
         if (receiptImageError != null) return ApiResult<BusinessExpenseDto>.Fail(receiptImageError);
         var hash = Hash(request);
@@ -330,7 +342,7 @@ public sealed partial class BusinessService
         var date = Utc(request.ExpenseDate ?? DateTime.UtcNow);
         if (date > DateTime.UtcNow.AddDays(1)) return ApiResult<BusinessExpenseDto>.Fail("Expense date cannot be in the future.");
         var expense = new BusinessExpense { Id = Guid.NewGuid(), TenantId = tenantId, Category = category,
-            Amount = Money(request.Amount), Currency = await Currency(tenantId), Description = Clean(request.Description), ReceiptImageDataUrl = receiptImage,
+            Amount = RoundMoney(request.Amount, currency), Currency = currency, Description = Clean(request.Description), ReceiptImageDataUrl = receiptImage,
             IdempotencyKey = idempotencyKey, RequestHash = hash, ExpenseDate = date, CreatedAt = DateTime.UtcNow };
         db.BusinessExpenses.Add(expense); await db.SaveChangesAsync();
         if (write != null) await write.CommitAsync();
@@ -348,11 +360,15 @@ public sealed partial class BusinessService
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
         var expense = await db.BusinessExpenses.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == expenseId);
         if (expense == null) return ApiResult<BusinessExpenseDto>.Fail("Expense not found.");
+        if (!HasValidMonetaryScale(request.Amount, expense.Currency))
+            return ApiResult<BusinessExpenseDto>.Fail(IsZeroDecimalCurrency(expense.Currency)
+                ? "Expense amount must be a positive whole VND amount."
+                : "Expense amount must be positive with at most four decimal places.");
         var date = Utc(request.ExpenseDate ?? expense.ExpenseDate);
         if (date > DateTime.UtcNow.AddDays(1)) return ApiResult<BusinessExpenseDto>.Fail("Expense date cannot be in the future.");
 
         expense.Category = category;
-        expense.Amount = Money(request.Amount);
+        expense.Amount = RoundMoney(request.Amount, expense.Currency);
         expense.Description = Clean(request.Description);
         if (request.RemoveReceiptImage) expense.ReceiptImageDataUrl = null;
         else if (receiptImage != null) expense.ReceiptImageDataUrl = receiptImage;
@@ -857,13 +873,17 @@ public sealed partial class BusinessService
             return ApiResult<RecurringExpenseTemplateDto>.Fail("Frequency must be daily, weekly, monthly, quarterly, or yearly.");
 
         var currency = !string.IsNullOrWhiteSpace(request.Currency) ? request.Currency.Trim().ToUpperInvariant() : await Currency(tenantId);
+        if (!HasValidMonetaryScale(request.Amount, currency))
+            return ApiResult<RecurringExpenseTemplateDto>.Fail(IsZeroDecimalCurrency(currency)
+                ? "Amount must be a positive whole VND amount."
+                : "Amount may have at most four decimal places.");
 
         var template = new RecurringExpenseTemplate
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             Category = request.Category.Trim(),
-            Amount = Money(request.Amount),
+            Amount = RoundMoney(request.Amount, currency),
             Currency = currency,
             Description = Clean(request.Description),
             Frequency = frequency,
@@ -887,9 +907,11 @@ public sealed partial class BusinessService
 
         if (request.Amount.HasValue)
         {
-            if (request.Amount.Value <= 0)
-                return ApiResult<RecurringExpenseTemplateDto>.Fail("Amount must be greater than zero.");
-            template.Amount = Money(request.Amount.Value);
+            if (request.Amount.Value <= 0 || !HasValidMonetaryScale(request.Amount.Value, template.Currency))
+                return ApiResult<RecurringExpenseTemplateDto>.Fail(IsZeroDecimalCurrency(template.Currency)
+                    ? "Amount must be a positive whole VND amount."
+                    : "Amount must be greater than zero.");
+            template.Amount = RoundMoney(request.Amount.Value, template.Currency);
         }
 
         if (!string.IsNullOrWhiteSpace(request.Category))

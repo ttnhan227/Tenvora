@@ -10,6 +10,8 @@ import { SafeDeleteDialog } from "@/components/business/SafeDeleteDialog";
 import { RecordImageField } from "@/components/business/RecordImageField";
 import { resolveRecordMediaUrl } from "@/lib/imageUpload";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import { formatAppDate } from "@/lib/formatting";
 import {
   Dialog,
   DialogContent,
@@ -303,7 +305,7 @@ export default function BusinessExpensesPage() {
                 return (
                 <div key={e.id} className="grid gap-3 rounded-2xl p-4 transition-colors hover:bg-muted/25 sm:grid-cols-[92px_minmax(0,1fr)_auto] sm:items-center">
                   <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                    {new Date(e.expenseDate).toLocaleDateString(undefined, { day: "2-digit", month: "short" })}
+                    {formatAppDate(e.expenseDate, { day: "2-digit", month: "short" })}
                     <span className="mt-1 block text-[10px] font-medium tracking-normal opacity-70">{new Date(e.expenseDate).getFullYear()}</span>
                   </div>
                   <div className="min-w-0 border-l-2 border-rose-500/25 pl-4">
@@ -409,16 +411,14 @@ export default function BusinessExpensesPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="expense-amount">{isVietnamese ? "Số tiền" : "Amount"} *</Label>
-                <Input
+                <CurrencyInput
                   id="expense-amount"
-                  type="number"
+                  currency={editing?.currency ?? currency}
                   required
                   min="0.0001"
                   step="any"
-                  value={form.amount === 0 ? "" : form.amount}
-                  onChange={(e) =>
-                    setForm({ ...form, amount: e.target.value === "" ? 0 : Number(e.target.value) })
-                  }
+                  value={form.amount}
+                  onValueChange={(amount) => setForm({ ...form, amount })}
                 />
               </div>
               <div className="space-y-2">

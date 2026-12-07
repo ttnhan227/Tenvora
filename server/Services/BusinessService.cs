@@ -122,9 +122,13 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
 
     public async Task<ApiResult<ProductDto>> CreateProductAsync(Guid tenantId, CreateProductRequest request)
     {
-        var validation = ValidateProduct(request.Name, request.Unit, request.DefaultPrice);
+        var currency = await Currency(tenantId);
+        var validation = ValidateProduct(request.Name, request.Unit, request.DefaultPrice, currency);
         if (validation != null) return ApiResult<ProductDto>.Fail(validation);
-        if (request.CostPrice < 0 || Scale(request.CostPrice) > 4) return ApiResult<ProductDto>.Fail("Cost price cannot be negative.");
+        if (request.CostPrice < 0 || !HasValidMonetaryScale(request.CostPrice, currency))
+            return ApiResult<ProductDto>.Fail(IsZeroDecimalCurrency(currency)
+                ? "Cost price cannot be negative and must be a whole VND amount."
+                : "Cost price cannot be negative.");
         if (request.StockQuantity < 0 || Scale(request.StockQuantity) > 4) return ApiResult<ProductDto>.Fail("Stock quantity cannot be negative.");
         if (request.MinStockLevel.HasValue && (request.MinStockLevel.Value < 0 || Scale(request.MinStockLevel.Value) > 4)) return ApiResult<ProductDto>.Fail("Minimum stock level cannot be negative.");
         var image = NormalizeImageUrl(request.ImageDataUrl, tenantId, out var imageError);
@@ -136,9 +140,9 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
         var product = new Product
         {
             Id = Guid.NewGuid(), TenantId = tenantId, Name = request.Name.Trim(), Sku = sku, Unit = request.Unit.Trim(),
-            DefaultPrice = Money(request.DefaultPrice), CostPrice = Money(request.CostPrice),
+            DefaultPrice = RoundMoney(request.DefaultPrice, currency), CostPrice = RoundMoney(request.CostPrice, currency),
             StockQuantity = Money(request.StockQuantity), MinStockLevel = request.MinStockLevel.HasValue ? Money(request.MinStockLevel.Value) : null,
-            Currency = await Currency(tenantId), Notes = Clean(request.Notes), ImageDataUrl = image,
+            Currency = currency, Notes = Clean(request.Notes), ImageDataUrl = image,
             IsActive = true, TrackInventory = trackInventory,
             CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
         };
@@ -151,9 +155,12 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
     {
         var product = await db.Products.FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Id == productId);
         if (product == null) return ApiResult<ProductDto>.Fail("Product not found.");
-        var validation = ValidateProduct(request.Name, request.Unit, request.DefaultPrice);
+        var validation = ValidateProduct(request.Name, request.Unit, request.DefaultPrice, product.Currency);
         if (validation != null) return ApiResult<ProductDto>.Fail(validation);
-        if (request.CostPrice.HasValue && (request.CostPrice.Value < 0 || Scale(request.CostPrice.Value) > 4)) return ApiResult<ProductDto>.Fail("Cost price cannot be negative.");
+        if (request.CostPrice.HasValue && (request.CostPrice.Value < 0 || !HasValidMonetaryScale(request.CostPrice.Value, product.Currency)))
+            return ApiResult<ProductDto>.Fail(IsZeroDecimalCurrency(product.Currency)
+                ? "Cost price cannot be negative and must be a whole VND amount."
+                : "Cost price cannot be negative.");
         if (request.MinStockLevel.HasValue && (request.MinStockLevel.Value < 0 || Scale(request.MinStockLevel.Value) > 4)) return ApiResult<ProductDto>.Fail("Minimum stock level cannot be negative.");
         var image = NormalizeImageUrl(request.ImageDataUrl, tenantId, out var imageError);
         if (imageError != null) return ApiResult<ProductDto>.Fail(imageError);
@@ -163,8 +170,8 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
         product.Name = request.Name.Trim();
         product.Sku = sku;
         product.Unit = request.Unit.Trim();
-        product.DefaultPrice = Money(request.DefaultPrice);
-        if (request.CostPrice.HasValue) product.CostPrice = Money(request.CostPrice.Value);
+        product.DefaultPrice = RoundMoney(request.DefaultPrice, product.Currency);
+        if (request.CostPrice.HasValue) product.CostPrice = RoundMoney(request.CostPrice.Value, product.Currency);
         // Direct stock mutation is prohibited; all adjustments are recorded via CreateStockAdjustmentAsync.
         product.MinStockLevel = request.MinStockLevel.HasValue ? Money(request.MinStockLevel.Value) : null;
         product.IsActive = request.IsActive;
@@ -281,26 +288,31 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
                 product.UpdatedAt = DateTime.UtcNow;
             }
             var unitPrice = requested.UnitPrice ?? product.DefaultPrice;
-            if (unitPrice < 0 || Scale(unitPrice) > 4)
-                return ApiResult<SaleSummaryDto>.Fail("Unit price cannot be negative and may have at most four decimal places.");
-            var total = Money(requested.Quantity * unitPrice);
+            if (unitPrice < 0 || !HasValidMonetaryScale(unitPrice, currency))
+                return ApiResult<SaleSummaryDto>.Fail(IsZeroDecimalCurrency(currency)
+                    ? "Unit price cannot be negative and must be a whole VND amount."
+                    : "Unit price cannot be negative and may have at most four decimal places.");
+            var roundedUnitPrice = RoundMoney(unitPrice, currency);
+            var total = RoundMoney(requested.Quantity * roundedUnitPrice, currency);
             sale.Items.Add(new SaleItem
             {
                 Id = Guid.NewGuid(), TenantId = tenantId, SaleId = sale.Id, ProductId = product.Id,
                 ProductName = product.Name, Unit = product.Unit, Quantity = requested.Quantity,
-                UnitPrice = unitPrice, UnitCost = product.CostPrice, LineTotal = total, Product = product
+                UnitPrice = roundedUnitPrice, UnitCost = RoundMoney(product.CostPrice, currency), LineTotal = total, Product = product
             });
         }
-        sale.TotalAmount = Money(sale.Items.Sum(i => i.LineTotal));
+        sale.TotalAmount = RoundMoney(sale.Items.Sum(i => i.LineTotal), currency);
         if (sale.TotalAmount <= 0) return ApiResult<SaleSummaryDto>.Fail("Sale total must be greater than zero.");
-        if (request.PaymentAmount < 0 || request.PaymentAmount > sale.TotalAmount || Scale(request.PaymentAmount) > 4)
-            return ApiResult<SaleSummaryDto>.Fail("Initial payment cannot be negative or exceed the sale total.");
+        if (request.PaymentAmount < 0 || request.PaymentAmount > sale.TotalAmount || !HasValidMonetaryScale(request.PaymentAmount, currency))
+            return ApiResult<SaleSummaryDto>.Fail(IsZeroDecimalCurrency(currency)
+                ? "Initial payment cannot be negative, must be a whole VND amount, and cannot exceed the sale total."
+                : "Initial payment cannot be negative or exceed the sale total.");
         if (request.PaymentAmount > 0)
         {
             sale.Payments.Add(new Payment
             {
                 Id = Guid.NewGuid(), TenantId = tenantId, SaleId = sale.Id, CustomerId = customer.Id,
-                Amount = Money(request.PaymentAmount), Currency = currency, Method = NormalizeMethod(request.PaymentMethod),
+                Amount = RoundMoney(request.PaymentAmount, currency), Currency = currency, Method = NormalizeMethod(request.PaymentMethod),
                 IdempotencyKey = $"{sale.Id:N}:initial", RequestHash = requestHash,
                 PaidAt = soldAt, CreatedAt = DateTime.UtcNow, Customer = customer
             });
@@ -352,14 +364,16 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
         var sale = await FindSale(tenantId, saleId, false);
         if (sale == null) return ApiResult<SaleSummaryDto>.Fail("Sale not found.");
         if (sale.Status != SaleStatuses.Posted) return ApiResult<SaleSummaryDto>.Fail("This sale cannot receive payments.");
-        var paid = Money(sale.Payments.Where(p => !p.IsReversed).Sum(p => p.Amount));
-        var remaining = Money(sale.TotalAmount - paid);
-        if (request.Amount <= 0 || request.Amount > remaining || Scale(request.Amount) > 4)
-            return ApiResult<SaleSummaryDto>.Fail("Payment must be positive, may have at most four decimal places, and cannot exceed the outstanding balance.");
+        var paid = RoundMoney(sale.Payments.Where(p => !p.IsReversed).Sum(p => p.Amount), sale.Currency);
+        var remaining = RoundMoney(sale.TotalAmount - paid, sale.Currency);
+        if (request.Amount <= 0 || request.Amount > remaining || !HasValidMonetaryScale(request.Amount, sale.Currency))
+            return ApiResult<SaleSummaryDto>.Fail(IsZeroDecimalCurrency(sale.Currency)
+                ? "Payment must be a positive whole VND amount and cannot exceed the outstanding balance."
+                : "Payment must be positive, may have at most four decimal places, and cannot exceed the outstanding balance.");
         var payment = new Payment
         {
             Id = Guid.NewGuid(), TenantId = tenantId, SaleId = sale.Id, CustomerId = sale.CustomerId,
-            Amount = Money(request.Amount), Currency = sale.Currency, Method = NormalizeMethod(request.Method),
+            Amount = RoundMoney(request.Amount, sale.Currency), Currency = sale.Currency, Method = NormalizeMethod(request.Method),
             Reference = Clean(request.Reference), Notes = Clean(request.Notes), IdempotencyKey = idempotencyKey,
             RequestHash = requestHash, PaidAt = Utc(request.PaidAt ?? DateTime.UtcNow), CreatedAt = DateTime.UtcNow,
             Customer = sale.Customer
@@ -617,11 +631,14 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
                 p.IsReversed, p.ReversedAt, p.ReversalReason)).ToList());
     }
 
-    private static string? ValidateProduct(string name, string unit, decimal price)
+    private static string? ValidateProduct(string name, string unit, decimal price, string currency)
     {
         if (string.IsNullOrWhiteSpace(name)) return "Product name is required.";
         if (string.IsNullOrWhiteSpace(unit)) return "Unit is required.";
-        if (price < 0 || Scale(price) > 4) return "Default price cannot be negative and may have at most four decimal places.";
+        if (price < 0 || !HasValidMonetaryScale(price, currency))
+            return IsZeroDecimalCurrency(currency)
+                ? "Default price cannot be negative and must be a whole VND amount."
+                : "Default price cannot be negative and may have at most four decimal places.";
         return null;
     }
 
@@ -632,6 +649,12 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     private static DateTime Utc(DateTime value) => value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
     private static decimal Money(decimal value) => decimal.Round(value, 4, MidpointRounding.AwayFromZero);
+    internal static bool IsZeroDecimalCurrency(string? currency) =>
+        string.Equals(currency?.Trim(), "VND", StringComparison.OrdinalIgnoreCase);
+    internal static bool HasValidMonetaryScale(decimal value, string? currency) =>
+        IsZeroDecimalCurrency(currency) ? decimal.Truncate(value) == value : Scale(value) <= 4;
+    internal static decimal RoundMoney(decimal value, string? currency) =>
+        decimal.Round(value, IsZeroDecimalCurrency(currency) ? 0 : 4, MidpointRounding.AwayFromZero);
     private static int Scale(decimal value) => (decimal.GetBits(value)[3] >> 16) & 0x7F;
     private static string Hash<T>(T value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value))));
 }

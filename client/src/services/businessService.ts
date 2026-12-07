@@ -2,6 +2,7 @@ import { financialWrite } from "@/lib/financialWrite";
 import { ensureUploadedImageUrl } from "@/lib/imageUpload";
 import apiClient from "./apiClient";
 import { getApiErrorMessage } from "@/lib/apiErrors";
+import { formatMoney } from "@/lib/formatting";
 
 export interface PagedResult<T> {
   items: T[];
@@ -640,11 +641,7 @@ export const convertCurrency = (
 };
 
 export const businessMoney = (amount: number = 0, currency: string = "VND") =>
-  new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: currency || "VND",
-    maximumFractionDigits: currency === "VND" ? 0 : 2,
-  }).format(amount || 0);
+  formatMoney(amount, currency);
 
 export function apiError(error: unknown, fallback: string) {
   return getApiErrorMessage(error, fallback);

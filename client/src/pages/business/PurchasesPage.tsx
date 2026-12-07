@@ -26,6 +26,8 @@ import { VoidDocumentModal } from "@/components/business/VoidDocumentModal";
 import { exportToCsv } from "@/lib/csvExport";
 import { resolveRecordMediaUrl } from "@/lib/imageUpload";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import { formatAppDate, formatAppDateTime } from "@/lib/formatting";
 import {
   Dialog,
   DialogContent,
@@ -182,7 +184,7 @@ export default function PurchasesPage() {
       [
         { header: isVietnamese ? "Mã nhập hàng" : "Purchase Number", accessor: (p) => p.purchaseNumber },
         { header: isVietnamese ? "Nhà cung cấp" : "Supplier", accessor: (p) => p.supplierName },
-        { header: isVietnamese ? "Thời gian" : "Purchased At", accessor: (p) => new Date(p.purchasedAt).toLocaleString() },
+        { header: isVietnamese ? "Thời gian" : "Purchased At", accessor: (p) => formatAppDateTime(p.purchasedAt) },
         { header: isVietnamese ? "Mặt hàng" : "Items", accessor: (p) => p.items.map((i) => `${i.description} (${i.quantity} ${i.unit})`).join("; ") },
         { header: isVietnamese ? "Tổng tiền" : "Total Amount", accessor: (p) => p.totalAmount },
         { header: isVietnamese ? "Đã trả" : "Paid Amount", accessor: (p) => p.paidAmount },
@@ -283,7 +285,7 @@ export default function PurchasesPage() {
                             .join(" · ")}
                         </p>
                         <p className="mt-2 text-xs text-muted-foreground">
-                          {new Date(p.purchasedAt).toLocaleString()}
+                          {formatAppDateTime(p.purchasedAt)}
                         </p>
                         </div>
                       </div>
@@ -345,7 +347,7 @@ export default function PurchasesPage() {
                               <span>
                                 {businessMoney(payment.amount, payment.currency)} ·{" "}
                                 {methodLabel(payment.method)} ·{" "}
-                                {new Date(payment.paidAt).toLocaleDateString()}
+                                {formatAppDate(payment.paidAt)}
                               </span>
                               {payment.isReversed ? (
                                 <span className="no-underline rounded bg-destructive/20 px-1 py-0.5 text-[10px] font-semibold text-destructive">
@@ -555,14 +557,14 @@ export default function PurchasesPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="purchase-paid">{isVietnamese ? "Trả ngay" : "Paid now"}</Label>
-                <Input
+                <CurrencyInput
                   id="purchase-paid"
-                  type="number"
+                  currency={currency}
                   min="0"
                   max={total}
                   step="any"
-                  value={paymentAmount === 0 ? "" : paymentAmount}
-                  onChange={(e) => setPaymentAmount(e.target.value === "" ? 0 : Number(e.target.value))}
+                  value={paymentAmount}
+                  onValueChange={setPaymentAmount}
                 />
               </div>
               <div className="space-y-2">
@@ -634,15 +636,15 @@ export default function PurchasesPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="supplier-payment">{isVietnamese ? "Số tiền" : "Amount"} *</Label>
-                <Input
+                <CurrencyInput
                   id="supplier-payment"
-                  type="number"
+                  currency={paying.currency}
                   required
                   min=".0001"
                   max={paying.outstandingBalance}
                   step="any"
-                  value={payAmount === 0 ? "" : payAmount}
-                  onChange={(e) => setPayAmount(e.target.value === "" ? 0 : Number(e.target.value))}
+                  value={payAmount}
+                  onValueChange={setPayAmount}
                 />
               </div>
               <DialogFooter>

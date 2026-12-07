@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../state/app_controller.dart';
@@ -10,11 +11,33 @@ import '../localization/languages.dart';
 String tr(BuildContext context, String en, String vi) =>
     translate(AppScope.of(context).languageCode, en, vi);
 
+bool isZeroDecimalCurrency(String? currency) =>
+    (currency ?? '').trim().toUpperCase() == 'VND';
+
 String money(num value, [String currency = 'VND']) {
+  final code = currency.trim().isEmpty ? 'VND' : currency.trim().toUpperCase();
+  if (isZeroDecimalCurrency(code)) {
+    final formatted = NumberFormat('#,##0', 'vi_VN').format(value.round());
+    return '$formatted ₫';
+  }
   return NumberFormat.currency(
-    name: currency,
-    symbol: currency == 'VND' ? '₫' : '$currency ',
+    name: code,
+    symbol: '$code ',
+    decimalDigits: 2,
   ).format(value);
+}
+
+String editableMoneyText(num? value, [String currency = 'VND']) {
+  if (value == null) return '';
+  if (isZeroDecimalCurrency(currency)) {
+    return NumberFormat('#,##0', 'vi_VN').format(value.round());
+  }
+  return NumberFormat('0.####', 'en_US').format(value);
+}
+
+String editableNumberText(num? value) {
+  if (value == null) return '';
+  return NumberFormat('0.####', 'en_US').format(value);
 }
 
 String stockQuantity(num value) => NumberFormat('0.###').format(value);
@@ -24,20 +47,99 @@ String shortDate(DateTime date) =>
 String compactDate(DateTime date) =>
     DateFormat('dd/MM/yy').format(date.toLocal());
 
-double numberOf(String value, {String? locale}) {
-  var normalized = value.replaceAll(RegExp(r'[\s\u00a0\u202f]'), '');
+final _groupedDotThousands = RegExp(r'^[+-]?[1-9]\d{0,2}(\.\d{3})+$');
+final _groupedCommaThousands = RegExp(r'^[+-]?[1-9]\d{0,2}(,\d{3})+$');
+
+double numberOf(String value, {String? locale, String? currency}) {
+  var normalized = value
+      .replaceAll(RegExp(r'[\s\u00a0\u202f₫đ]'), '')
+      .replaceAll(RegExp(r'vnd', caseSensitive: false), '');
+  if (normalized.isEmpty) return 0;
+
+  final isVnd = isZeroDecimalCurrency(currency);
   final decimal = NumberFormat.decimalPattern(locale).symbols.DECIMAL_SEP;
+
   if (normalized.contains(',') && normalized.contains('.')) {
     if (normalized.lastIndexOf(',') > normalized.lastIndexOf('.')) {
       normalized = normalized.replaceAll('.', '').replaceAll(',', '.');
     } else {
       normalized = normalized.replaceAll(',', '');
     }
+  } else if (normalized.contains('.')) {
+    final dotCount = '.'.allMatches(normalized).length;
+    final treatAsThousands =
+        dotCount > 1 ||
+        ((isVnd ||
+                (currency == null &&
+                    (locale == null ||
+                        !locale.toLowerCase().startsWith('en')))) &&
+            _groupedDotThousands.hasMatch(normalized));
+    if (treatAsThousands) {
+      normalized = normalized.replaceAll('.', '');
+    }
   } else if (normalized.contains(',')) {
-    normalized = normalized.replaceAll(',', decimal == ',' ? '.' : '');
+    final commaCount = ','.allMatches(normalized).length;
+    final treatAsThousands =
+        commaCount > 1 ||
+        ((isVnd || decimal != ',') &&
+            _groupedCommaThousands.hasMatch(normalized)) ||
+        decimal != ',';
+    normalized = normalized.replaceAll(',', treatAsThousands ? '' : '.');
   }
+
   final parsed = double.tryParse(normalized);
-  return parsed != null && parsed.isFinite ? parsed : 0;
+  if (parsed == null || !parsed.isFinite) return 0;
+  return isVnd ? parsed.roundToDouble() : parsed;
+}
+
+class CurrencyInputFormatter extends TextInputFormatter {
+  CurrencyInputFormatter({this.currency = 'VND'});
+
+  final String currency;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (!isZeroDecimalCurrency(currency)) {
+      return newValue;
+    }
+
+    final digitsOnly = newValue.text.replaceAll(RegExp(r'[^\d]'), '');
+    if (digitsOnly.isEmpty) {
+      return const TextEditingValue(
+        text: '',
+        selection: TextSelection.collapsed(offset: 0),
+      );
+    }
+
+    final parsed = int.tryParse(digitsOnly);
+    if (parsed == null) return oldValue;
+
+    final formatted = NumberFormat('#,##0', 'vi_VN').format(parsed);
+    final digitsBeforeCursor =
+        newValue.selection.end <= 0
+            ? 0
+            : newValue.text
+                .substring(0, newValue.selection.end.clamp(0, newValue.text.length))
+                .replaceAll(RegExp(r'[^\d]'), '')
+                .length;
+
+    var cursor = 0;
+    var seenDigits = 0;
+    while (cursor < formatted.length && seenDigits < digitsBeforeCursor) {
+      if (RegExp(r'\d').hasMatch(formatted[cursor])) {
+        seenDigits++;
+      }
+      cursor++;
+    }
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: cursor),
+    );
+  }
 }
 
 const supportedCurrencies = [

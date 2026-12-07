@@ -10,6 +10,7 @@ import { PaginationBar } from "@/components/business/PaginationBar";
 import { SafeDeleteDialog } from "@/components/business/SafeDeleteDialog";
 import { FloatingActionBar } from "@/components/business/FloatingActionBar";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
@@ -689,13 +690,13 @@ export default function CustomersPage() {
                     {isVietnamese ? "Trả hết" : "Pay full"}
                   </Button>
                 </div>
-                <Input
+                <CurrencyInput
                   id="quick-repay-amount"
-                  type="number"
+                  currency={quickRepayCustomer.currency}
                   min={1}
                   max={quickRepayCustomer.outstandingBalance}
-                  value={repayAmount || ""}
-                  onChange={(e) => setRepayAmount(Number(e.target.value))}
+                  value={repayAmount}
+                  onValueChange={setRepayAmount}
                   required
                   autoFocus
                 />

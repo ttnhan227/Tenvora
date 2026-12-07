@@ -13,6 +13,7 @@ import { StockAdjustmentModal } from "@/components/business/StockAdjustmentModal
 import { StockAdjustmentHistoryModal } from "@/components/business/StockAdjustmentHistoryModal";
 import { UnitCombobox } from "@/components/business/UnitCombobox";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -705,25 +706,25 @@ export default function ProductsPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="product-price">{isVietnamese ? "Giá bán" : "Selling price"} *</Label>
-                <Input
+                <CurrencyInput
                   id="product-price"
                   required
-                  type="number"
+                  currency={editing?.currency ?? kpiMetrics?.currency ?? "VND"}
                   min="0"
                   step="any"
-                  value={form.defaultPrice === 0 ? "" : form.defaultPrice}
-                  onChange={(e) => setForm({ ...form, defaultPrice: e.target.value === "" ? 0 : Number(e.target.value) })}
+                  value={form.defaultPrice}
+                  onValueChange={(defaultPrice) => setForm({ ...form, defaultPrice })}
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="product-cost">{isVietnamese ? "Giá vốn nhập" : "Cost price"}</Label>
-                <Input
+                <CurrencyInput
                   id="product-cost"
-                  type="number"
+                  currency={editing?.currency ?? kpiMetrics?.currency ?? "VND"}
                   min="0"
                   step="any"
-                  value={form.costPrice === 0 ? "" : form.costPrice}
-                  onChange={(e) => setForm({ ...form, costPrice: e.target.value === "" ? 0 : Number(e.target.value) })}
+                  value={form.costPrice}
+                  onValueChange={(costPrice) => setForm({ ...form, costPrice })}
                 />
               </div>
             </div>
