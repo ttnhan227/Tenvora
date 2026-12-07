@@ -330,7 +330,23 @@ public record CreateStockAdjustmentRequest(
     Guid ProductId,
     decimal AdjustmentQuantity,
     [Required, MaxLength(50)] string Reason,
-    [MaxLength(500)] string? Notes = null
+    [MaxLength(500)] string? Notes = null,
+    decimal? TargetQuantity = null
+);
+
+public record ProductStockMovementDto(
+    Guid Id,
+    Guid ProductId,
+    string ProductName,
+    string Unit,
+    string Type,
+    decimal QuantityDelta,
+    decimal? QuantityBefore,
+    decimal? QuantityAfter,
+    string Reference,
+    string? Reason,
+    string? Notes,
+    DateTime OccurredAt
 );
 
 public record PagedResult<T>(

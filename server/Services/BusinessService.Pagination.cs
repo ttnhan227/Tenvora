@@ -45,7 +45,7 @@ public sealed partial class BusinessService
     }
 
     public async Task<ApiResult<PagedResult<ProductDto>>> GetProductsPagedAsync(
-        Guid tenantId, string? search, bool? active, int page, int pageSize)
+        Guid tenantId, string? search, bool? active, int page, int pageSize, string? stock = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -57,6 +57,7 @@ public sealed partial class BusinessService
             query = query.Where(p => p.Name.ToLower().Contains(term) || (p.Sku != null && p.Sku.ToLower().Contains(term)));
         }
         if (active.HasValue) query = query.Where(p => p.IsActive == active.Value);
+        query = ApplyStockFilter(query, stock);
 
         var totalCount = await query.CountAsync();
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);

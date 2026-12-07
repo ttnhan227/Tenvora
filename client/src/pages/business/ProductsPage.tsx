@@ -44,16 +44,28 @@ export default function ProductsPage() {
   const { canManageRecords } = useBusinessPermissions();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setSearchParams] = useSearchParams();
   const returnTo = params.get("returnTo");
+  const initialStock = params.get("stock");
   const [search, setSearch] = useState(params.get("search") ?? "");
   const [statusFilter, setStatusFilter] = useState<"active" | "archived" | "all">("active");
+  const [stockFilter, setStockFilter] = useState<"all" | "low_stock" | "out_of_stock">(
+    initialStock === "low_stock" || initialStock === "out_of_stock" ? initialStock : "all",
+  );
   const [page, setPage] = useState(1);
 
   useEffect(() => {
     const qSearch = params.get("search");
     if (qSearch !== null) {
       setSearch(qSearch);
+      setPage(1);
+    }
+    const qStock = params.get("stock");
+    if (qStock === "low_stock" || qStock === "out_of_stock") {
+      setStockFilter(qStock);
+      setPage(1);
+    } else if (qStock === "all") {
+      setStockFilter("all");
       setPage(1);
     }
   }, [params]);
@@ -68,10 +80,14 @@ export default function ProductsPage() {
   const [globalHistoryOpen, setGlobalHistoryOpen] = useState(false);
 
   const activeParam = statusFilter === "all" ? undefined : statusFilter === "active";
+  const stockParam = stockFilter === "all" ? undefined : stockFilter;
 
   const { data: pagedResult, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ["products-paged", search, statusFilter, page],
-    queryFn: () => businessService.getProductsPaged(search, activeParam, page, 20),
+    queryKey: ["products-paged", search, statusFilter, stockFilter, page],
+    queryFn: () =>
+      stockParam
+        ? businessService.getProductsPaged(search, activeParam, page, 20, stockParam)
+        : businessService.getProductsPaged(search, activeParam, page, 20),
   });
 
   const products = useMemo(() => pagedResult?.items ?? [], [pagedResult?.items]);
@@ -418,30 +434,62 @@ export default function ProductsPage() {
             />
           </div>
 
-          <div className="inline-flex rounded-xl border bg-muted/40 p-1 shrink-0">
-            {(
-              [
-                { key: "active", vi: "Đang kinh doanh", en: "Active" },
-                { key: "archived", vi: "Đã ngưng", en: "Inactive" },
-                { key: "all", vi: "Tất cả", en: "All" },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.key}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(f.key);
-                  setPage(1);
-                }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                  statusFilter === f.key
-                    ? "bg-card text-foreground shadow-sm font-bold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {isVietnamese ? f.vi : f.en}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="inline-flex rounded-xl border bg-muted/40 p-1">
+              {(
+                [
+                  { key: "all", label: t("products.stockFilterAll") },
+                  { key: "low_stock", label: t("products.stockFilterLow") },
+                  { key: "out_of_stock", label: t("products.stockFilterOut") },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => {
+                    setStockFilter(f.key);
+                    setPage(1);
+                    const next = new URLSearchParams(params);
+                    if (f.key === "all") next.delete("stock");
+                    else next.set("stock", f.key);
+                    setSearchParams(next, { replace: true });
+                  }}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                    stockFilter === f.key
+                      ? "bg-card text-foreground shadow-sm font-bold"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="inline-flex rounded-xl border bg-muted/40 p-1">
+              {(
+                [
+                  { key: "active", vi: "Đang kinh doanh", en: "Active" },
+                  { key: "archived", vi: "Đã ngưng", en: "Inactive" },
+                  { key: "all", vi: "Tất cả", en: "All" },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(f.key);
+                    setPage(1);
+                  }}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                    statusFilter === f.key
+                      ? "bg-card text-foreground shadow-sm font-bold"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {isVietnamese ? f.vi : f.en}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -498,10 +546,11 @@ export default function ProductsPage() {
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {products.map((product) => {
+                const tracksStock = product.trackInventory !== false;
                 const stock = product.stockQuantity ?? 0;
-                const minLevel = product.minStockLevel ?? 0;
-                const isOutOfStock = stock <= 0;
-                const isLowStock = !isOutOfStock && minLevel > 0 && stock <= minLevel;
+                const minLevel = product.minStockLevel ?? 5;
+                const isOutOfStock = tracksStock && stock <= 0;
+                const isLowStock = tracksStock && !isOutOfStock && stock <= minLevel;
 
                 const productImageUrl = resolveRecordMediaUrl(product.imageDataUrl);
 
@@ -528,15 +577,17 @@ export default function ProductsPage() {
                       <div className="flex items-center gap-1">
                         {canManageRecords && (
                           <>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => setAdjustModalProduct(product)}
-                              title={isVietnamese ? "Điều chỉnh tồn kho" : "Adjust stock"}
-                              aria-label={`${isVietnamese ? "Điều chỉnh tồn kho" : "Adjust stock"} ${product.name}`}
-                            >
-                              <SlidersHorizontal size={15} />
-                            </Button>
+                            {tracksStock && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => setAdjustModalProduct(product)}
+                                title={isVietnamese ? "Kiểm kho / Điều chỉnh tồn" : "Stock check / Adjust"}
+                                aria-label={`${isVietnamese ? "Điều chỉnh tồn kho" : "Adjust stock"} ${product.name}`}
+                              >
+                                <SlidersHorizontal size={15} />
+                              </Button>
+                            )}
                             <Button
                               variant="ghost"
                               size="icon"
@@ -601,7 +652,11 @@ export default function ProductsPage() {
                     {/* Stock inventory badge & Quick adjust link */}
                     <div className="mt-4 pt-3 border-t border-dashed flex items-center justify-between">
                       <div className="flex items-center gap-1.5 text-xs">
-                        {isOutOfStock ? (
+                        {!tracksStock ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 font-medium text-muted-foreground">
+                            {t("products.serviceBadge")}
+                          </span>
+                        ) : isOutOfStock ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 text-destructive px-2 py-0.5 font-bold">
                             <AlertTriangle className="h-3 w-3" />
                             {isVietnamese ? "Hết hàng" : "Out of stock"}

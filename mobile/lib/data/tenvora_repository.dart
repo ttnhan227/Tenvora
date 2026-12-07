@@ -243,12 +243,14 @@ class TenvoraRepository {
     String search = '',
     int page = 1,
     bool? active = true,
+    String? stock,
   }) async {
     final body = await _api.get(
       '/products',
       query: {
         'search': search.isEmpty ? null : search,
         'active': active,
+        'stock': stock,
         'page': page,
         'pageSize': 20,
       },
@@ -297,6 +299,8 @@ class TenvoraRepository {
   Future<List<Json>> stockAdjustments([String? productId]) async => _items(
     await _api.get('/products/adjustments', query: {'productId': productId}),
   );
+  Future<List<Json>> productMovements(String productId) async =>
+      _items(await _api.get('/products/$productId/movements'));
 
   Future<PagedResult<Sale>> sales({String search = '', int page = 1}) async {
     final body = await _api.get(

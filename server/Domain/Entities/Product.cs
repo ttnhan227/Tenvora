@@ -33,7 +33,7 @@ public sealed class Product
     public string Currency { get; set; } = "USD";
 
     public bool IsActive { get; set; } = true;
-    public bool TrackInventory { get; set; } = false;
+    public bool TrackInventory { get; set; } = true;
 
     [MaxLength(1000)]
     public string? Notes { get; set; }

@@ -107,7 +107,16 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
             "Customer deleted permanently.");
     }
 
-    public async Task<ApiResult<List<ProductDto>>> GetProductsAsync(Guid tenantId, string? search, bool? active)
+    private static IQueryable<Product> ApplyStockFilter(IQueryable<Product> query, string? stock)
+    {
+        if (string.Equals(stock, "out_of_stock", StringComparison.OrdinalIgnoreCase))
+            return query.Where(p => p.TrackInventory && p.StockQuantity <= 0);
+        if (string.Equals(stock, "low_stock", StringComparison.OrdinalIgnoreCase))
+            return query.Where(p => p.TrackInventory && p.StockQuantity > 0 && p.StockQuantity <= (p.MinStockLevel ?? 5));
+        return query;
+    }
+
+    public async Task<ApiResult<List<ProductDto>>> GetProductsAsync(Guid tenantId, string? search, bool? active, string? stock = null)
     {
         var query = db.Products.AsNoTracking().Where(p => p.TenantId == tenantId);
         if (!string.IsNullOrWhiteSpace(search))
@@ -116,6 +125,7 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
             query = query.Where(p => p.Name.ToLower().Contains(term) || (p.Sku != null && p.Sku.ToLower().Contains(term)));
         }
         if (active.HasValue) query = query.Where(p => p.IsActive == active.Value);
+        query = ApplyStockFilter(query, stock);
         var products = await query.OrderBy(p => p.Name).ToListAsync();
         return ApiResult<List<ProductDto>>.Ok(products.Select(MapProduct).ToList());
     }

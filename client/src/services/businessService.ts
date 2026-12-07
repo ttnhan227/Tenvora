@@ -160,6 +160,22 @@ export interface CreateStockAdjustmentInput {
   adjustmentQuantity: number;
   reason: string;
   notes?: string;
+  targetQuantity?: number;
+}
+
+export interface ProductStockMovement {
+  id: string;
+  productId: string;
+  productName: string;
+  unit: string;
+  type: "sale" | "purchase" | "sale_void" | "purchase_void" | "adjustment" | string;
+  quantityDelta: number;
+  quantityBefore?: number | null;
+  quantityAfter?: number | null;
+  reference: string;
+  reason?: string | null;
+  notes?: string | null;
+  occurredAt: string;
 }
 
 export interface Supplier {
@@ -393,13 +409,23 @@ export const businessService = {
     return response.data.data;
   },
 
-  async getProducts(search = "", active?: boolean): Promise<Product[]> {
-    const response = await apiClient.get("/products", { params: { search: search || undefined, active } });
+  async getProducts(search = "", active?: boolean, stock?: string): Promise<Product[]> {
+    const response = await apiClient.get("/products", {
+      params: { search: search || undefined, active, stock: stock || undefined },
+    });
     return response.data.data;
   },
 
-  async getProductsPaged(search = "", active?: boolean, page = 1, pageSize = 20): Promise<PagedResult<Product>> {
-    const response = await apiClient.get("/products", { params: { search: search || undefined, active, page, pageSize } });
+  async getProductsPaged(
+    search = "",
+    active?: boolean,
+    page = 1,
+    pageSize = 20,
+    stock?: string,
+  ): Promise<PagedResult<Product>> {
+    const response = await apiClient.get("/products", {
+      params: { search: search || undefined, active, page, pageSize, stock: stock || undefined },
+    });
     return response.data.data;
   },
 
@@ -429,6 +455,11 @@ export const businessService = {
 
   async getStockAdjustments(productId?: string): Promise<StockAdjustment[]> {
     const response = await apiClient.get("/products/adjustments", { params: { productId } });
+    return response.data.data;
+  },
+
+  async getProductMovements(productId: string): Promise<ProductStockMovement[]> {
+    const response = await apiClient.get(`/products/${productId}/movements`);
     return response.data.data;
   },
 

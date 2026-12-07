@@ -46,6 +46,8 @@ String shortDate(DateTime date) =>
     DateFormat('dd MMM yyyy').format(date.toLocal());
 String compactDate(DateTime date) =>
     DateFormat('dd/MM/yy').format(date.toLocal());
+String shortDateTime(DateTime date) =>
+    DateFormat('dd/MM/yy HH:mm').format(date.toLocal());
 
 final _groupedDotThousands = RegExp(r'^[+-]?[1-9]\d{0,2}(\.\d{3})+$');
 final _groupedCommaThousands = RegExp(r'^[+-]?[1-9]\d{0,2}(,\d{3})+$');

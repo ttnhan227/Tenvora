@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { SlidersHorizontal, AlertCircle, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
@@ -27,7 +27,7 @@ export function StockAdjustmentModal({
   const { isVietnamese, t } = useLanguage();
   const queryClient = useQueryClient();
 
-  const [adjustmentType, setAdjustmentType] = useState<"adjust" | "set">("adjust");
+  const [adjustmentType, setAdjustmentType] = useState<"adjust" | "set">("set");
   const [adjustQty, setAdjustQty] = useState<number>(0);
   const [newTotalQty, setNewTotalQty] = useState<number>(product?.stockQuantity ?? 0);
   const [reason, setReason] = useState<string>("Physical Count Correction");
@@ -35,24 +35,44 @@ export function StockAdjustmentModal({
 
   const currentStock = product?.stockQuantity ?? 0;
 
+  useEffect(() => {
+    if (open && product) {
+      setAdjustmentType("set");
+      setNewTotalQty(product.stockQuantity ?? 0);
+      setAdjustQty(0);
+      setNotes("");
+    }
+  }, [open, product]);
+
   const calculatedAdjustment = adjustmentType === "adjust"
     ? adjustQty
     : newTotalQty - currentStock;
 
-  const resultStock = currentStock + calculatedAdjustment;
+  const resultStock = adjustmentType === "set" ? newTotalQty : currentStock + calculatedAdjustment;
 
   const mutation = useMutation({
     mutationFn: () =>
-      businessService.createStockAdjustment({
-        productId: product!.id,
-        adjustmentQuantity: calculatedAdjustment,
-        reason,
-        notes: notes || undefined,
-      }),
+      businessService.createStockAdjustment(
+        adjustmentType === "set"
+          ? {
+              productId: product!.id,
+              adjustmentQuantity: 0,
+              targetQuantity: newTotalQty,
+              reason,
+              notes: notes || undefined,
+            }
+          : {
+              productId: product!.id,
+              adjustmentQuantity: adjustQty,
+              reason,
+              notes: notes || undefined,
+            },
+      ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
       queryClient.invalidateQueries({ queryKey: ["products-paged"] });
       queryClient.invalidateQueries({ queryKey: ["stock-adjustments"] });
+      queryClient.invalidateQueries({ queryKey: ["product-movements"] });
       queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
       toast.success(
         isVietnamese
@@ -126,17 +146,6 @@ export function StockAdjustmentModal({
           <div className="flex rounded-lg border bg-muted/30 p-1 text-xs">
             <button
               type="button"
-              onClick={() => setAdjustmentType("adjust")}
-              className={`flex-1 py-1.5 rounded-md font-medium transition-all ${
-                adjustmentType === "adjust"
-                  ? "bg-card text-foreground shadow-sm font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {isVietnamese ? "Tăng / Giảm (+ / -)" : "Add / Subtract (+ / -)"}
-            </button>
-            <button
-              type="button"
               onClick={() => {
                 setAdjustmentType("set");
                 setNewTotalQty(currentStock);
@@ -148,6 +157,17 @@ export function StockAdjustmentModal({
               }`}
             >
               {isVietnamese ? "Nhập số đếm thực tế" : "Set actual count"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdjustmentType("adjust")}
+              className={`flex-1 py-1.5 rounded-md font-medium transition-all ${
+                adjustmentType === "adjust"
+                  ? "bg-card text-foreground shadow-sm font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {isVietnamese ? "Tăng / Giảm (+ / -)" : "Add / Subtract (+ / -)"}
             </button>
           </div>
 

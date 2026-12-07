@@ -12,13 +12,13 @@ public sealed class ProductsController(IBusinessService service) : ControllerBas
 {
     [HttpGet]
     public async Task<IActionResult> Get([FromQuery] string? search, [FromQuery] bool? active = true,
-        [FromQuery] int? page = null, [FromQuery] int? pageSize = null)
+        [FromQuery] int? page = null, [FromQuery] int? pageSize = null, [FromQuery] string? stock = null)
     {
         if (page.HasValue)
         {
-            return (await service.GetProductsPagedAsync(User.GetTenantId(), search, active, page.Value, pageSize ?? 20)).ToActionResult();
+            return (await service.GetProductsPagedAsync(User.GetTenantId(), search, active, page.Value, pageSize ?? 20, stock)).ToActionResult();
         }
-        return (await service.GetProductsAsync(User.GetTenantId(), search, active)).ToActionResult();
+        return (await service.GetProductsAsync(User.GetTenantId(), search, active, stock)).ToActionResult();
     }
 
     [HttpGet("{id:guid}")]
@@ -57,6 +57,10 @@ public sealed class ProductsController(IBusinessService service) : ControllerBas
             request,
             idempotencyKey?.Trim())).ToActionResult();
     }
+
+    [HttpGet("{id:guid}/movements")]
+    public async Task<IActionResult> GetMovements(Guid id) =>
+        (await service.GetProductMovementsAsync(User.GetTenantId(), id)).ToActionResult();
 
     [HttpGet("{id:guid}/defaults")]
     public async Task<IActionResult> GetDefaults(Guid id, [FromQuery] Guid? supplierId = null, CancellationToken ct = default) =>

@@ -14,10 +14,20 @@ public sealed partial class BusinessService
     {
         if (idempotencyKey != null && ValidateKey(idempotencyKey) is { } keyError)
             return ApiResult<StockAdjustmentDto>.Fail(keyError);
-        if (Scale(request.AdjustmentQuantity) > 4)
-            return ApiResult<StockAdjustmentDto>.Fail("Adjustment quantity may have at most four decimal places.");
-        if (request.AdjustmentQuantity == 0)
-            return ApiResult<StockAdjustmentDto>.Fail("Adjustment quantity cannot be zero.");
+        if (request.TargetQuantity.HasValue)
+        {
+            if (request.TargetQuantity.Value < 0)
+                return ApiResult<StockAdjustmentDto>.Fail("Target stock quantity cannot be negative.");
+            if (Scale(request.TargetQuantity.Value) > 4)
+                return ApiResult<StockAdjustmentDto>.Fail("Target stock quantity may have at most four decimal places.");
+        }
+        else
+        {
+            if (Scale(request.AdjustmentQuantity) > 4)
+                return ApiResult<StockAdjustmentDto>.Fail("Adjustment quantity may have at most four decimal places.");
+            if (request.AdjustmentQuantity == 0)
+                return ApiResult<StockAdjustmentDto>.Fail("Adjustment quantity cannot be zero.");
+        }
 
         var reason = request.Reason?.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(reason))
@@ -32,8 +42,16 @@ public sealed partial class BusinessService
             .FirstOrDefaultAsync(a => a.TenantId == tenantId && a.Id == adjustmentId);
         if (existing != null)
         {
-            if (existing.ProductId != request.ProductId || existing.AdjustmentQuantity != request.AdjustmentQuantity
-                || existing.Reason != reason || existing.Notes != Clean(request.Notes))
+            var matchesRequest = request.TargetQuantity.HasValue
+                ? existing.ProductId == request.ProductId
+                    && existing.QuantityAfter == Money(request.TargetQuantity.Value)
+                    && existing.Reason == reason
+                    && existing.Notes == Clean(request.Notes)
+                : existing.ProductId == request.ProductId
+                    && existing.AdjustmentQuantity == request.AdjustmentQuantity
+                    && existing.Reason == reason
+                    && existing.Notes == Clean(request.Notes);
+            if (!matchesRequest)
                 return ApiResult<StockAdjustmentDto>.Fail("This idempotency key was already used for a different stock adjustment.");
             return ApiResult<StockAdjustmentDto>.Ok(new(existing.Id, existing.ProductId,
                 existing.Product?.Name ?? "Product", existing.Product?.Unit ?? "item", existing.QuantityBefore,
@@ -44,9 +62,16 @@ public sealed partial class BusinessService
         if (product == null) return ApiResult<StockAdjustmentDto>.Fail("Product not found.");
 
         var before = product.StockQuantity;
-        var after = Money(before + request.AdjustmentQuantity);
+        var delta = request.TargetQuantity.HasValue
+            ? Money(request.TargetQuantity.Value - before)
+            : Money(request.AdjustmentQuantity);
+        if (delta == 0)
+            return ApiResult<StockAdjustmentDto>.Fail("Adjustment quantity cannot be zero.");
+        var after = request.TargetQuantity.HasValue
+            ? Money(request.TargetQuantity.Value)
+            : Money(before + delta);
         if (after < 0)
-            return ApiResult<StockAdjustmentDto>.Fail($"Stock cannot become negative. Current: {before:0.####}, Adjustment: {request.AdjustmentQuantity:0.####}, Result: {after:0.####}.");
+            return ApiResult<StockAdjustmentDto>.Fail($"Stock cannot become negative. Current: {before:0.####}, Adjustment: {delta:0.####}, Result: {after:0.####}.");
 
         product.StockQuantity = after;
         product.UpdatedAt = DateTime.UtcNow;
@@ -58,7 +83,7 @@ public sealed partial class BusinessService
             ProductId = product.Id,
             UserId = userId,
             QuantityBefore = before,
-            AdjustmentQuantity = request.AdjustmentQuantity,
+            AdjustmentQuantity = delta,
             QuantityAfter = after,
             Reason = reason,
             Notes = Clean(request.Notes),
@@ -121,5 +146,128 @@ public sealed partial class BusinessService
             a.AdjustedAt,
             a.CreatedAt
         )).ToList());
+    }
+
+    public async Task<ApiResult<List<ProductStockMovementDto>>> GetProductMovementsAsync(Guid tenantId, Guid productId)
+    {
+        var product = await db.Products.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Id == productId);
+        if (product == null)
+            return ApiResult<List<ProductStockMovementDto>>.Fail("Product not found.");
+
+        var movements = new List<ProductStockMovementDto>();
+
+        var saleItems = await db.SaleItems.AsNoTracking()
+            .Where(i => i.TenantId == tenantId && i.ProductId == productId && i.Sale != null)
+            .Include(i => i.Sale)
+            .ThenInclude(s => s!.Customer)
+            .ToListAsync();
+
+        foreach (var item in saleItems)
+        {
+            var sale = item.Sale!;
+            movements.Add(new ProductStockMovementDto(
+                item.Id,
+                product.Id,
+                product.Name,
+                product.Unit,
+                "sale",
+                Money(-item.Quantity),
+                null,
+                null,
+                sale.SaleNumber,
+                null,
+                sale.Customer?.Name,
+                sale.SoldAt
+            ));
+
+            if (string.Equals(sale.Status, SaleStatuses.Voided, StringComparison.OrdinalIgnoreCase))
+            {
+                var voidId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"sale-void:{item.Id:N}"))[..16]);
+                movements.Add(new ProductStockMovementDto(
+                    voidId,
+                    product.Id,
+                    product.Name,
+                    product.Unit,
+                    "sale_void",
+                    Money(item.Quantity),
+                    null,
+                    null,
+                    sale.SaleNumber,
+                    "voided",
+                    sale.Notes ?? sale.Customer?.Name,
+                    sale.UpdatedAt
+                ));
+            }
+        }
+
+        var purchaseItems = await db.PurchaseItems.AsNoTracking()
+            .Where(i => i.TenantId == tenantId && i.ProductId == productId && i.Purchase != null)
+            .Include(i => i.Purchase)
+            .ThenInclude(p => p!.Supplier)
+            .ToListAsync();
+
+        foreach (var item in purchaseItems)
+        {
+            var purchase = item.Purchase!;
+            movements.Add(new ProductStockMovementDto(
+                item.Id,
+                product.Id,
+                product.Name,
+                product.Unit,
+                "purchase",
+                Money(item.Quantity),
+                null,
+                null,
+                purchase.PurchaseNumber,
+                null,
+                purchase.Supplier?.Name,
+                purchase.PurchasedAt
+            ));
+
+            if (string.Equals(purchase.Status, PurchaseStatuses.Voided, StringComparison.OrdinalIgnoreCase))
+            {
+                var voidId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"purchase-void:{item.Id:N}"))[..16]);
+                movements.Add(new ProductStockMovementDto(
+                    voidId,
+                    product.Id,
+                    product.Name,
+                    product.Unit,
+                    "purchase_void",
+                    Money(-item.Quantity),
+                    null,
+                    null,
+                    purchase.PurchaseNumber,
+                    "voided",
+                    purchase.Notes ?? purchase.Supplier?.Name,
+                    purchase.UpdatedAt
+                ));
+            }
+        }
+
+        var adjustments = await db.StockAdjustments.AsNoTracking()
+            .Where(a => a.TenantId == tenantId && a.ProductId == productId)
+            .ToListAsync();
+
+        foreach (var adj in adjustments)
+        {
+            movements.Add(new ProductStockMovementDto(
+                adj.Id,
+                product.Id,
+                product.Name,
+                product.Unit,
+                "adjustment",
+                adj.AdjustmentQuantity,
+                adj.QuantityBefore,
+                adj.QuantityAfter,
+                adj.Reason,
+                adj.Reason,
+                adj.Notes,
+                adj.AdjustedAt
+            ));
+        }
+
+        return ApiResult<List<ProductStockMovementDto>>.Ok(
+            movements.OrderByDescending(m => m.OccurredAt).ToList());
     }
 }

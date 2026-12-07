@@ -14,8 +14,8 @@ public interface IBusinessService
     Task<ApiResult<BusinessCustomerDto>> UpdateCustomerAsync(Guid tenantId, Guid customerId, UpdateBusinessCustomerRequest request);
     Task<ApiResult<RecordDeletionResultDto>> DeleteCustomerAsync(Guid tenantId, Guid customerId);
 
-    Task<ApiResult<List<ProductDto>>> GetProductsAsync(Guid tenantId, string? search, bool? active);
-    Task<ApiResult<PagedResult<ProductDto>>> GetProductsPagedAsync(Guid tenantId, string? search, bool? active, int page, int pageSize);
+    Task<ApiResult<List<ProductDto>>> GetProductsAsync(Guid tenantId, string? search, bool? active, string? stock = null);
+    Task<ApiResult<PagedResult<ProductDto>>> GetProductsPagedAsync(Guid tenantId, string? search, bool? active, int page, int pageSize, string? stock = null);
     Task<ApiResult<ProductDto>> GetProductAsync(Guid tenantId, Guid productId);
     Task<ApiResult<ProductDto>> CreateProductAsync(Guid tenantId, CreateProductRequest request);
     Task<ApiResult<ProductDto>> UpdateProductAsync(Guid tenantId, Guid productId, UpdateProductRequest request);
@@ -23,6 +23,7 @@ public interface IBusinessService
 
     Task<ApiResult<StockAdjustmentDto>> CreateStockAdjustmentAsync(Guid tenantId, Guid? userId, CreateStockAdjustmentRequest request, string? idempotencyKey = null);
     Task<ApiResult<List<StockAdjustmentDto>>> GetStockAdjustmentsAsync(Guid tenantId, Guid? productId);
+    Task<ApiResult<List<ProductStockMovementDto>>> GetProductMovementsAsync(Guid tenantId, Guid productId);
 
     Task<ApiResult<List<SaleSummaryDto>>> GetSalesAsync(Guid tenantId, string? search, Guid? customerId, DateTime? from, DateTime? to);
     Task<ApiResult<PagedResult<SaleSummaryDto>>> GetSalesPagedAsync(Guid tenantId, string? search, Guid? customerId, DateTime? from, DateTime? to, int page, int pageSize);

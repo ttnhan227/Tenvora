@@ -43,6 +43,7 @@ class FormRepository extends TenvoraRepository {
     String search = '',
     int page = 1,
     bool? active = true,
+    String? stock,
   }) async =>
       PagedResult(items: [product], totalCount: 1, page: 1, totalPages: 1);
   @override

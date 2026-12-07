@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { History, SlidersHorizontal, ArrowUpRight, ArrowDownRight, Package } from "lucide-react";
+import { History, ArrowUpRight, ArrowDownRight, Package } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { LoadingState } from "@/components/business/BusinessUI";
-import { businessService } from "@/services/businessService";
+import { businessService, ProductStockMovement } from "@/services/businessService";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface StockAdjustmentHistoryModalProps {
@@ -18,13 +18,36 @@ export function StockAdjustmentHistoryModal({
   productId,
   productName,
 }: StockAdjustmentHistoryModalProps) {
-  const { isVietnamese } = useLanguage();
+  const { isVietnamese, t } = useLanguage();
 
-  const { data: adjustments = [], isLoading } = useQuery({
+  const { data: movements = [], isLoading: loadingMovements } = useQuery<ProductStockMovement[]>({
+    queryKey: ["product-movements", productId],
+    queryFn: () => businessService.getProductMovements(productId!),
+    enabled: open && Boolean(productId),
+  });
+
+  const { data: adjustments = [], isLoading: loadingAdjustments } = useQuery({
     queryKey: ["stock-adjustments", productId],
     queryFn: () => businessService.getStockAdjustments(productId),
-    enabled: open,
+    enabled: open && !productId,
   });
+
+  const isLoading = productId ? loadingMovements : loadingAdjustments;
+
+  const movementTypeLabel = (type: string) => {
+    switch (type) {
+      case "sale":
+        return t("products.movementSale");
+      case "purchase":
+        return t("products.movementPurchase");
+      case "sale_void":
+        return t("products.movementSaleVoid");
+      case "purchase_void":
+        return t("products.movementPurchaseVoid");
+      default:
+        return t("products.movementAdjustment");
+    }
+  };
 
   const reasonLabel = (reason: string) => {
     switch (reason) {
@@ -70,6 +93,59 @@ export function StockAdjustmentHistoryModal({
 
         {isLoading ? (
           <LoadingState label={isVietnamese ? "Đang tải nhật ký kho..." : "Loading adjustment records..."} />
+        ) : productId ? (
+          movements.length === 0 ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">
+              <Package className="h-8 w-8 mx-auto mb-2 opacity-40" />
+              {t("products.noMovements")}
+            </div>
+          ) : (
+            <div className="divide-y text-xs">
+              {movements.map((mov) => (
+                <div key={mov.id} className="py-3 flex items-start justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center rounded-full bg-muted/60 px-2 py-0.5 text-[11px] font-semibold text-foreground">
+                        {movementTypeLabel(mov.type)}
+                      </span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {mov.type === "adjustment" ? reasonLabel(mov.reason ?? mov.reference) : mov.reference}
+                      </span>
+                    </div>
+                    <div className="text-muted-foreground">
+                      {new Date(mov.occurredAt).toLocaleString(isVietnamese ? "vi-VN" : "en-US")}
+                    </div>
+                    {mov.notes && (
+                      <p className="text-muted-foreground italic text-[11px] pt-0.5">
+                        &ldquo;{mov.notes}&rdquo;
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <div className="flex items-center justify-end gap-1 font-bold text-sm">
+                      {mov.quantityDelta > 0 ? (
+                        <span className="text-emerald-600 flex items-center">
+                          <ArrowUpRight className="h-4 w-4" />
+                          +{mov.quantityDelta} {mov.unit}
+                        </span>
+                      ) : (
+                        <span className="text-destructive flex items-center">
+                          <ArrowDownRight className="h-4 w-4" />
+                          {mov.quantityDelta} {mov.unit}
+                        </span>
+                      )}
+                    </div>
+                    {mov.quantityBefore != null && mov.quantityAfter != null && (
+                      <div className="text-[11px] text-muted-foreground tabular-nums">
+                        {mov.quantityBefore} &rarr; <strong>{mov.quantityAfter}</strong>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
         ) : adjustments.length === 0 ? (
           <div className="py-8 text-center text-sm text-muted-foreground">
             <Package className="h-8 w-8 mx-auto mb-2 opacity-40" />

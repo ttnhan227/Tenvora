@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/network/api_client.dart';
 import '../../core/theme/tenvora_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/models.dart';
@@ -8,6 +9,320 @@ import '../../state/app_controller.dart';
 import '../widgets/common.dart';
 import '../widgets/action_guard.dart';
 import '../widgets/search_controller.dart';
+
+Widget buildProductPhoto(
+  BuildContext context,
+  String? raw, {
+  double height = 150,
+  double? width,
+  BoxFit fit = BoxFit.cover,
+}) {
+  Widget unavailable() => SizedBox(
+    height: height,
+    width: width,
+    child: Center(
+      child: Text(tr(context, 'Photo unavailable', 'Không hiển thị được ảnh')),
+    ),
+  );
+  final trimmed = raw?.trim();
+  if (trimmed == null || trimmed.isEmpty) return unavailable();
+  final resolved = ApiClient.resolveMediaUrl(trimmed);
+  if (resolved.startsWith('http://') || resolved.startsWith('https://')) {
+    return Image.network(
+      resolved,
+      height: height,
+      width: width,
+      fit: fit,
+      errorBuilder: (_, _, _) => unavailable(),
+    );
+  }
+  final bytes = dataUrlBytes(trimmed);
+  if (bytes == null) return unavailable();
+  return Image.memory(
+    bytes,
+    height: height,
+    width: width,
+    fit: fit,
+    errorBuilder: (_, _, _) => unavailable(),
+  );
+}
+
+Future<bool> showPhysicalStockCheckDialog(
+  BuildContext context,
+  Product product,
+) async {
+  final actual = TextEditingController(
+    text: editableNumberText(product.stockQuantity),
+  );
+  final notes = TextEditingController();
+  var selectedReason = 'physical_count';
+  String? validationError;
+
+  final reasons = [
+    ('physical_count', tr(context, 'Physical count', 'Kiểm kê')),
+    ('spoilage', tr(context, 'Spoilage / Loss', 'Hư hỏng / Hao hụt')),
+    ('restock', tr(context, 'Small restock', 'Nhập lẻ')),
+    ('return', tr(context, 'Return', 'Trả hàng')),
+    ('gift', tr(context, 'Gift / Sample', 'Quà tặng')),
+    ('other', tr(context, 'Other', 'Khác')),
+  ];
+
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, setDialogState) {
+        final rawText = actual.text.trim();
+        final parsedTarget =
+            rawText.isEmpty ? product.stockQuantity : numberOf(rawText);
+        final diff = parsedTarget - product.stockQuantity;
+        final diffSign = diff > 0 ? '+' : '';
+        return AlertDialog(
+          scrollable: true,
+          title: Text(
+            '${tr(context, 'Stock check', 'Kiểm kho')} · ${product.name}',
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '${tr(context, 'Current stock', 'Tồn hiện tại')}: '
+                '${stockQuantity(product.stockQuantity)} ${product.unit}',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: actual,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                onChanged: (_) => setDialogState(() => validationError = null),
+                decoration: InputDecoration(
+                  labelText: tr(context, 'Actual count', 'Tồn thực tế'),
+                  suffixText: product.unit,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${tr(context, 'Difference', 'Chênh lệch')}: '
+                '$diffSign${stockQuantity(diff)} ${product.unit}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color:
+                      diff < 0
+                          ? TenvoraColors.danger
+                          : diff > 0
+                          ? TenvoraColors.positive
+                          : Theme.of(context).textTheme.bodySmall?.color,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (code, label) in reasons)
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: selectedReason == code,
+                      onSelected:
+                          (_) => setDialogState(() => selectedReason = code),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: notes,
+                decoration: InputDecoration(
+                  labelText: tr(context, 'Notes', 'Ghi chú'),
+                ),
+              ),
+              if (validationError != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  validationError!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(tr(context, 'Cancel', 'Hủy')),
+            ),
+            FilledButton(
+              onPressed: () {
+                final text = actual.text.trim();
+                final target = numberOf(text);
+                if (text.isEmpty || target < 0) {
+                  setDialogState(
+                    () =>
+                        validationError = tr(
+                          context,
+                          'Count cannot be negative',
+                          'Số tồn thực tế không thể âm',
+                        ),
+                  );
+                  return;
+                }
+                if ((target - product.stockQuantity).abs() < 0.00005) {
+                  setDialogState(
+                    () =>
+                        validationError = tr(
+                          context,
+                          'No change to save',
+                          'Số tồn không thay đổi',
+                        ),
+                  );
+                  return;
+                }
+                Navigator.pop(c, true);
+              },
+              child: Text(tr(context, 'Save count', 'Lưu kiểm kho')),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+
+  final targetValue = numberOf(actual.text.trim());
+  final noteValue = notes.text.trim();
+  actual.dispose();
+  notes.dispose();
+
+  if (saved != true || !context.mounted) return false;
+  try {
+    await AppScope.of(context).repository.adjustStock({
+      'productId': product.id,
+      'adjustmentQuantity': 0,
+      'targetQuantity': targetValue,
+      'reason': selectedReason,
+      if (noteValue.isNotEmpty) 'notes': noteValue,
+    });
+    return true;
+  } catch (e) {
+    if (context.mounted) showMessage(context, readableError(e), error: true);
+    return false;
+  }
+}
+
+Future<void> showProductMovementsSheet(
+  BuildContext context,
+  Product product,
+) async {
+  try {
+    final items = await AppScope.of(
+      context,
+    ).repository.productMovements(product.id);
+    if (!context.mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (c) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${tr(context, 'Stock movements', 'Biến động kho')} · ${product.name}',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                ),
+                IconButton(
+                  tooltip: tr(context, 'Close', 'Đóng'),
+                  onPressed: () => Navigator.pop(c),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child:
+                  items.isEmpty
+                      ? EmptyState(
+                        icon: Icons.history,
+                        title: tr(
+                          context,
+                          'No stock movements yet',
+                          'Chưa có biến động kho',
+                        ),
+                        message: '',
+                      )
+                      : ListView.separated(
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const Divider(),
+                        itemBuilder: (_, i) {
+                          final item = items[i];
+                          final delta = jsonDouble(
+                            item['quantityDelta'] ?? item['adjustmentQuantity'],
+                          );
+                          final type = (item['type'] ?? 'adjustment').toString();
+                          final occurred = DateTime.tryParse(
+                            (item['occurredAt'] ?? item['adjustedAt'] ?? '')
+                                .toString(),
+                          );
+                          final typeLabel = switch (type) {
+                            'sale' => tr(context, 'Sale', 'Bán hàng'),
+                            'purchase' => tr(context, 'Purchase', 'Nhập hàng'),
+                            'sale_void' =>
+                              tr(context, 'Voided sale', 'Huỷ đơn bán'),
+                            'purchase_void' =>
+                              tr(context, 'Voided purchase', 'Huỷ đơn nhập'),
+                            _ => tr(context, 'Stock check', 'Kiểm kho'),
+                          };
+                          final ref = (item['reference'] ?? item['reason'] ?? '')
+                              .toString();
+                          final note = (item['notes'] ?? '').toString().trim();
+                          final afterVal = item['quantityAfter'];
+                          return ListTile(
+                            leading: Icon(
+                              delta >= 0
+                                  ? Icons.add_circle_outline
+                                  : Icons.remove_circle_outline,
+                              color:
+                                  delta >= 0
+                                      ? TenvoraColors.positive
+                                      : TenvoraColors.danger,
+                            ),
+                            title: Text(
+                              '${delta >= 0 ? '+' : ''}${stockQuantity(delta)} ${product.unit} · $typeLabel',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(
+                              [
+                                if (occurred != null) shortDateTime(occurred),
+                                if (ref.isNotEmpty) ref,
+                                if (note.isNotEmpty) note,
+                              ].join(' · '),
+                            ),
+                            trailing:
+                                afterVal != null
+                                    ? Text(
+                                      '→ ${stockQuantity(jsonDouble(afterVal))}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    )
+                                    : null,
+                          );
+                        },
+                      ),
+            ),
+          ],
+        ),
+      ),
+    );
+  } catch (e) {
+    if (context.mounted) showMessage(context, readableError(e), error: true);
+  }
+}
 
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
@@ -25,6 +340,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   bool _ready = false;
   int _page = 1;
   String _status = 'Active';
+  String? _stockFilter;
   @override
   void dispose() {
     _search.dispose();
@@ -45,6 +361,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       search: _search.text,
       page: _page,
       active: _status == 'All' ? null : _status == 'Active',
+      stock: _stockFilter,
     );
   }
 
@@ -114,6 +431,43 @@ class _ProductsScreenState extends State<ProductsScreen> {
               _reload();
             },
           ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilterChip(
+                  label: Text(tr(context, 'All stock', 'Tất cả kho')),
+                  selected: _stockFilter == null,
+                  onSelected: (_) {
+                    _stockFilter = null;
+                    _page = 1;
+                    _reload();
+                  },
+                ),
+                FilterChip(
+                  label: Text(tr(context, 'Low stock', 'Sắp hết')),
+                  selected: _stockFilter == 'low_stock',
+                  onSelected: (selected) {
+                    _stockFilter = selected ? 'low_stock' : null;
+                    _page = 1;
+                    _reload();
+                  },
+                ),
+                FilterChip(
+                  label: Text(tr(context, 'Out of stock', 'Hết hàng')),
+                  selected: _stockFilter == 'out_of_stock',
+                  onSelected: (selected) {
+                    _stockFilter = selected ? 'out_of_stock' : null;
+                    _page = 1;
+                    _reload();
+                  },
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 12),
           Expanded(
             child: FutureBuilder<PagedResult<Product>>(
@@ -172,84 +526,154 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         );
                       }
                       final p = items[i];
+                      final canManage = AppScope.of(context).user!.canManage;
+                      final isOutOfStock =
+                          p.trackInventory && p.stockQuantity <= 0;
                       return PaperCard(
-                        onTap:
-                            AppScope.of(context).user!.canManage
-                                ? () => _edit(p)
-                                : null,
-                        child: Row(
+                        onTap: canManage ? () => _edit(p) : null,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.primary.withValues(alpha: .1),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(
-                                Icons.inventory_2_outlined,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
+                            Row(
+                              children: [
+                                if (p.imageDataUrl?.trim().isNotEmpty ?? false)
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: buildProductPhoto(
+                                      context,
+                                      p.imageDataUrl,
+                                      height: 48,
+                                      width: 48,
+                                    ),
+                                  )
+                                else
+                                  Container(
+                                    width: 48,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary.withValues(alpha: .1),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(
+                                      Icons.inventory_2_outlined,
+                                      color: Theme.of(context).colorScheme.primary,
+                                    ),
+                                  ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Flexible(
-                                        child: Text(
-                                          p.name,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              p.name,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
                                           ),
-                                        ),
+                                          if (isOutOfStock) ...[
+                                            const SizedBox(width: 6),
+                                            StatusPill(
+                                              tr(
+                                                context,
+                                                'Out of stock',
+                                                'Hết hàng',
+                                              ),
+                                              positive: false,
+                                            ),
+                                          ] else if (p.lowStock) ...[
+                                            const SizedBox(width: 6),
+                                            StatusPill(
+                                              tr(
+                                                context,
+                                                'Low stock',
+                                                'Sắp hết',
+                                              ),
+                                              positive: false,
+                                            ),
+                                          ],
+                                        ],
                                       ),
-                                      if (p.lowStock) ...[
-                                        const SizedBox(width: 6),
-                                        StatusPill(
-                                          tr(context, 'Low stock', 'Sắp hết'),
-                                          positive: false,
-                                        ),
-                                      ],
+                                      Text(
+                                        [
+                                          if (p.sku?.isNotEmpty ?? false) p.sku!,
+                                          p.unit,
+                                        ].join(' · '),
+                                        style:
+                                            Theme.of(context).textTheme.bodySmall,
+                                      ),
                                     ],
                                   ),
-                                  Text(
-                                    [
-                                      if (p.sku?.isNotEmpty ?? false) p.sku!,
-                                      p.unit,
-                                    ].join(' · '),
-                                    style:
-                                        Theme.of(context).textTheme.bodySmall,
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      money(p.defaultPrice, p.currency),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    if (p.trackInventory)
+                                      Text(
+                                        '${stockQuantity(p.stockQuantity)} ${p.unit}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color:
+                                              (isOutOfStock || p.lowStock)
+                                                  ? TenvoraColors.danger
+                                                  : null,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            if (p.trackInventory && canManage) ...[
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: () async {
+                                        final changed =
+                                            await showPhysicalStockCheckDialog(
+                                              context,
+                                              p,
+                                            );
+                                        if (changed && mounted) _reload();
+                                      },
+                                      icon: const Icon(
+                                        Icons.fact_check_outlined,
+                                        size: 18,
+                                      ),
+                                      label: Text(
+                                        tr(context, 'Stock check', 'Kiểm kho'),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  IconButton.outlined(
+                                    tooltip: tr(
+                                      context,
+                                      'Stock movements',
+                                      'Biến động kho',
+                                    ),
+                                    onPressed:
+                                        () => showProductMovementsSheet(
+                                          context,
+                                          p,
+                                        ),
+                                    icon: const Icon(Icons.history),
                                   ),
                                 ],
                               ),
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  money(p.defaultPrice, p.currency),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                if (p.trackInventory)
-                                  Text(
-                                    '${stockQuantity(p.stockQuantity)} ${p.unit}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color:
-                                          p.lowStock
-                                              ? TenvoraColors.danger
-                                              : null,
-                                    ),
-                                  ),
-                              ],
-                            ),
+                            ],
                           ],
                         ),
                       );
@@ -353,24 +777,12 @@ class _ProductFormState extends State<_ProductForm> with ActionGuard {
     }
   }
 
-  Widget _photoPreview() {
-    final bytes = dataUrlBytes(_imageData ?? widget.product?.imageDataUrl);
-    Widget unavailable() => SizedBox(
-      height: 150,
-      child: Center(
-        child: Text(
-          tr(context, 'Photo unavailable', 'Không hiển thị được ảnh'),
-        ),
-      ),
-    );
-    if (bytes == null) return unavailable();
-    return Image.memory(
-      bytes,
-      height: 150,
-      fit: BoxFit.cover,
-      errorBuilder: (_, error, stack) => unavailable(),
-    );
-  }
+  Widget _photoPreview() => buildProductPhoto(
+    context,
+    _imageData ?? widget.product?.imageDataUrl,
+    height: 150,
+    fit: BoxFit.cover,
+  );
 
   Future<void> _save() => runAction(() => _saveAction());
 
@@ -413,136 +825,14 @@ class _ProductFormState extends State<_ProductForm> with ActionGuard {
   Future<void> _adjust() => runAction(() => _adjustAction());
 
   Future<void> _adjustAction() async {
-    final amount = TextEditingController();
-    final reason = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder:
-          (c) => AlertDialog(
-            scrollable: true,
-            title: Text(tr(context, 'Adjust stock', 'Điều chỉnh kho')),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: amount,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    signed: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: tr(context, 'Quantity (+/-)', 'Số lượng (+/-)'),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: reason,
-                  decoration: InputDecoration(
-                    labelText: tr(context, 'Reason', 'Lý do'),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(c, false),
-                child: Text(tr(context, 'Cancel', 'Hủy')),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(c, true),
-                child: Text(tr(context, 'Adjust', 'Điều chỉnh')),
-              ),
-            ],
-          ),
+    final changed = await showPhysicalStockCheckDialog(
+      context,
+      widget.product!,
     );
-    if (!mounted) return;
-    if (ok == true) {
-      try {
-        await AppScope.of(context).repository.adjustStock({
-          'productId': widget.product!.id,
-          'adjustmentQuantity': numberOf(amount.text),
-          'reason': reason.text.trim(),
-        });
-        if (mounted) Navigator.pop(context, true);
-      } catch (e) {
-        if (mounted) showMessage(context, readableError(e), error: true);
-      }
-    }
+    if (changed && mounted) Navigator.pop(context, true);
   }
 
-  Future<void> _history() async {
-    try {
-      final items = await AppScope.of(
-        context,
-      ).repository.stockAdjustments(widget.product!.id);
-      if (!mounted) return;
-      await showModalBottomSheet<void>(
-        context: context,
-        useSafeArea: true,
-        builder:
-            (c) => Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          tr(context, 'Stock history', 'Lịch sử tồn kho'),
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: tr(context, 'Close', 'Đóng'),
-                        onPressed: () => Navigator.pop(c),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
-                  ),
-                  Expanded(
-                    child:
-                        items.isEmpty
-                            ? EmptyState(
-                              icon: Icons.history,
-                              title: tr(
-                                context,
-                                'No adjustments',
-                                'Chưa có điều chỉnh',
-                              ),
-                              message: '',
-                            )
-                            : ListView.separated(
-                              itemCount: items.length,
-                              separatorBuilder: (_, _) => const Divider(),
-                              itemBuilder: (_, i) {
-                                final item = items[i];
-                                final quantity = jsonDouble(
-                                  item['adjustmentQuantity'],
-                                );
-                                return ListTile(
-                                  leading: Icon(
-                                    quantity >= 0
-                                        ? Icons.add_circle_outline
-                                        : Icons.remove_circle_outline,
-                                  ),
-                                  title: Text(
-                                    '${quantity >= 0 ? '+' : ''}$quantity ${widget.product!.unit}',
-                                  ),
-                                  subtitle: Text('${item['reason'] ?? ''}'),
-                                  trailing: Text(
-                                    '${item['quantityAfter'] ?? ''}',
-                                  ),
-                                );
-                              },
-                            ),
-                  ),
-                ],
-              ),
-            ),
-      );
-    } catch (e) {
-      if (mounted) showMessage(context, readableError(e), error: true);
-    }
-  }
+  Future<void> _history() => showProductMovementsSheet(context, widget.product!);
 
   Future<void> _remove() => runAction(() => _removeAction());
 
