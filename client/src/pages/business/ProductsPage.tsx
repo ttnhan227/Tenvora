@@ -24,10 +24,10 @@ import { exportToCsv } from "@/lib/csvExport";
 import { resolveRecordMediaUrl } from "@/lib/imageUpload";
 import { apiError, businessMoney, businessService, Product, ProductInput } from "@/services/businessService";
 
-const emptyProduct: ProductInput = {
+const createEmptyProduct = (defaultUnit: string): ProductInput => ({
   name: "",
   sku: "",
-  unit: "item",
+  unit: defaultUnit,
   defaultPrice: 0,
   costPrice: 0,
   stockQuantity: 0,
@@ -37,7 +37,7 @@ const emptyProduct: ProductInput = {
   imageDataUrl: undefined,
   removeImage: false,
   isActive: true,
-};
+});
 
 export default function ProductsPage() {
   const { isVietnamese, t } = useLanguage();
@@ -69,10 +69,11 @@ export default function ProductsPage() {
       setPage(1);
     }
   }, [params]);
+  const defaultUnit = t("products.defaultUnit", isVietnamese ? "cái" : "item");
   const [dialogOpen, setDialogOpen] = useState(params.get("create") === "1");
   const [editing, setEditing] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
-  const [form, setForm] = useState<ProductInput>(emptyProduct);
+  const [form, setForm] = useState<ProductInput>(() => createEmptyProduct(defaultUnit));
 
   // Stock Adjustment modals
   const [adjustModalProduct, setAdjustModalProduct] = useState<Product | null>(null);
@@ -248,7 +249,7 @@ export default function ProductsPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm(emptyProduct);
+    setForm(createEmptyProduct(defaultUnit));
     setDialogOpen(true);
   };
 
@@ -309,32 +310,33 @@ export default function ProductsPage() {
           }
           actions={
             <div className="flex w-full flex-wrap items-center gap-2 lg:flex-nowrap">
+              {canManageRecords && (
+                <Button onClick={openCreate} className="h-10 shrink-0 gap-2 sm:order-last lg:ml-auto">
+                  <Plus className="h-4 w-4" />
+                  {isVietnamese ? "Thêm hàng hoá" : "Add product"}
+                </Button>
+              )}
               <Button
                 variant="outline"
+                size="sm"
                 onClick={() => setGlobalHistoryOpen(true)}
-                className="h-10 shrink-0 gap-2"
+                className="h-9 sm:h-10 shrink-0 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground"
               >
                 <History className="h-4 w-4" />
-                {isVietnamese ? "Nhật ký điều chỉnh kho" : "Stock Adjustments"}
+                {isVietnamese ? "Nhật ký kho" : "Stock Adjustments"}
               </Button>
               {canManageRecords && (
-                <Button asChild variant="outline" className="h-10 shrink-0 gap-2">
+                <Button asChild variant="outline" size="sm" className="h-9 sm:h-10 shrink-0 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground">
                   <Link to="/imports?type=products">
                     <Upload className="h-4 w-4" />
-                    {isVietnamese ? "Nhập Excel / CSV" : "Import Excel / CSV"}
+                    {isVietnamese ? "Nhập CSV" : "Import Excel / CSV"}
                   </Link>
                 </Button>
               )}
               {products.length > 0 && (
-                <Button variant="outline" onClick={handleExportCsv} className="h-10 shrink-0 gap-2">
+                <Button variant="outline" size="sm" onClick={handleExportCsv} className="h-9 sm:h-10 shrink-0 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground">
                   <Download className="h-4 w-4" />
                   {isVietnamese ? "Xuất CSV" : "Export CSV"}
-                </Button>
-              )}
-              {canManageRecords && (
-                <Button onClick={openCreate} className="h-10 shrink-0 gap-2 lg:ml-auto">
-                  <Plus className="h-4 w-4" />
-                  {isVietnamese ? "Thêm hàng hoá" : "Add product"}
                 </Button>
               )}
             </div>
@@ -628,6 +630,16 @@ export default function ProductsPage() {
                       {(() => {
                         const defaultPrice = product.defaultPrice;
                         const costPrice = product.costPrice ?? 0;
+                        if (costPrice <= 0) {
+                          return (
+                            <div className="flex items-center justify-between text-xs pt-1.5 border-t border-muted/30">
+                              <span className="text-muted-foreground">{isVietnamese ? "Lãi gộp định mức" : "Gross Margin"}</span>
+                              <span className="font-medium text-muted-foreground">
+                                {t("products.noCostPrice", isVietnamese ? "Chưa nhập giá vốn" : "Cost price not set")}
+                              </span>
+                            </div>
+                          );
+                        }
                         const grossProfit = defaultPrice - costPrice;
                         const marginPercent = defaultPrice > 0 ? Math.round((grossProfit / defaultPrice) * 100) : 0;
                         return (

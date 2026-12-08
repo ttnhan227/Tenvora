@@ -4,7 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AuthProvider } from "@/contexts/AuthContext";
-import { LanguageProvider } from "@/contexts/LanguageContext";
+import { LanguageProvider, useLanguage } from "@/contexts/LanguageContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { RequestActivityIndicator } from "@/components/RequestActivityIndicator";
@@ -124,10 +124,20 @@ function RedirectWithSearch({ to }: { to: string }) {
   return <Navigate to={`${to}${search}`} replace />;
 }
 
+function RouteFallback() {
+  const { t } = useLanguage();
+  return (
+    <div role="status" className="flex min-h-screen items-center justify-center bg-background p-8 text-sm font-bold text-muted-foreground">
+      <span className="mr-3 h-3 w-3 animate-pulse rounded-full bg-primary" />
+      {t("common.openingApp", "Opening Tenvora…")}
+    </div>
+  );
+}
+
 export default function App() {
   return <QueryClientProvider client={queryClient}><AuthProvider><BrowserRouter><RouteLanguageProvider><TooltipProvider>
     <Toaster /><Sonner /><RequestActivityIndicator /><AiDataConsent />
-    <ErrorBoundary><Suspense fallback={<div role="status" className="flex min-h-screen items-center justify-center bg-background p-8 text-sm font-bold text-muted-foreground"><span className="mr-3 h-3 w-3 animate-pulse rounded-full bg-primary" />Opening Tenvora…</div>}>
+    <ErrorBoundary><Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/" element={<Index />} />
         <Route path="/mobile" element={<MobileLandingPage />} />

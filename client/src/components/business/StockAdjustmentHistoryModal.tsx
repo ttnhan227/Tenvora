@@ -34,34 +34,52 @@ export function StockAdjustmentHistoryModal({
 
   const isLoading = productId ? loadingMovements : loadingAdjustments;
 
-  const movementTypeLabel = (type: string) => {
+  const movementTypeLabel = (type: string, reason?: string | null) => {
     switch (type) {
       case "sale":
         return t("products.movementSale");
       case "purchase":
         return t("products.movementPurchase");
+      case "sale_amended":
+        return t("products.movementSaleAmended", isVietnamese ? "Sửa đơn bán" : "Edited sale");
+      case "purchase_amended":
+        return t("products.movementPurchaseAmended", isVietnamese ? "Sửa đơn nhập" : "Edited purchase");
       case "sale_void":
-        return t("products.movementSaleVoid");
+        return reason === "amended"
+          ? t("products.movementSaleAmended", isVietnamese ? "Sửa đơn bán" : "Edited sale")
+          : t("products.movementSaleVoid");
       case "purchase_void":
-        return t("products.movementPurchaseVoid");
+        return reason === "amended"
+          ? t("products.movementPurchaseAmended", isVietnamese ? "Sửa đơn nhập" : "Edited purchase")
+          : t("products.movementPurchaseVoid");
       default:
         return t("products.movementAdjustment");
     }
   };
 
   const reasonLabel = (reason: string) => {
-    switch (reason) {
-      case "Physical Count Correction":
+    switch (reason.trim().toLowerCase()) {
+      case "physical count correction":
+      case "physical_count_correction":
+      case "count correction":
+      case "stocktake":
         return isVietnamese ? "Kiểm kê định kỳ" : "Count correction";
-      case "Damaged Goods":
+      case "damaged goods":
+      case "damaged":
         return isVietnamese ? "Hàng vỡ / hỏng" : "Damaged goods";
-      case "Spoilage / Expired":
+      case "spoilage / expired":
+      case "spoilage":
+      case "expired":
         return isVietnamese ? "Hết hạn / Hư hỏng" : "Spoiled / expired";
-      case "Loss / Shrinkage":
+      case "loss / shrinkage":
+      case "loss":
+      case "shrinkage":
         return isVietnamese ? "Hao hụt / Thất thoát" : "Shrinkage / loss";
-      case "Internal Use":
+      case "internal use":
+      case "internal_use":
         return isVietnamese ? "Dùng nội bộ" : "Internal use";
-      case "Return to Supplier":
+      case "return to supplier":
+      case "return_to_supplier":
         return isVietnamese ? "Trả nhà cung cấp" : "Return to supplier";
       default:
         return reason;
@@ -106,7 +124,7 @@ export function StockAdjustmentHistoryModal({
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="inline-flex items-center rounded-full bg-muted/60 px-2 py-0.5 text-[11px] font-semibold text-foreground">
-                        {movementTypeLabel(mov.type)}
+                        {movementTypeLabel(mov.type, mov.reason)}
                       </span>
                       <span className="font-mono text-[11px] text-muted-foreground">
                         {mov.type === "adjustment" ? reasonLabel(mov.reason ?? mov.reference) : mov.reference}

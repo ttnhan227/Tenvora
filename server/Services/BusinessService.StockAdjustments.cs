@@ -183,18 +183,19 @@ public sealed partial class BusinessService
 
             if (string.Equals(sale.Status, SaleStatuses.Voided, StringComparison.OrdinalIgnoreCase))
             {
+                var isAmendment = sale.ReplacedBySaleId.HasValue;
                 var voidId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"sale-void:{item.Id:N}"))[..16]);
                 movements.Add(new ProductStockMovementDto(
                     voidId,
                     product.Id,
                     product.Name,
                     product.Unit,
-                    "sale_void",
+                    isAmendment ? "sale_amended" : "sale_void",
                     Money(item.Quantity),
                     null,
                     null,
                     sale.SaleNumber,
-                    "voided",
+                    isAmendment ? "amended" : "voided",
                     sale.Notes ?? sale.Customer?.Name,
                     sale.UpdatedAt
                 ));
@@ -227,18 +228,19 @@ public sealed partial class BusinessService
 
             if (string.Equals(purchase.Status, PurchaseStatuses.Voided, StringComparison.OrdinalIgnoreCase))
             {
+                var isAmendment = purchase.ReplacedByPurchaseId.HasValue;
                 var voidId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"purchase-void:{item.Id:N}"))[..16]);
                 movements.Add(new ProductStockMovementDto(
                     voidId,
                     product.Id,
                     product.Name,
                     product.Unit,
-                    "purchase_void",
+                    isAmendment ? "purchase_amended" : "purchase_void",
                     Money(-item.Quantity),
                     null,
                     null,
                     purchase.PurchaseNumber,
-                    "voided",
+                    isAmendment ? "amended" : "voided",
                     purchase.Notes ?? purchase.Supplier?.Name,
                     purchase.UpdatedAt
                 ));

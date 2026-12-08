@@ -260,8 +260,8 @@ export default function CustomersPage() {
         isVietnamese ? `Đã thu ${businessMoney(repayAmount, curr)} từ ${name}` : `Collected ${businessMoney(repayAmount, curr)} from ${name}`,
         {
           description: isVietnamese
-            ? `Đã phân bổ thanh toán qua ${result?.affectedSales.length ?? 0} đơn bán cũ nhất (FIFO). Số dư còn lại: ${businessMoney(result?.remainingBalance ?? 0, curr)}.`
-            : `Allocated across ${result?.affectedSales.length ?? 0} sales (FIFO). Remaining debt: ${businessMoney(result?.remainingBalance ?? 0, curr)}.`,
+            ? `Đã phân bổ thanh toán qua ${result?.affectedSales.length ?? 0} đơn bán cũ nhất. Số dư còn lại: ${businessMoney(result?.remainingBalance ?? 0, curr)}.`
+            : `Allocated across ${result?.affectedSales.length ?? 0} oldest sales. Remaining debt: ${businessMoney(result?.remainingBalance ?? 0, curr)}.`,
         }
       );
     },
@@ -335,18 +335,18 @@ export default function CustomersPage() {
               : "Keep names, contact details, sales, payments, and current balances together."
           }
           actions={
-            <div className="flex flex-wrap gap-2">
-              {canManageRecords && <Button asChild variant="outline" className="gap-2"><Link to="/imports?type=customers"><FileUp className="h-4 w-4" />{isVietnamese ? "Nhập danh sách" : "Import list"}</Link></Button>}
+            <div className="flex flex-wrap items-center gap-2">
+              {canManageRecords && <Button onClick={openCreate} className="gap-2 sm:order-last">
+                <Plus className="h-4 w-4" />
+                {isVietnamese ? "Thêm khách hàng" : "Add customer"}
+              </Button>}
+              {canManageRecords && <Button asChild variant="outline" size="sm" className="h-9 sm:h-10 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground"><Link to="/imports?type=customers"><FileUp className="h-4 w-4" />{isVietnamese ? "Nhập danh sách" : "Import list"}</Link></Button>}
               {rawCustomers.length > 0 && (
-                <Button variant="outline" onClick={handleExportCsv} className="gap-2">
+                <Button variant="outline" size="sm" onClick={handleExportCsv} className="h-9 sm:h-10 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground">
                   <Download className="h-4 w-4" />
                   {isVietnamese ? "Xuất CSV" : "Export CSV"}
                 </Button>
               )}
-              {canManageRecords && <Button onClick={openCreate} className="gap-2">
-                <Plus className="h-4 w-4" />
-                {isVietnamese ? "Thêm khách hàng" : "Add customer"}
-              </Button>}
             </div>
           }
         />
@@ -676,8 +676,8 @@ export default function CustomersPage() {
             </DialogTitle>
             <DialogDescription>
               {isVietnamese
-                ? "Khoản thu này sẽ tự động trừ vào các đơn nợ cũ nhất theo thứ tự thời gian (FIFO)."
-                : "Payment automatically settles oldest outstanding sales first (FIFO)."}
+                ? "Khoản thu này sẽ tự động trừ vào các đơn nợ cũ nhất trước."
+                : "Payment automatically settles the oldest outstanding sales first."}
             </DialogDescription>
           </DialogHeader>
 

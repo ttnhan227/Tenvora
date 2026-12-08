@@ -37,17 +37,23 @@ export function GoogleSignInButton({
   onError,
   text = "continue_with",
 }: GoogleSignInButtonProps) {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const buttonRef = useRef<HTMLDivElement>(null);
   const onCredentialRef = useRef(onCredential);
   const onErrorRef = useRef(onError);
   const initializedRef = useRef(false);
 
   const googleLocale = language === "pt-BR" ? "pt_BR" : language || "en";
+  const loadErrorMessage = t(
+    "auth.googleLoadError",
+    "Google sign-in could not be loaded. Check your connection.",
+  );
+  const loadErrorRef = useRef(loadErrorMessage);
 
   useEffect(() => {
     onCredentialRef.current = onCredential;
     onErrorRef.current = onError;
+    loadErrorRef.current = loadErrorMessage;
   });
 
   useEffect(() => {
@@ -64,6 +70,7 @@ export function GoogleSignInButton({
         initializedRef.current = true;
       }
       buttonRef.current.replaceChildren();
+      const containerWidth = buttonRef.current.clientWidth || Math.max(200, window.innerWidth - 80);
       window.google.accounts.id.renderButton(buttonRef.current, {
         type: "standard",
         theme: "outline",
@@ -71,7 +78,7 @@ export function GoogleSignInButton({
         text,
         locale: googleLocale,
         shape: "rectangular",
-        width: Math.min(360, buttonRef.current.clientWidth || 360),
+        width: Math.max(200, Math.min(360, Math.floor(containerWidth))),
       });
     };
 
@@ -92,10 +99,7 @@ export function GoogleSignInButton({
     script.async = true;
     script.defer = true;
     script.onload = render;
-    script.onerror = () =>
-      onErrorRef.current(
-        "Google sign-in could not be loaded. Check your connection.",
-      );
+    script.onerror = () => onErrorRef.current(loadErrorRef.current);
     document.head.appendChild(script);
 
     return () => {
@@ -107,9 +111,9 @@ export function GoogleSignInButton({
 
   return (
     <div
-      className={`w-full flex justify-center ${disabled ? "opacity-50 pointer-events-none" : ""}`}
+      className={`w-full max-w-full overflow-hidden flex justify-center ${disabled ? "opacity-50 pointer-events-none" : ""}`}
       ref={buttonRef}
-      aria-label="Continue with Google"
+      aria-label={t("auth.continueWithGoogle", "Continue with Google")}
     />
   );
 }

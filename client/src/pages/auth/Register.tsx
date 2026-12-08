@@ -75,19 +75,19 @@ export default function Register() {
   const isBusy = isLoading || googleBusy;
 
   return (
-    <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-[1fr_1fr]">
+    <div className="grid min-h-screen overflow-x-clip bg-background text-foreground lg:grid-cols-[1fr_1fr]">
       <AuthAside title={isVietnamese ? "Biến cách bạn đang làm việc thành một hệ thống sổ sách ngăn nắp, rõ ràng." : "Turn the way you already work into one clear, organized record."} />
-      <main className="flex min-h-screen items-center justify-center px-4 py-10 sm:px-8">
-        <div className="w-full max-w-lg">
-          <div className="mb-7 flex items-center justify-between">
-            <Link to="/" className="friendly-focus inline-flex items-center gap-2 rounded-lg text-sm font-bold text-muted-foreground hover:text-foreground">
-              <ArrowLeft size={16} />
-              {isVietnamese ? "Trang chủ" : "Back home"}
+      <main className="flex min-h-screen min-w-0 items-center justify-center px-4 py-8 sm:px-8 sm:py-10">
+        <div className="w-full min-w-0 max-w-lg">
+          <div className="mb-7 flex items-center justify-between gap-2">
+            <Link to="/" className="friendly-focus inline-flex min-w-0 items-center gap-2 rounded-lg text-sm font-bold text-muted-foreground hover:text-foreground">
+              <ArrowLeft size={16} className="shrink-0" />
+              <span className="truncate">{isVietnamese ? "Trang chủ" : "Back home"}</span>
             </Link>
             <LanguageToggle />
           </div>
           <BrandLogo to="/" size="lg" />
-          <div className="paper-card mt-6 p-6 sm:p-8">
+          <div className="paper-card mt-6 min-w-0 p-5 sm:p-8">
             <span className="notebook-label">{isVietnamese ? "Thiết lập nhanh gọn" : "One simple setup"}</span>
             <h1 className="mt-4 text-3xl font-bold">{isVietnamese ? "Tạo sổ tay kinh doanh của bạn" : "Create your business notebook"}</h1>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -180,7 +180,7 @@ export default function Register() {
               <div className="space-y-2">
                 <Label htmlFor="currency">{isVietnamese ? "Loại tiền tệ sử dụng chính?" : "What currency do you use?"}</Label>
                 <Select value={baseCurrency} onValueChange={(value) => { setBaseCurrency(value); clear("baseCurrency"); }} disabled={isBusy}>
-                  <SelectTrigger id="currency"><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="currency" className="w-full min-w-0"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="VND">VND (₫) — Vietnamese Đồng</SelectItem>
                     <SelectItem value="USD">USD ($) — US Dollar</SelectItem>

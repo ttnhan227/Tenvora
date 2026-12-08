@@ -131,7 +131,12 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
     if (needsOnboarding) {
+      setOpen(false);
       setSetupOpen(true);
     }
   }, [needsOnboarding]);
@@ -165,7 +170,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   const isMobileDrawerHidden = !isDesktop && !open;
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen overflow-x-clip bg-background text-foreground">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-100 focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-primary-foreground focus:shadow-lg"
@@ -181,7 +186,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
         aria-modal={isMobileDrawerOpen ? true : undefined}
         aria-label={t("nav.workspaceNavigation", "Workspace navigation")}
         aria-hidden={isMobileDrawerHidden ? true : undefined}
-        className={`fixed inset-y-0 left-0 z-50 flex w-68 flex-col overscroll-contain border-r border-sidebar-border bg-sidebar transition-transform duration-200 md:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
+        className={`fixed inset-y-0 left-0 z-50 flex w-68 max-w-[85vw] flex-col overscroll-contain border-r border-sidebar-border bg-sidebar transition-transform duration-200 md:visible md:pointer-events-auto md:translate-x-0 ${open ? "visible pointer-events-auto translate-x-0" : "invisible pointer-events-none -translate-x-full"}`}
       >
         <div className="flex h-20 items-center justify-between px-5">
           <BrandLogo to="" size="md" />
@@ -299,7 +304,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
             </button>
 
             <Button asChild size="sm" className="hidden xl:inline-flex">
-              <Link to="/sales?create=1"><Plus />{t("header.newSale", "+ Bán hàng")}</Link>
+              <Link to="/sales?create=1"><Plus />{t("header.newSale", "Bán hàng").replace(/^\+\s*/, "")}</Link>
             </Button>
             <Button
               asChild

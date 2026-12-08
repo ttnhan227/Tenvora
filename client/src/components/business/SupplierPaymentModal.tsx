@@ -143,7 +143,9 @@ export function SupplierPaymentModal({
               : `Pay supplier: ${activeSupplier?.name || "Supplier"}`}
           </DialogTitle>
           <DialogDescription>
-            {t("The payment will automatically settle oldest unpaid purchases first (FIFO).")}
+            {isVietnamese
+              ? "Khoản thanh toán sẽ tự động trừ vào các đơn nhập cũ nhất trước."
+              : "The payment will automatically settle the oldest unpaid purchases first."}
           </DialogDescription>
         </DialogHeader>
 

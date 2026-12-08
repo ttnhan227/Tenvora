@@ -153,7 +153,7 @@ describe("Web Sửa đơn (Edit / Correct) sale workflow (TEN-UX-006)", () => {
     fireEvent.click(editBtn);
 
     expect(await screen.findByRole("heading", { name: /(Sửa đơn|Edit \/ Correct) · SALE-20260401-0001/i }, { timeout: 5000 })).toBeInTheDocument();
-    expect(screen.getByText(/(lịch sử kiểm toán|audit history)/i)).toBeInTheDocument();
+    expect(screen.getByText(/(để đối chiếu|kept for reference)/i)).toBeInTheDocument();
 
     const submitBtn = screen.getByRole("button", { name: /(Lưu đơn bán|Save sale|Ghi đơn bán)/i });
     fireEvent.click(submitBtn);

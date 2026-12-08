@@ -157,7 +157,7 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-2xl gap-6 p-6 sm:p-8"
+        className="max-w-2xl gap-5 overflow-x-hidden p-4 sm:gap-6 sm:p-8"
         showCloseButton={false}
         onEscapeKeyDown={(event) => event.preventDefault()}
         onPointerDownOutside={(event) => event.preventDefault()}
@@ -352,17 +352,17 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
 
         {/* STEP 3: Summary & Ready */}
         {step === 3 && (
-          <div className="space-y-5">
-            <div className="rounded-2xl border bg-card p-5 sm:p-6 shadow-sm">
-              <div className="flex items-start justify-between">
-                <div>
-                  <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary">
+          <div className="min-w-0 space-y-5">
+            <div className="min-w-0 rounded-2xl border bg-card p-4 sm:p-6 shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <span className="inline-block rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary">
                     {isVietnamese ? t(`profile.${selectedType}`) : activeProfile.badge}
                   </span>
-                  <h3 className="mt-2 text-xl font-bold">{companyName || (isVietnamese ? "Doanh nghiệp của bạn" : "Your Business")}</h3>
+                  <h3 className="mt-2 break-words text-xl font-bold">{companyName || (isVietnamese ? "Doanh nghiệp của bạn" : "Your Business")}</h3>
                   <p className="text-sm text-muted-foreground">{isVietnamese ? t(`profile.${selectedType}Desc`) : activeProfile.tagline}</p>
                 </div>
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <p className="text-xs font-semibold text-muted-foreground">{isVietnamese ? "Tiền tệ" : "Notebook currency"}</p>
                   <p className="text-lg font-bold text-primary">{activeCurrency}</p>
                 </div>
@@ -374,11 +374,11 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
                 </p>
                 <div className="mt-3 space-y-2.5">
                   {activeProfile.starterSteps.map((s, index) => (
-                    <div key={s.title} className="flex items-start gap-3 text-sm">
+                    <div key={s.title} className="flex min-w-0 items-start gap-3 text-sm">
                       <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent font-bold text-primary text-xs">
                         {index + 1}
                       </span>
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <p className="font-bold text-foreground">{isVietnamese ? onboardingStepTitle(s.actionHref) : s.title}</p>
                         <p className="text-xs text-muted-foreground">{isVietnamese ? "Mở mục này để thêm bản ghi đầu tiên." : s.description}</p>
                       </div>
@@ -387,11 +387,11 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
                 </div>
               </div>
 
-              <div className="mt-5 rounded-xl border border-primary/20 bg-primary/5 p-3.5 flex items-center gap-3">
+              <div className="mt-5 flex min-w-0 items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3.5">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
                   <Sparkles className="h-5 w-5" />
                 </div>
-                <div className="text-xs">
+                <div className="min-w-0 flex-1 text-xs">
                   <p className="font-bold text-foreground">{isVietnamese ? "Trợ lý AI & ghi sổ nhanh" : "AI assistant & quick records"}</p>
                   <p className="text-muted-foreground">{isVietnamese ? "Gõ nội dung tự nhiên, sau đó kiểm tra và xác nhận trước khi lưu." : "Type naturally, then review and confirm before saving."}</p>
                 </div>
@@ -404,7 +404,7 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
           </div>
         )}
 
-        <div className="flex items-center justify-between border-t pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
           {step > 1 ? (
             <Button
               type="button"

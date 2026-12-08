@@ -185,6 +185,7 @@ export default function BusinessHome() {
                     tone={(data.periodNetProfit ?? 0) >= 0 ? "good" : "out"}
                   />
                   <MoneyCard
+                    to="/customers?debt=has_debt"
                     label={t("Customers owe you")}
                     value={businessMoney(data.outstandingCustomers, currency)}
                     detail={

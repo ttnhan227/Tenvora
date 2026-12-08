@@ -560,8 +560,8 @@ export default function CustomerDetailPage() {
             </DialogTitle>
             <DialogDescription>
               {isVietnamese
-                ? "Số tiền sẽ tự động được cấn trừ theo thứ tự từ đơn bán cũ nhất đến mới nhất (FIFO)."
-                : "The payment will automatically settle oldest unpaid sales first (FIFO)."}
+                ? "Số tiền sẽ tự động được cấn trừ từ đơn bán cũ nhất đến mới nhất."
+                : "The payment will automatically settle the oldest unpaid sales first."}
             </DialogDescription>
           </DialogHeader>
 

@@ -1,5 +1,5 @@
-import { useId } from "react";
-import { ArrowUpRight, NotebookPen } from "lucide-react";
+import { useId, useState } from "react";
+import { ArrowUpRight, ChevronDown, NotebookPen } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 const PAGE_KEYS = new Set([
@@ -26,6 +26,7 @@ export function ContextualAiBar({
 }) {
   const { t } = useLanguage();
   const headingId = useId();
+  const [mobileExpanded, setMobileExpanded] = useState(false);
   const key = pageKey(pathname);
   if (!PAGE_KEYS.has(key)) return null;
 
@@ -39,26 +40,37 @@ export function ContextualAiBar({
   return (
     <section
       aria-labelledby={headingId}
-      className="relative mb-6 overflow-hidden rounded-lg border border-primary/25 bg-accent/35 p-4 sm:p-5"
+      className="relative mb-4 overflow-hidden rounded-lg border border-primary/25 bg-accent/35 p-3 md:mb-6 md:p-4 sm:p-5"
     >
-      <div className="relative flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <span
-            aria-hidden="true"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-primary/20 bg-card text-primary"
-          >
-            <NotebookPen className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h2 id={headingId} className="text-sm font-bold tracking-tight">
-              {title}
-            </h2>
-            <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              {description}
-            </p>
+      <div className="relative flex flex-col gap-3 md:gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex min-w-0 flex-1 items-center justify-between gap-3 md:items-start">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 md:items-start md:gap-3">
+            <span
+              aria-hidden="true"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-primary/20 bg-card text-primary md:h-9 md:w-9"
+            >
+              <NotebookPen className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 id={headingId} className="truncate text-sm font-bold tracking-tight md:whitespace-normal">
+                {title}
+              </h2>
+              <p className={`${mobileExpanded ? "block" : "hidden"} mt-0.5 max-w-2xl text-xs leading-relaxed text-muted-foreground md:block sm:text-sm`}>
+                {description}
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setMobileExpanded((prev) => !prev)}
+            aria-expanded={mobileExpanded}
+            className="friendly-focus inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-border/80 bg-card px-2 text-xs font-semibold text-muted-foreground hover:text-foreground md:hidden"
+          >
+            <span>{mobileExpanded ? t("Show less", "Less") : t("Show all", "Tips")}</span>
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${mobileExpanded ? "rotate-180" : ""}`} aria-hidden="true" />
+          </button>
         </div>
-        <div className="flex flex-wrap gap-2 xl:max-w-[48%] xl:justify-end">
+        <div className={`${mobileExpanded ? "flex" : "hidden"} flex-wrap gap-2 md:flex xl:max-w-[48%] xl:justify-end`}>
           {prompts.map((prompt) => (
             <button
               key={prompt}

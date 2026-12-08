@@ -151,6 +151,8 @@ export default function SalesPage() {
   const [paymentChoice, setPaymentChoice] = useState<"paid" | "partial" | "unpaid">("paid");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [notes, setNotes] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const formErrorRef = useRef<HTMLDivElement>(null);
   const [payingSale, setPayingSale] = useState<Sale | null>(null);
   const [laterPayment, setLaterPayment] = useState(0);
   const [laterMethod, setLaterMethod] = useState("Cash");
@@ -246,10 +248,10 @@ export default function SalesPage() {
       products.map((p) => ({
         id: p.id,
         label: p.name,
-        sublabel: `/${p.unit} · ${p.trackInventory ? `${t("Stock")}: ${p.stockQuantity}` : t("Service")} · ${businessMoney(p.defaultPrice, p.currency)}`,
+        sublabel: `/${p.unit} · ${p.trackInventory ? `${t("sales.stockShort", isVietnamese ? "Tồn" : "Stock")}: ${p.stockQuantity}` : t("products.serviceBadge")} · ${businessMoney(p.defaultPrice, p.currency)}`,
         data: p,
       })),
-    [products, t],
+    [products, t, isVietnamese],
   );
 
   const create = useMutation({
@@ -400,9 +402,16 @@ export default function SalesPage() {
     setPaymentChoice("paid");
     setPaymentMethod("Cash");
     setNotes("");
+    setFormError(null);
   }
 
   const handleSelectWalkIn = () => {
+    setFormError(null);
+    if (walkInActive) {
+      setIsWalkIn(false);
+      setCustomerId("");
+      return;
+    }
     setIsWalkIn(true);
     setCustomerId("");
     setPaymentChoice("paid");
@@ -534,6 +543,7 @@ export default function SalesPage() {
   };
 
   function chooseProduct(index: number, productId: string, prodData?: Product) {
+    setFormError(null);
     const product = prodData ?? products.find((p) => p.id === productId);
     const existingIndex = items.findIndex((item, i) => i !== index && item.productId === productId);
     if (existingIndex >= 0) {
@@ -563,14 +573,32 @@ export default function SalesPage() {
   }
   function submit(event: FormEvent) {
     event.preventDefault();
-    if ((!isWalkIn && !customerId) || items.some((item) => !item.productId)) {
-      toast.error(isVietnamese ? "Hãy chọn khách hàng và hàng hoá cho từng dòng." : "Choose a customer and product for every line.");
+    const missingCustomer = !isWalkIn && !customerId;
+    const missingProduct = items.some((item) => !item.productId);
+    if (missingCustomer || missingProduct) {
+      const message =
+        missingCustomer && missingProduct
+          ? t("sales.validationMissingBoth", isVietnamese ? "Hãy chọn khách hàng và hàng hoá cho từng dòng." : "Choose a customer and a product for every line.")
+          : missingCustomer
+          ? t("sales.validationMissingCustomer", isVietnamese ? "Hãy chọn khách hàng hoặc bấm Khách lẻ (Bán nhanh)." : "Choose a customer or select Walk-in Guest.")
+          : t("sales.validationMissingProduct", isVietnamese ? "Hãy chọn hàng hoá cho từng dòng." : "Choose a product for every line.");
+      setFormError(message);
+      toast.error(message);
+      window.requestAnimationFrame(() => {
+        formErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
       return;
     }
     if (walkInActive && paymentChoice !== "paid") {
-      toast.error(t("sales.walkInCashOnly", isVietnamese ? "Đơn khách lẻ cần thanh toán đủ. Chọn khách có tên để ghi nợ." : "Walk-in sales must be paid in full. Choose a named customer to record credit."));
+      const message = t("sales.walkInCashOnly", isVietnamese ? "Đơn khách lẻ cần thanh toán đủ. Chọn khách có tên để ghi nợ." : "Walk-in sales must be paid in full. Choose a named customer to record credit.");
+      setFormError(message);
+      toast.error(message);
+      window.requestAnimationFrame(() => {
+        formErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
       return;
     }
+    setFormError(null);
     create.mutate();
   }
   function openPayment(sale: Sale) {
@@ -860,12 +888,17 @@ export default function SalesPage() {
                 <Label>{isVietnamese ? "Ai mua hàng?" : "Who bought it?"} *</Label>
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant={walkInActive ? "default" : "outline"}
                   size="sm"
+                  aria-pressed={walkInActive}
                   onClick={handleSelectWalkIn}
-                  className="h-7 text-xs gap-1.5 font-medium border border-amber-200/60 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-300"
+                  className={
+                    walkInActive
+                      ? "h-8 text-xs gap-1.5 font-semibold border border-primary bg-primary text-primary-foreground shadow-xs"
+                      : "h-8 text-xs gap-1.5 font-medium border border-border bg-card text-muted-foreground hover:border-primary/40 hover:bg-secondary/60 hover:text-foreground"
+                  }
                 >
-                  <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
+                  {walkInActive ? <Check className="h-3.5 w-3.5" /> : <Zap className="h-3.5 w-3.5" />}
                   {isVietnamese ? "Khách lẻ (Bán nhanh)" : "Walk-in Guest"}
                 </Button>
               </div>
@@ -886,6 +919,7 @@ export default function SalesPage() {
                   <CreatableCombobox
                     value={customerId}
                     onChange={(val, item) => {
+                      setFormError(null);
                       setIsWalkIn(Boolean(item?.isWalkIn));
                       setCustomerId(val);
                       if (item?.isWalkIn) {
@@ -1244,6 +1278,17 @@ export default function SalesPage() {
                 onChange={(e) => setNotes(e.target.value)}
               />
             </div>
+            {formError && (
+              <div
+                ref={formErrorRef}
+                role="alert"
+                aria-live="assertive"
+                className="flex items-start gap-2 rounded-xl border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-sm font-medium text-destructive"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
             <DialogFooter className="gap-2 sm:gap-0">
               <div className="flex items-center gap-2 mr-auto">
                 {items.some((i) => i.productId) && (
@@ -1268,7 +1313,6 @@ export default function SalesPage() {
               <Button
                 disabled={
                   create.isPending ||
-                  customers.length === 0 ||
                   products.length === 0
                 }
               >

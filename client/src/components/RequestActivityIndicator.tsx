@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { REQUEST_ACTIVITY_EVENT } from "@/lib/requestActivity";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export function RequestActivityIndicator() {
+  const { t } = useLanguage();
   const [activeRequests, setActiveRequests] = useState(0);
   const [showMessage, setShowMessage] = useState(false);
 
@@ -34,7 +36,7 @@ export function RequestActivityIndicator() {
       {showMessage && (
         <div role="status" aria-live="polite" className="fixed bottom-5 right-5 z-100 flex max-w-xs items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-foreground shadow-2xl">
           <Loader2 className="h-5 w-5 shrink-0 animate-spin text-primary" />
-          <p className="text-xs font-bold">Working on your request…</p>
+          <p className="text-xs font-bold">{t("common.workingOnRequest", "Working on your request…")}</p>
         </div>
       )}
     </>

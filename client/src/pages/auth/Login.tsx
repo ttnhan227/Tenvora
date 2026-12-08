@@ -78,19 +78,19 @@ export default function Login() {
   const isBusy = isLoading || googleBusy;
 
   return (
-    <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-[1fr_1fr]">
+    <div className="grid min-h-screen overflow-x-clip bg-background text-foreground lg:grid-cols-[1fr_1fr]">
       <AuthAside title={isVietnamese ? "Tiếp tục công việc kinh doanh của bạn một cách rõ ràng, chính xác." : "Pick up exactly where your business left off."} />
-      <main className="flex min-h-screen items-center justify-center px-4 py-10 sm:px-8">
-        <div className="w-full max-w-md">
-          <div className="mb-8 flex items-center justify-between">
-            <Link to="/" className="friendly-focus inline-flex items-center gap-2 rounded-lg text-sm font-bold text-muted-foreground hover:text-foreground">
-              <ArrowLeft size={16} />
-              {isVietnamese ? "Trang chủ" : "Back home"}
+      <main className="flex min-h-screen min-w-0 items-center justify-center px-4 py-8 sm:px-8 sm:py-10">
+        <div className="w-full min-w-0 max-w-md">
+          <div className="mb-8 flex items-center justify-between gap-2">
+            <Link to="/" className="friendly-focus inline-flex min-w-0 items-center gap-2 rounded-lg text-sm font-bold text-muted-foreground hover:text-foreground">
+              <ArrowLeft size={16} className="shrink-0" />
+              <span className="truncate">{isVietnamese ? "Trang chủ" : "Back home"}</span>
             </Link>
             <LanguageToggle />
           </div>
           <BrandLogo to="/" size="lg" />
-          <div className="paper-card mt-7 p-6 sm:p-8">
+          <div className="paper-card mt-7 min-w-0 p-5 sm:p-8">
             <h1 className="text-3xl font-bold">{isVietnamese ? "Chào mừng trở lại" : "Welcome back"}</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               {isVietnamese ? "Mở sổ tay kinh doanh và tiếp tục theo dõi cửa hàng của bạn." : "Open your business notebook and continue where you left off."}
