@@ -458,9 +458,9 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen>
                                 inputFormatters: [
                                   CurrencyInputFormatter(
                                     currency:
-                                        AppScope.of(context)
-                                            .user
-                                            ?.preferredCurrency ??
+                                        AppScope.of(
+                                          context,
+                                        ).user?.preferredCurrency ??
                                         'VND',
                                   ),
                                 ],
@@ -711,17 +711,25 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen>
                     PaperCard(
                       child: Row(
                         children: [
-                          Text(
-                            tr(context, 'Total', 'Tổng cộng'),
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const Spacer(),
-                          Text(
-                            money(
-                              total,
-                              AppScope.of(context).user!.preferredCurrency,
+                          Expanded(
+                            child: Text(
+                              tr(context, 'Total', 'Tổng cộng'),
+                              style: Theme.of(context).textTheme.titleLarge,
                             ),
-                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                money(
+                                  total,
+                                  AppScope.of(context).user!.preferredCurrency,
+                                ),
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -738,9 +746,9 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen>
                             inputFormatters: [
                               CurrencyInputFormatter(
                                 currency:
-                                    AppScope.of(context)
-                                        .user
-                                        ?.preferredCurrency ??
+                                    AppScope.of(
+                                      context,
+                                    ).user?.preferredCurrency ??
                                     'VND',
                               ),
                             ],
@@ -893,10 +901,12 @@ class _PurchaseDetailScreenState extends State<PurchaseDetailScreen>
     if (!mounted) return;
     if (ok == true) {
       try {
-        await AppScope.of(context).repository.recordPurchasePayment(
-          purchase.id,
-          {'amount': numberOf(amount.text, currency: purchase.currency), 'method': method},
-        );
+        await AppScope.of(
+          context,
+        ).repository.recordPurchasePayment(purchase.id, {
+          'amount': numberOf(amount.text, currency: purchase.currency),
+          'method': method,
+        });
         if (mounted) _reload();
       } catch (e) {
         if (mounted) showMessage(context, readableError(e), error: true);

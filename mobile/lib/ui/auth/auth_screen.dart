@@ -308,11 +308,11 @@ class _AuthScreenState extends State<AuthScreen> {
                                         ),
                                       )
                                       .toList(),
-                                      onChanged:
-                                          (v) => setState(() {
-                                            _currencyTouched = true;
-                                            _currency = v ?? 'VND';
-                                          }),
+                              onChanged:
+                                  (v) => setState(() {
+                                    _currencyTouched = true;
+                                    _currency = v ?? 'VND';
+                                  }),
                             ),
                           ],
                           if (!_register)

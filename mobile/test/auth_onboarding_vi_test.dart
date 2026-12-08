@@ -61,7 +61,9 @@ void main() {
       await tester.tap(find.text('Đóng'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Mới dùng Tenvora? Tạo tài khoản'));
+      final createAccountBtn = find.text('Mới dùng Tenvora? Tạo tài khoản');
+      await tester.ensureVisible(createAccountBtn);
+      await tester.tap(createAccountBtn);
       await tester.pumpAndSettle();
 
       expect(find.text('VND'), findsOneWidget);
@@ -101,7 +103,9 @@ void main() {
       expect(find.text('Đã lấy từ bước đăng ký'), findsOneWidget);
       expect(find.text('Hải Sản Cô Ba · VND'), findsOneWidget);
 
-      await tester.tap(find.text('Mở không gian làm việc'));
+      final submitBtn = find.text('Mở không gian làm việc');
+      await tester.ensureVisible(submitBtn);
+      await tester.tap(submitBtn);
       await tester.pumpAndSettle();
 
       expect(repo.submittedPayload?['companyName'], 'Hải Sản Cô Ba');

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -124,7 +123,10 @@ class CurrencyInputFormatter extends TextInputFormatter {
         newValue.selection.end <= 0
             ? 0
             : newValue.text
-                .substring(0, newValue.selection.end.clamp(0, newValue.text.length))
+                .substring(
+                  0,
+                  newValue.selection.end.clamp(0, newValue.text.length),
+                )
                 .replaceAll(RegExp(r'[^\d]'), '')
                 .length;
 

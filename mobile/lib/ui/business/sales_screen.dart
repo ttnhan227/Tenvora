@@ -295,6 +295,7 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
   final List<_DraftLine> _lines = [];
   final _payment = TextEditingController(text: '');
   final _notes = TextEditingController();
+  final _scroll = ScrollController();
   _SalePaymentMode _paymentMode = _SalePaymentMode.paid;
   String _method = 'Cash';
   bool _loading = true;
@@ -314,6 +315,7 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
   void dispose() {
     _payment.dispose();
     _notes.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -413,14 +415,14 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
   }
 
   Future<void> _pickCustomer() async {
-    final search = TextEditingController();
+    var query = '';
     final picked = await showModalBottomSheet<Customer?>(
       context: context,
       isScrollControlled: true,
       builder: (c) {
         return StatefulBuilder(
           builder: (c, setLocal) {
-            final q = search.text.trim().toLowerCase();
+            final q = query.trim().toLowerCase();
             final filtered =
                 _customers.where((item) {
                   if (q.isEmpty) return true;
@@ -441,9 +443,8 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       TextField(
-                        controller: search,
                         autofocus: true,
-                        onChanged: (_) => setLocal(() {}),
+                        onChanged: (v) => setLocal(() => query = v),
                         decoration: InputDecoration(
                           prefixIcon: const Icon(Icons.search),
                           hintText: tr(
@@ -483,7 +484,6 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
         );
       },
     );
-    search.dispose();
     if (picked != null && mounted) {
       setState(() {
         _customer = picked;
@@ -494,14 +494,14 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
   }
 
   Future<void> _addLine() async {
-    final search = TextEditingController();
+    var query = '';
     final picked = await showModalBottomSheet<Product?>(
       context: context,
       isScrollControlled: true,
       builder: (c) {
         return StatefulBuilder(
           builder: (c, setLocal) {
-            final q = search.text.trim().toLowerCase();
+            final q = query.trim().toLowerCase();
             final filtered =
                 _products.where((item) {
                   if (q.isEmpty) return true;
@@ -522,9 +522,8 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       TextField(
-                        controller: search,
                         autofocus: true,
-                        onChanged: (_) => setLocal(() {}),
+                        onChanged: (v) => setLocal(() => query = v),
                         decoration: InputDecoration(
                           prefixIcon: const Icon(Icons.search),
                           hintText: tr(
@@ -563,7 +562,6 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
         );
       },
     );
-    search.dispose();
     if (picked == null || !mounted) return;
     setState(() {
       final existingIdx = _lines.indexWhere((l) => l.product.id == picked.id);
@@ -577,10 +575,8 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
 
   Future<void> _editLine(int index) async {
     final line = _lines[index];
-    final qty = TextEditingController(text: editableNumberText(line.quantity));
-    final price = TextEditingController(
-      text: editableMoneyText(line.unitPrice, line.product.currency),
-    );
+    var qtyText = editableNumberText(line.quantity);
+    var priceText = editableMoneyText(line.unitPrice, line.product.currency);
     final ok = await showDialog<bool>(
       context: context,
       builder:
@@ -590,8 +586,9 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(
-                  controller: qty,
+                TextFormField(
+                  initialValue: qtyText,
+                  onChanged: (v) => qtyText = v,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -600,8 +597,9 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
                   ),
                 ),
                 const SizedBox(height: 10),
-                TextField(
-                  controller: price,
+                TextFormField(
+                  initialValue: priceText,
+                  onChanged: (v) => priceText = v,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -627,15 +625,13 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
           ),
     );
     if (ok == true && mounted) {
-      final parsedQty = numberOf(qty.text);
-      final parsedPrice = numberOf(price.text, currency: line.product.currency);
+      final parsedQty = numberOf(qtyText);
+      final parsedPrice = numberOf(priceText, currency: line.product.currency);
       setState(() {
         line.quantity = parsedQty > 0 ? parsedQty : 1;
         line.unitPrice = parsedPrice >= 0 ? parsedPrice : line.unitPrice;
       });
     }
-    qty.dispose();
-    price.dispose();
   }
 
   Future<void> _submit() => runAction(_submitAction);
@@ -724,6 +720,7 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
                 ? ErrorState(error: _loadError!, onRetry: _bootstrap)
                 : PagePadding(
                   child: ListView(
+                    controller: _scroll,
                     children: [
                       if (widget.correctingSale != null) ...[
                         PaperCard(
@@ -796,7 +793,10 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
                                   builder: (_) => const CustomersScreen(),
                                 ),
                               );
-                              if (mounted) await _bootstrap();
+                              if (mounted) {
+                                await _bootstrap();
+                                if (_scroll.hasClients) _scroll.jumpTo(0);
+                              }
                             },
                             child: Text(tr(context, 'Customers', 'Khách hàng')),
                           ),
@@ -937,9 +937,8 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
                                           'Tăng số lượng',
                                         ),
                                         onPressed:
-                                            () => setState(
-                                              () => l.quantity += 1,
-                                            ),
+                                            () =>
+                                                setState(() => l.quantity += 1),
                                         icon: const Icon(Icons.add),
                                       ),
                                       TextButton.icon(
@@ -967,14 +966,22 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
                       PaperCard(
                         child: Row(
                           children: [
-                            Text(
-                              tr(context, 'Total', 'Tổng cộng'),
-                              style: Theme.of(context).textTheme.titleLarge,
+                            Expanded(
+                              child: Text(
+                                tr(context, 'Total', 'Tổng cộng'),
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
                             ),
-                            const Spacer(),
-                            Text(
-                              money(total, currency),
-                              style: Theme.of(context).textTheme.titleLarge,
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  money(total, currency),
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -985,9 +992,7 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
                         runSpacing: 8,
                         children: [
                           ChoiceChip(
-                            label: Text(
-                              tr(context, 'Paid in full', 'Trả đủ'),
-                            ),
+                            label: Text(tr(context, 'Paid in full', 'Trả đủ')),
                             selected: _paymentMode == _SalePaymentMode.paid,
                             onSelected:
                                 (_) => setState(

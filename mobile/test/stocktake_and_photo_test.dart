@@ -64,24 +64,27 @@ void main() {
     (tester) async {
       final store = SessionStore();
       final repo = _StocktakeRepository(store);
-      final controller = AppController.test(
-        repository: repo,
-        user: UserProfile.fromJson({
-          'id': 'u-1',
-          'email': 'owner@tenvora.test',
-          'fullName': 'Chủ cửa hàng',
-          'companyName': 'Vựa Hải Sản',
-          'role': 'TenantAdmin',
-          'preferredCurrency': 'VND',
-        }),
-        languageCode: 'vi',
-      );
+      final controller =
+          AppController(repository: repo, sessionStore: store)
+            ..initializing = false
+            ..languageCode = 'vi'
+            ..user = UserProfile.fromJson({
+              'id': 'u-1',
+              'tenantId': 'tenant-vn',
+              'email': 'owner@tenvora.test',
+              'fullName': 'Chủ cửa hàng',
+              'companyName': 'Vựa Hải Sản',
+              'role': 'TenantAdmin',
+              'preferredCurrency': 'VND',
+              'onboardingCompleted': true,
+            });
+      addTearDown(controller.dispose);
 
       await tester.pumpWidget(
         AppScope(
           controller: controller,
           child: MaterialApp(
-            theme: TenvoraTheme.light(),
+            theme: tenvoraTheme(Brightness.light),
             home: const ProductsScreen(),
           ),
         ),
@@ -115,37 +118,39 @@ void main() {
     },
   );
 
-  testWidgets('buildProductPhoto resolves server /media/ URL into Image.network', (
-    tester,
-  ) async {
-    final store = SessionStore();
-    final repo = _StocktakeRepository(store);
-    final controller = AppController.test(
-      repository: repo,
-      languageCode: 'vi',
-    );
+  testWidgets(
+    'buildProductPhoto resolves server /media/ URL into Image.network',
+    (tester) async {
+      final store = SessionStore();
+      final repo = _StocktakeRepository(store);
+      final controller =
+          AppController(repository: repo, sessionStore: store)
+            ..initializing = false
+            ..languageCode = 'vi';
+      addTearDown(controller.dispose);
 
-    await tester.pumpWidget(
-      AppScope(
-        controller: controller,
-        child: MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder:
-                  (context) => buildProductPhoto(
-                    context,
-                    '/media/products/shrimp.jpg',
-                    height: 120,
-                  ),
+      await tester.pumpWidget(
+        AppScope(
+          controller: controller,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder:
+                    (context) => buildProductPhoto(
+                      context,
+                      '/media/products/shrimp.jpg',
+                      height: 120,
+                    ),
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    final image = tester.widget<Image>(find.byType(Image));
-    expect(image.image, isA<NetworkImage>());
-    final network = image.image as NetworkImage;
-    expect(network.url, contains('/media/products/shrimp.jpg'));
-  });
+      final image = tester.widget<Image>(find.byType(Image));
+      expect(image.image, isA<NetworkImage>());
+      final network = image.image as NetworkImage;
+      expect(network.url, contains('/media/products/shrimp.jpg'));
+    },
+  );
 }

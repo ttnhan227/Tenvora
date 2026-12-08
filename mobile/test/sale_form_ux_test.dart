@@ -94,9 +94,11 @@ void main() {
 
       // Add Mực ống tươi twice -> should auto-merge to qty 2 instead of duplicate line
       for (var i = 0; i < 2; i++) {
-        await tester.tap(find.text('Thêm'));
+        final addBtn = find.text('Thêm');
+        await tester.ensureVisible(addBtn);
+        await tester.tap(addBtn);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Mực ống tươi'));
+        await tester.tap(find.text('Mực ống tươi').last);
         await tester.pumpAndSettle();
       }
       expect(find.text('2'), findsOneWidget);
@@ -112,7 +114,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // Paid in full is default -> posts full 540000 with isWalkIn = true
-      await tester.ensureVisible(find.text('Ghi nhận bán hàng'));
+      await tester.scrollUntilVisible(
+        find.text('Ghi nhận bán hàng'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Ghi nhận bán hàng'));
       await tester.pumpAndSettle();
 

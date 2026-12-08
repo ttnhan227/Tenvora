@@ -51,161 +51,177 @@ Future<bool> showPhysicalStockCheckDialog(
   BuildContext context,
   Product product,
 ) async {
-  final actual = TextEditingController(
-    text: editableNumberText(product.stockQuantity),
-  );
-  final notes = TextEditingController();
-  var selectedReason = 'physical_count';
-  String? validationError;
-
-  final reasons = [
-    ('physical_count', tr(context, 'Physical count', 'Kiểm kê')),
-    ('spoilage', tr(context, 'Spoilage / Loss', 'Hư hỏng / Hao hụt')),
-    ('restock', tr(context, 'Small restock', 'Nhập lẻ')),
-    ('return', tr(context, 'Return', 'Trả hàng')),
-    ('gift', tr(context, 'Gift / Sample', 'Quà tặng')),
-    ('other', tr(context, 'Other', 'Khác')),
-  ];
-
-  final saved = await showDialog<bool>(
-    context: context,
-    builder: (c) => StatefulBuilder(
-      builder: (c, setDialogState) {
-        final rawText = actual.text.trim();
-        final parsedTarget =
-            rawText.isEmpty ? product.stockQuantity : numberOf(rawText);
-        final diff = parsedTarget - product.stockQuantity;
-        final diffSign = diff > 0 ? '+' : '';
-        return AlertDialog(
-          scrollable: true,
-          title: Text(
-            '${tr(context, 'Stock check', 'Kiểm kho')} · ${product.name}',
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '${tr(context, 'Current stock', 'Tồn hiện tại')}: '
-                '${stockQuantity(product.stockQuantity)} ${product.unit}',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: actual,
-                autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                onChanged: (_) => setDialogState(() => validationError = null),
-                decoration: InputDecoration(
-                  labelText: tr(context, 'Actual count', 'Tồn thực tế'),
-                  suffixText: product.unit,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '${tr(context, 'Difference', 'Chênh lệch')}: '
-                '$diffSign${stockQuantity(diff)} ${product.unit}',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color:
-                      diff < 0
-                          ? TenvoraColors.danger
-                          : diff > 0
-                          ? TenvoraColors.positive
-                          : Theme.of(context).textTheme.bodySmall?.color,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final (code, label) in reasons)
-                    ChoiceChip(
-                      label: Text(label),
-                      selected: selectedReason == code,
-                      onSelected:
-                          (_) => setDialogState(() => selectedReason = code),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: notes,
-                decoration: InputDecoration(
-                  labelText: tr(context, 'Notes', 'Ghi chú'),
-                ),
-              ),
-              if (validationError != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  validationError!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: Text(tr(context, 'Cancel', 'Hủy')),
-            ),
-            FilledButton(
-              onPressed: () {
-                final text = actual.text.trim();
-                final target = numberOf(text);
-                if (text.isEmpty || target < 0) {
-                  setDialogState(
-                    () =>
-                        validationError = tr(
-                          context,
-                          'Count cannot be negative',
-                          'Số tồn thực tế không thể âm',
-                        ),
-                  );
-                  return;
-                }
-                if ((target - product.stockQuantity).abs() < 0.00005) {
-                  setDialogState(
-                    () =>
-                        validationError = tr(
-                          context,
-                          'No change to save',
-                          'Số tồn không thay đổi',
-                        ),
-                  );
-                  return;
-                }
-                Navigator.pop(c, true);
-              },
-              child: Text(tr(context, 'Save count', 'Lưu kiểm kho')),
-            ),
-          ],
-        );
-      },
-    ),
-  );
-
-  final targetValue = numberOf(actual.text.trim());
-  final noteValue = notes.text.trim();
-  actual.dispose();
-  notes.dispose();
-
-  if (saved != true || !context.mounted) return false;
+  final result =
+      await showDialog<({double target, String reason, String notes})>(
+        context: context,
+        builder: (_) => _PhysicalStockCheckDialog(product: product),
+      );
+  if (result == null || !context.mounted) return false;
   try {
     await AppScope.of(context).repository.adjustStock({
       'productId': product.id,
       'adjustmentQuantity': 0,
-      'targetQuantity': targetValue,
-      'reason': selectedReason,
-      if (noteValue.isNotEmpty) 'notes': noteValue,
+      'targetQuantity': result.target,
+      'reason': result.reason,
+      if (result.notes.isNotEmpty) 'notes': result.notes,
     });
     return true;
   } catch (e) {
     if (context.mounted) showMessage(context, readableError(e), error: true);
     return false;
+  }
+}
+
+class _PhysicalStockCheckDialog extends StatefulWidget {
+  const _PhysicalStockCheckDialog({required this.product});
+  final Product product;
+
+  @override
+  State<_PhysicalStockCheckDialog> createState() =>
+      _PhysicalStockCheckDialogState();
+}
+
+class _PhysicalStockCheckDialogState extends State<_PhysicalStockCheckDialog> {
+  late final _actual = TextEditingController(
+    text: editableNumberText(widget.product.stockQuantity),
+  );
+  final _notes = TextEditingController();
+  String _selectedReason = 'physical_count';
+  String? _validationError;
+
+  @override
+  void dispose() {
+    _actual.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final product = widget.product;
+    final reasons = [
+      ('physical_count', tr(context, 'Physical count', 'Kiểm kê')),
+      ('spoilage', tr(context, 'Spoilage / Loss', 'Hư hỏng / Hao hụt')),
+      ('restock', tr(context, 'Small restock', 'Nhập lẻ')),
+      ('return', tr(context, 'Return', 'Trả hàng')),
+      ('gift', tr(context, 'Gift / Sample', 'Quà tặng')),
+      ('other', tr(context, 'Other', 'Khác')),
+    ];
+    final rawText = _actual.text.trim();
+    final parsedTarget =
+        rawText.isEmpty ? product.stockQuantity : numberOf(rawText);
+    final diff = parsedTarget - product.stockQuantity;
+    final diffSign = diff > 0 ? '+' : '';
+
+    return AlertDialog(
+      scrollable: true,
+      title: Text(
+        '${tr(context, 'Stock check', 'Kiểm kho')} · ${product.name}',
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${tr(context, 'Current stock', 'Tồn hiện tại')}: '
+            '${stockQuantity(product.stockQuantity)} ${product.unit}',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _actual,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() => _validationError = null),
+            decoration: InputDecoration(
+              labelText: tr(context, 'Actual count', 'Tồn thực tế'),
+              suffixText: product.unit,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${tr(context, 'Difference', 'Chênh lệch')}: '
+            '$diffSign${stockQuantity(diff)} ${product.unit}',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color:
+                  diff < 0
+                      ? TenvoraColors.danger
+                      : diff > 0
+                      ? TenvoraColors.forest
+                      : Theme.of(context).textTheme.bodySmall?.color,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (code, label) in reasons)
+                ChoiceChip(
+                  label: Text(label),
+                  selected: _selectedReason == code,
+                  onSelected: (_) => setState(() => _selectedReason = code),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _notes,
+            decoration: InputDecoration(
+              labelText: tr(context, 'Notes', 'Ghi chú'),
+            ),
+          ),
+          if (_validationError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _validationError!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr(context, 'Cancel', 'Hủy')),
+        ),
+        FilledButton(
+          onPressed: () {
+            final text = _actual.text.trim();
+            final target = numberOf(text);
+            if (text.isEmpty || target < 0) {
+              setState(
+                () =>
+                    _validationError = tr(
+                      context,
+                      'Count cannot be negative',
+                      'Số tồn thực tế không thể âm',
+                    ),
+              );
+              return;
+            }
+            if ((target - product.stockQuantity).abs() < 0.00005) {
+              setState(
+                () =>
+                    _validationError = tr(
+                      context,
+                      'No change to save',
+                      'Số tồn không thay đổi',
+                    ),
+              );
+              return;
+            }
+            Navigator.pop(context, (
+              target: target,
+              reason: _selectedReason,
+              notes: _notes.text.trim(),
+            ));
+          },
+          child: Text(tr(context, 'Save count', 'Lưu kiểm kho')),
+        ),
+      ],
+    );
   }
 }
 
@@ -221,103 +237,119 @@ Future<void> showProductMovementsSheet(
     await showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
-      builder: (c) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Row(
+      builder:
+          (c) => Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
               children: [
-                Expanded(
-                  child: Text(
-                    '${tr(context, 'Stock movements', 'Biến động kho')} · ${product.name}',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${tr(context, 'Stock movements', 'Biến động kho')} · ${product.name}',
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: tr(context, 'Close', 'Đóng'),
+                      onPressed: () => Navigator.pop(c),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  tooltip: tr(context, 'Close', 'Đóng'),
-                  onPressed: () => Navigator.pop(c),
-                  icon: const Icon(Icons.close),
+                const SizedBox(height: 8),
+                Expanded(
+                  child:
+                      items.isEmpty
+                          ? EmptyState(
+                            icon: Icons.history,
+                            title: tr(
+                              context,
+                              'No stock movements yet',
+                              'Chưa có biến động kho',
+                            ),
+                            message: '',
+                          )
+                          : ListView.separated(
+                            itemCount: items.length,
+                            separatorBuilder: (_, _) => const Divider(),
+                            itemBuilder: (_, i) {
+                              final item = items[i];
+                              final delta = jsonDouble(
+                                item['quantityDelta'] ??
+                                    item['adjustmentQuantity'],
+                              );
+                              final type =
+                                  (item['type'] ?? 'adjustment').toString();
+                              final occurred = DateTime.tryParse(
+                                (item['occurredAt'] ?? item['adjustedAt'] ?? '')
+                                    .toString(),
+                              );
+                              final typeLabel = switch (type) {
+                                'sale' => tr(context, 'Sale', 'Bán hàng'),
+                                'purchase' => tr(
+                                  context,
+                                  'Purchase',
+                                  'Nhập hàng',
+                                ),
+                                'sale_void' => tr(
+                                  context,
+                                  'Voided sale',
+                                  'Huỷ đơn bán',
+                                ),
+                                'purchase_void' => tr(
+                                  context,
+                                  'Voided purchase',
+                                  'Huỷ đơn nhập',
+                                ),
+                                _ => tr(context, 'Stock check', 'Kiểm kho'),
+                              };
+                              final ref =
+                                  (item['reference'] ?? item['reason'] ?? '')
+                                      .toString();
+                              final note =
+                                  (item['notes'] ?? '').toString().trim();
+                              final afterVal = item['quantityAfter'];
+                              return ListTile(
+                                leading: Icon(
+                                  delta >= 0
+                                      ? Icons.add_circle_outline
+                                      : Icons.remove_circle_outline,
+                                  color:
+                                      delta >= 0
+                                          ? TenvoraColors.forest
+                                          : TenvoraColors.danger,
+                                ),
+                                title: Text(
+                                  '${delta >= 0 ? '+' : ''}${stockQuantity(delta)} ${product.unit} · $typeLabel',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  [
+                                    if (occurred != null)
+                                      shortDateTime(occurred),
+                                    if (ref.isNotEmpty) ref,
+                                    if (note.isNotEmpty) note,
+                                  ].join(' · '),
+                                ),
+                                trailing:
+                                    afterVal != null
+                                        ? Text(
+                                          '→ ${stockQuantity(jsonDouble(afterVal))}',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        )
+                                        : null,
+                              );
+                            },
+                          ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Expanded(
-              child:
-                  items.isEmpty
-                      ? EmptyState(
-                        icon: Icons.history,
-                        title: tr(
-                          context,
-                          'No stock movements yet',
-                          'Chưa có biến động kho',
-                        ),
-                        message: '',
-                      )
-                      : ListView.separated(
-                        itemCount: items.length,
-                        separatorBuilder: (_, _) => const Divider(),
-                        itemBuilder: (_, i) {
-                          final item = items[i];
-                          final delta = jsonDouble(
-                            item['quantityDelta'] ?? item['adjustmentQuantity'],
-                          );
-                          final type = (item['type'] ?? 'adjustment').toString();
-                          final occurred = DateTime.tryParse(
-                            (item['occurredAt'] ?? item['adjustedAt'] ?? '')
-                                .toString(),
-                          );
-                          final typeLabel = switch (type) {
-                            'sale' => tr(context, 'Sale', 'Bán hàng'),
-                            'purchase' => tr(context, 'Purchase', 'Nhập hàng'),
-                            'sale_void' =>
-                              tr(context, 'Voided sale', 'Huỷ đơn bán'),
-                            'purchase_void' =>
-                              tr(context, 'Voided purchase', 'Huỷ đơn nhập'),
-                            _ => tr(context, 'Stock check', 'Kiểm kho'),
-                          };
-                          final ref = (item['reference'] ?? item['reason'] ?? '')
-                              .toString();
-                          final note = (item['notes'] ?? '').toString().trim();
-                          final afterVal = item['quantityAfter'];
-                          return ListTile(
-                            leading: Icon(
-                              delta >= 0
-                                  ? Icons.add_circle_outline
-                                  : Icons.remove_circle_outline,
-                              color:
-                                  delta >= 0
-                                      ? TenvoraColors.positive
-                                      : TenvoraColors.danger,
-                            ),
-                            title: Text(
-                              '${delta >= 0 ? '+' : ''}${stockQuantity(delta)} ${product.unit} · $typeLabel',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            subtitle: Text(
-                              [
-                                if (occurred != null) shortDateTime(occurred),
-                                if (ref.isNotEmpty) ref,
-                                if (note.isNotEmpty) note,
-                              ].join(' · '),
-                            ),
-                            trailing:
-                                afterVal != null
-                                    ? Text(
-                                      '→ ${stockQuantity(jsonDouble(afterVal))}',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    )
-                                    : null,
-                          );
-                        },
-                      ),
-            ),
-          ],
-        ),
-      ),
+          ),
     );
   } catch (e) {
     if (context.mounted) showMessage(context, readableError(e), error: true);
@@ -551,20 +583,23 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                     width: 48,
                                     height: 48,
                                     decoration: BoxDecoration(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.primary.withValues(alpha: .1),
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: .1),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Icon(
                                       Icons.inventory_2_outlined,
-                                      color: Theme.of(context).colorScheme.primary,
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
                                     ),
                                   ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Row(
                                         children: [
@@ -601,11 +636,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                       ),
                                       Text(
                                         [
-                                          if (p.sku?.isNotEmpty ?? false) p.sku!,
+                                          if (p.sku?.isNotEmpty ?? false)
+                                            p.sku!,
                                           p.unit,
                                         ].join(' · '),
                                         style:
-                                            Theme.of(context).textTheme.bodySmall,
+                                            Theme.of(
+                                              context,
+                                            ).textTheme.bodySmall,
                                       ),
                                     ],
                                   ),
@@ -832,7 +870,8 @@ class _ProductFormState extends State<_ProductForm> with ActionGuard {
     if (changed && mounted) Navigator.pop(context, true);
   }
 
-  Future<void> _history() => showProductMovementsSheet(context, widget.product!);
+  Future<void> _history() =>
+      showProductMovementsSheet(context, widget.product!);
 
   Future<void> _remove() => runAction(() => _removeAction());
 

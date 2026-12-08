@@ -139,7 +139,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
             alignment: Alignment.centerLeft,
             child: FilterChip(
               selected: _onlyWithDebt,
-              avatar: const Icon(Icons.account_balance_wallet_outlined, size: 18),
+              avatar: const Icon(
+                Icons.account_balance_wallet_outlined,
+                size: 18,
+              ),
               label: Text(tr(context, 'With debt', 'Đang nợ')),
               onSelected: (selected) {
                 setState(() {
@@ -483,7 +486,10 @@ class _CustomerFormState extends State<_CustomerForm> with ActionGuard {
       try {
         await AppScope.of(context).repository.recordCustomerPayment(
           widget.customer!.id,
-          {'amount': numberOf(amount.text, currency: currency), 'method': method},
+          {
+            'amount': numberOf(amount.text, currency: currency),
+            'method': method,
+          },
         );
         if (mounted) Navigator.pop(context, true);
       } catch (e) {
@@ -1014,10 +1020,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                   await Clipboard.setData(ClipboardData(text: message));
                   if (c.mounted) Navigator.pop(c);
                   if (mounted) {
-                    showMessage(
-                      context,
-                      tr(context, 'Copied', 'Đã sao chép'),
-                    );
+                    showMessage(context, tr(context, 'Copied', 'Đã sao chép'));
                   }
                 },
                 icon: const Icon(Icons.copy, size: 18),
@@ -1069,8 +1072,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                             context,
                             MaterialPageRoute(
                               builder:
-                                  (_) =>
-                                      CustomerStatementScreen(customer: customer),
+                                  (_) => CustomerStatementScreen(
+                                    customer: customer,
+                                  ),
                             ),
                           ),
                       icon: const Icon(Icons.description_outlined),
@@ -1142,7 +1146,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                                                 ).colorScheme.primary,
                                       ),
                                     ),
-                                    if (customer.phone?.isNotEmpty ?? false) ...[
+                                    if (customer.phone?.isNotEmpty ??
+                                        false) ...[
                                       const SizedBox(height: 6),
                                       Text(
                                         customer.phone!,
@@ -1176,15 +1181,16 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                                         if (canManage)
                                           OutlinedButton.icon(
                                             onPressed: () async {
-                                              final created =
-                                                  await Navigator.push<bool>(
-                                                    context,
-                                                    MaterialPageRoute(
-                                                      builder:
-                                                          (_) =>
-                                                              const SaleFormScreen(),
-                                                    ),
-                                                  );
+                                              final created = await Navigator.push<
+                                                bool
+                                              >(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder:
+                                                      (_) =>
+                                                          const SaleFormScreen(),
+                                                ),
+                                              );
                                               if (mounted && created == true) {
                                                 _changed = true;
                                                 _reload();

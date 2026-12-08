@@ -290,11 +290,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        tr(
-                          context,
-                          'Customers with balance',
-                          'Khách đang nợ',
-                        ),
+                        tr(context, 'Customers with balance', 'Khách đang nợ'),
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),

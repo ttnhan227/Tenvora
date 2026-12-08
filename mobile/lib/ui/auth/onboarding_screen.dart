@@ -28,7 +28,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (_company != null) return;
     final app = AppScope.of(context);
     final user = app.user!;
-    final initialCompany = user.companyName == 'Tenvora' ? '' : user.companyName.trim();
+    final initialCompany =
+        user.companyName == 'Tenvora' ? '' : user.companyName.trim();
     _company = TextEditingController(text: initialCompany);
     _currency =
         user.preferredCurrency.trim().isNotEmpty

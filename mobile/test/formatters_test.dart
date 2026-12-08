@@ -36,21 +36,27 @@ void main() {
   });
 
   group('money and editableMoneyText formatting', () {
-    test('formats VND with 0 decimals and trailing symbol regardless of locale', () {
-      expect(money(150000, 'VND'), '150.000 ₫');
-      expect(money(1250000, 'vnd'), '1.250.000 ₫');
-      expect(money(150000.4, 'VND'), '150.000 ₫');
-      expect(editableMoneyText(150000.0, 'VND'), '150.000');
-      expect(editableMoneyText(0.0, 'VND'), '0');
-    });
+    test(
+      'formats VND with 0 decimals and trailing symbol regardless of locale',
+      () {
+        expect(money(150000, 'VND'), '150.000 ₫');
+        expect(money(1250000, 'vnd'), '1.250.000 ₫');
+        expect(money(150000.4, 'VND'), '150.000 ₫');
+        expect(editableMoneyText(150000.0, 'VND'), '150.000');
+        expect(editableMoneyText(0.0, 'VND'), '0');
+      },
+    );
 
-    test('preserves 2 decimals for USD and strips redundant .0 in editable text', () {
-      expect(money(12.5, 'USD'), contains('12.50'));
-      expect(money(1250.75, 'USD'), contains('1,250.75'));
-      expect(editableMoneyText(12.5, 'USD'), '12.5');
-      expect(editableMoneyText(12.55, 'USD'), '12.55');
-      expect(editableMoneyText(100.0, 'USD'), '100');
-    });
+    test(
+      'preserves 2 decimals for USD and strips redundant .0 in editable text',
+      () {
+        expect(money(12.5, 'USD'), contains('12.50'));
+        expect(money(1250.75, 'USD'), contains('1,250.75'));
+        expect(editableMoneyText(12.5, 'USD'), '12.5');
+        expect(editableMoneyText(12.55, 'USD'), '12.55');
+        expect(editableMoneyText(100.0, 'USD'), '100');
+      },
+    );
   });
 
   group('CurrencyInputFormatter', () {

@@ -108,39 +108,50 @@ void main() {
     (tester) async {
       final store = SessionStore();
       final repo = _CorrectionRepository(store);
-      final controller = AppController.test(
-        repository: repo,
-        user: UserProfile.fromJson({
-          'id': 'u-1',
-          'email': 'owner@tenvora.test',
-          'fullName': 'Chủ cửa hàng',
-          'companyName': 'Vựa Hải Sản',
-          'role': 'TenantAdmin',
-          'preferredCurrency': 'VND',
-        }),
-        languageCode: 'vi',
-      );
+      final controller =
+          AppController(repository: repo, sessionStore: store)
+            ..initializing = false
+            ..languageCode = 'vi'
+            ..user = UserProfile.fromJson({
+              'id': 'u-1',
+              'tenantId': 'tenant-vn',
+              'email': 'owner@tenvora.test',
+              'fullName': 'Chủ cửa hàng',
+              'companyName': 'Vựa Hải Sản',
+              'role': 'TenantAdmin',
+              'preferredCurrency': 'VND',
+              'onboardingCompleted': true,
+            });
+      addTearDown(controller.dispose);
 
       await tester.pumpWidget(
         AppScope(
           controller: controller,
           child: MaterialApp(
-            theme: TenvoraTheme.light(),
+            theme: tenvoraTheme(Brightness.light),
             home: const SaleDetailScreen(saleId: 'sale-1'),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(find.text('Sửa đơn'), 200);
+      await tester.scrollUntilVisible(
+        find.text('Sửa đơn'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Sửa đơn'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('SALE-20260401-0001'), findsOneWidget);
       expect(find.text('Tôm sú'), findsOneWidget);
 
-      await tester.scrollUntilVisible(find.text('Lưu đơn bán'), 300);
-      await tester.tap(find.text('Lưu đơn bán'));
+      await tester.scrollUntilVisible(
+        find.text('Ghi nhận bán hàng'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Ghi nhận bán hàng'));
       await tester.pumpAndSettle();
 
       expect(repo.correctedSaleId, 'sale-1');
@@ -153,31 +164,38 @@ void main() {
     (tester) async {
       final store = SessionStore();
       final repo = _CorrectionRepository(store);
-      final controller = AppController.test(
-        repository: repo,
-        user: UserProfile.fromJson({
-          'id': 'u-1',
-          'email': 'owner@tenvora.test',
-          'fullName': 'Chủ cửa hàng',
-          'companyName': 'Vựa Hải Sản',
-          'role': 'TenantAdmin',
-          'preferredCurrency': 'VND',
-        }),
-        languageCode: 'vi',
-      );
+      final controller =
+          AppController(repository: repo, sessionStore: store)
+            ..initializing = false
+            ..languageCode = 'vi'
+            ..user = UserProfile.fromJson({
+              'id': 'u-1',
+              'tenantId': 'tenant-vn',
+              'email': 'owner@tenvora.test',
+              'fullName': 'Chủ cửa hàng',
+              'companyName': 'Vựa Hải Sản',
+              'role': 'TenantAdmin',
+              'preferredCurrency': 'VND',
+              'onboardingCompleted': true,
+            });
+      addTearDown(controller.dispose);
 
       await tester.pumpWidget(
         AppScope(
           controller: controller,
           child: MaterialApp(
-            theme: TenvoraTheme.light(),
+            theme: tenvoraTheme(Brightness.light),
             home: const SaleDetailScreen(saleId: 'sale-1'),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(find.text('Hủy giao dịch'), 200);
+      await tester.scrollUntilVisible(
+        find.text('Hủy giao dịch'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Hủy giao dịch'));
       await tester.pumpAndSettle();
 
