@@ -6,11 +6,15 @@ using Tenvora.Api.Common;
 using Tenvora.Api.Data;
 using Tenvora.Api.Domain.Entities;
 using Tenvora.Api.Dtos;
+using Tenvora.Api.Localization;
 
 namespace Tenvora.Api.Services;
 
-public sealed partial class BusinessService(AppDbContext db) : IBusinessService
+public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? localizer = null) : IBusinessService
 {
+    private readonly IAppLocalizer _localizer = localizer ?? new AppLocalizer();
+
+    private string L(string key, params object[] args) => _localizer.GetString(key, args);
     public async Task<ApiResult<List<BusinessCustomerDto>>> GetCustomersAsync(
         Guid tenantId, string? search, string? status, bool? hasBalance = null, string? sort = null)
     {
@@ -41,7 +45,7 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
             .Include(c => c.Sales).ThenInclude(s => s.Items)
             .Include(c => c.Sales).ThenInclude(s => s.Payments)
             .FirstOrDefaultAsync(c => c.TenantId == tenantId && c.Id == customerId);
-        if (customer == null) return ApiResult<BusinessCustomerDetailDto>.Fail("Customer not found.");
+        if (customer == null) return ApiResult<BusinessCustomerDetailDto>.NotFound(L("error.customer_not_found"));
         var currency = await Currency(tenantId);
         var sales = customer.Sales.OrderByDescending(s => s.SoldAt).Select(MapSale).ToList();
         var payments = sales.SelectMany(s => s.Payments).OrderByDescending(p => p.PaidAt).ToList();
@@ -51,7 +55,7 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
     public async Task<ApiResult<BusinessCustomerDto>> CreateCustomerAsync(Guid tenantId, CreateBusinessCustomerRequest request)
     {
         var name = request.Name.Trim();
-        if (name.Length == 0) return ApiResult<BusinessCustomerDto>.Fail("Customer name is required.");
+        if (name.Length == 0) return ApiResult<BusinessCustomerDto>.Validation(L("error.customer_name_required"), "customer_name_required");
         var customer = new Customer
         {
             Id = Guid.NewGuid(), TenantId = tenantId, Name = name, Phone = Clean(request.Phone),
@@ -67,10 +71,10 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
     {
         var customer = await db.Customers.Include(c => c.Sales).ThenInclude(s => s.Payments)
             .FirstOrDefaultAsync(c => c.TenantId == tenantId && c.Id == customerId);
-        if (customer == null) return ApiResult<BusinessCustomerDto>.Fail("Customer not found.");
+        if (customer == null) return ApiResult<BusinessCustomerDto>.NotFound(L("error.customer_not_found"));
         var name = request.Name.Trim();
-        if (name.Length == 0) return ApiResult<BusinessCustomerDto>.Fail("Customer name is required.");
-        if (request.Status is not ("Active" or "Archived")) return ApiResult<BusinessCustomerDto>.Fail("Choose Active or Archived.");
+        if (name.Length == 0) return ApiResult<BusinessCustomerDto>.Validation(L("error.customer_name_required"), "customer_name_required");
+        if (request.Status is not ("Active" or "Archived")) return ApiResult<BusinessCustomerDto>.Validation(L("error.status_invalid"), "status_invalid");
         customer.Name = name;
         customer.Phone = Clean(request.Phone);
         customer.Email = Clean(request.Email)?.ToLowerInvariant();
@@ -85,7 +89,7 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
     public async Task<ApiResult<RecordDeletionResultDto>> DeleteCustomerAsync(Guid tenantId, Guid customerId)
     {
         var customer = await db.Customers.FirstOrDefaultAsync(c => c.TenantId == tenantId && c.Id == customerId);
-        if (customer == null) return ApiResult<RecordDeletionResultDto>.Fail("Customer not found.");
+        if (customer == null) return ApiResult<RecordDeletionResultDto>.NotFound(L("error.customer_not_found"));
 
         var hasHistory = await db.Sales.AnyAsync(s => s.TenantId == tenantId && s.CustomerId == customerId)
             || await db.BusinessPayments.AnyAsync(p => p.TenantId == tenantId && p.CustomerId == customerId);
@@ -133,25 +137,25 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
     public async Task<ApiResult<ProductDto>> GetProductAsync(Guid tenantId, Guid productId)
     {
         var product = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Id == productId);
-        return product == null ? ApiResult<ProductDto>.Fail("Product not found.") : ApiResult<ProductDto>.Ok(MapProduct(product));
+        return product == null ? ApiResult<ProductDto>.NotFound(L("error.product_not_found")) : ApiResult<ProductDto>.Ok(MapProduct(product));
     }
 
     public async Task<ApiResult<ProductDto>> CreateProductAsync(Guid tenantId, CreateProductRequest request)
     {
         var currency = await Currency(tenantId);
         var validation = ValidateProduct(request.Name, request.Unit, request.DefaultPrice, currency);
-        if (validation != null) return ApiResult<ProductDto>.Fail(validation);
+        if (validation != null) return ApiResult<ProductDto>.Validation(validation);
         if (request.CostPrice < 0 || !HasValidMonetaryScale(request.CostPrice, currency))
-            return ApiResult<ProductDto>.Fail(IsZeroDecimalCurrency(currency)
-                ? "Cost price cannot be negative and must be a whole VND amount."
-                : "Cost price cannot be negative.");
-        if (request.StockQuantity < 0 || Scale(request.StockQuantity) > 4) return ApiResult<ProductDto>.Fail("Stock quantity cannot be negative.");
-        if (request.MinStockLevel.HasValue && (request.MinStockLevel.Value < 0 || Scale(request.MinStockLevel.Value) > 4)) return ApiResult<ProductDto>.Fail("Minimum stock level cannot be negative.");
+            return ApiResult<ProductDto>.Validation(
+                L(IsZeroDecimalCurrency(currency) ? "error.product_cost_vnd_invalid" : "error.product_cost_invalid"),
+                "cost_price_invalid");
+        if (request.StockQuantity < 0 || Scale(request.StockQuantity) > 4) return ApiResult<ProductDto>.Validation(L("error.product_stock_negative"), "stock_negative");
+        if (request.MinStockLevel.HasValue && (request.MinStockLevel.Value < 0 || Scale(request.MinStockLevel.Value) > 4)) return ApiResult<ProductDto>.Validation(L("error.product_min_stock_negative"), "min_stock_negative");
         var image = NormalizeImageUrl(request.ImageDataUrl, tenantId, out var imageError);
-        if (imageError != null) return ApiResult<ProductDto>.Fail(imageError);
+        if (imageError != null) return ApiResult<ProductDto>.Validation(imageError, "image_invalid");
         var sku = Clean(request.Sku);
         if (sku != null && await db.Products.AnyAsync(p => p.TenantId == tenantId && p.Sku == sku))
-            return ApiResult<ProductDto>.Fail("A product with this SKU already exists.");
+            return ApiResult<ProductDto>.Conflict(L("error.duplicate_sku"), "duplicate_sku");
         var trackInventory = request.TrackInventory || request.StockQuantity > 0 || request.MinStockLevel.HasValue;
         var product = new Product
         {
@@ -170,19 +174,19 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
     public async Task<ApiResult<ProductDto>> UpdateProductAsync(Guid tenantId, Guid productId, UpdateProductRequest request)
     {
         var product = await db.Products.FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Id == productId);
-        if (product == null) return ApiResult<ProductDto>.Fail("Product not found.");
+        if (product == null) return ApiResult<ProductDto>.NotFound(L("error.product_not_found"));
         var validation = ValidateProduct(request.Name, request.Unit, request.DefaultPrice, product.Currency);
-        if (validation != null) return ApiResult<ProductDto>.Fail(validation);
+        if (validation != null) return ApiResult<ProductDto>.Validation(validation);
         if (request.CostPrice.HasValue && (request.CostPrice.Value < 0 || !HasValidMonetaryScale(request.CostPrice.Value, product.Currency)))
-            return ApiResult<ProductDto>.Fail(IsZeroDecimalCurrency(product.Currency)
-                ? "Cost price cannot be negative and must be a whole VND amount."
-                : "Cost price cannot be negative.");
-        if (request.MinStockLevel.HasValue && (request.MinStockLevel.Value < 0 || Scale(request.MinStockLevel.Value) > 4)) return ApiResult<ProductDto>.Fail("Minimum stock level cannot be negative.");
+            return ApiResult<ProductDto>.Validation(
+                L(IsZeroDecimalCurrency(product.Currency) ? "error.product_cost_vnd_invalid" : "error.product_cost_invalid"),
+                "cost_price_invalid");
+        if (request.MinStockLevel.HasValue && (request.MinStockLevel.Value < 0 || Scale(request.MinStockLevel.Value) > 4)) return ApiResult<ProductDto>.Validation(L("error.product_min_stock_negative"), "min_stock_negative");
         var image = NormalizeImageUrl(request.ImageDataUrl, tenantId, out var imageError);
-        if (imageError != null) return ApiResult<ProductDto>.Fail(imageError);
+        if (imageError != null) return ApiResult<ProductDto>.Validation(imageError, "image_invalid");
         var sku = Clean(request.Sku);
         if (sku != null && await db.Products.AnyAsync(p => p.TenantId == tenantId && p.Id != productId && p.Sku == sku))
-            return ApiResult<ProductDto>.Fail("A product with this SKU already exists.");
+            return ApiResult<ProductDto>.Conflict(L("error.duplicate_sku"), "duplicate_sku");
         product.Name = request.Name.Trim();
         product.Sku = sku;
         product.Unit = request.Unit.Trim();
@@ -203,7 +207,7 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
     public async Task<ApiResult<RecordDeletionResultDto>> DeleteProductAsync(Guid tenantId, Guid productId)
     {
         var product = await db.Products.FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Id == productId);
-        if (product == null) return ApiResult<RecordDeletionResultDto>.Fail("Product not found.");
+        if (product == null) return ApiResult<RecordDeletionResultDto>.NotFound(L("error.product_not_found"));
 
         var hasHistory = await db.SaleItems.AnyAsync(i => i.TenantId == tenantId && i.ProductId == productId)
             || await db.PurchaseItems.AnyAsync(i => i.TenantId == tenantId && i.ProductId == productId)
@@ -247,23 +251,23 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
     public async Task<ApiResult<SaleSummaryDto>> GetSaleAsync(Guid tenantId, Guid saleId)
     {
         var sale = await FindSale(tenantId, saleId, true);
-        return sale == null ? ApiResult<SaleSummaryDto>.Fail("Sale not found.") : ApiResult<SaleSummaryDto>.Ok(MapSale(sale));
+        return sale == null ? ApiResult<SaleSummaryDto>.NotFound(L("error.sale_not_found")) : ApiResult<SaleSummaryDto>.Ok(MapSale(sale));
     }
 
     public async Task<ApiResult<SaleSummaryDto>> CreateSaleAsync(Guid tenantId, string idempotencyKey, CreateSaleRequest request)
     {
         var keyError = ValidateKey(idempotencyKey);
-        if (keyError != null) return ApiResult<SaleSummaryDto>.Fail(keyError);
-        if (request.Items == null || request.Items.Count == 0) return ApiResult<SaleSummaryDto>.Fail("Add at least one sale item.");
+        if (keyError != null) return ApiResult<SaleSummaryDto>.Validation(keyError, "idempotency_key_invalid");
+        if (request.Items == null || request.Items.Count == 0) return ApiResult<SaleSummaryDto>.Validation(L("error.sale_items_required"), "sale_items_required");
         if (request.Items.Select(i => i.ProductId).Distinct().Count() != request.Items.Count)
-            return ApiResult<SaleSummaryDto>.Fail("Add each product only once per sale.");
+            return ApiResult<SaleSummaryDto>.Validation(L("error.sale_duplicate_product"), "sale_duplicate_product");
 
         var requestHash = Hash(request);
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
         var existing = await db.Sales.AsNoTracking().FirstOrDefaultAsync(s => s.TenantId == tenantId && s.IdempotencyKey == idempotencyKey);
         if (existing != null)
         {
-            if (existing.RequestHash != requestHash) return ApiResult<SaleSummaryDto>.Fail("This idempotency key was already used for a different sale.");
+            if (existing.RequestHash != requestHash) return ApiResult<SaleSummaryDto>.Conflict(L("error.idempotency_conflict_sale"), "idempotency_conflict");
             var replay = await FindSale(tenantId, existing.Id, true);
             if (write != null) await write.CommitAsync();
             return ApiResult<SaleSummaryDto>.Ok(MapSale(replay!));
@@ -297,11 +301,11 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
         {
             customer = null;
         }
-        if (customer == null) return ApiResult<SaleSummaryDto>.Fail("Choose an active customer in this business.");
+        if (customer == null) return ApiResult<SaleSummaryDto>.Validation(L("error.sale_customer_required"), "sale_customer_required");
         var productIds = request.Items.Select(i => i.ProductId).ToList();
         var products = await db.Products.Where(p => p.TenantId == tenantId && productIds.Contains(p.Id) && p.IsActive).ToListAsync();
-        if (products.Count != productIds.Count) return ApiResult<SaleSummaryDto>.Fail("One or more products are unavailable in this business.");
-        if (products.Any(p => p.Currency != currency)) return ApiResult<SaleSummaryDto>.Fail("All products must use the business currency.");
+        if (products.Count != productIds.Count) return ApiResult<SaleSummaryDto>.Validation(L("error.sale_products_unavailable"), "sale_products_unavailable");
+        if (products.Any(p => p.Currency != currency)) return ApiResult<SaleSummaryDto>.Validation(L("error.sale_currency_mismatch"), "sale_currency_mismatch");
 
         var soldAt = Utc(request.SoldAt ?? DateTime.UtcNow);
         var dayStart = soldAt.Date;
@@ -316,10 +320,12 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
         foreach (var requested in request.Items)
         {
             if (requested.Quantity <= 0 || Scale(requested.Quantity) > 4)
-                return ApiResult<SaleSummaryDto>.Fail("Quantity must be positive and may have at most four decimal places.");
+                return ApiResult<SaleSummaryDto>.Validation(L("error.quantity_scale_invalid"), "quantity_invalid");
             var product = products.Single(p => p.Id == requested.ProductId);
             if (product.TrackInventory && product.StockQuantity < requested.Quantity)
-                return ApiResult<SaleSummaryDto>.Fail($"Insufficient stock for '{product.Name}'. Available: {product.StockQuantity:0.####}, Requested: {requested.Quantity:0.####}.");
+                return ApiResult<SaleSummaryDto>.Validation(
+                    L("error.insufficient_stock", product.Name, $"{product.StockQuantity:0.####}", $"{requested.Quantity:0.####}"),
+                    "insufficient_stock");
         }
         foreach (var requested in request.Items)
         {
@@ -331,9 +337,9 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
             }
             var unitPrice = requested.UnitPrice ?? product.DefaultPrice;
             if (unitPrice < 0 || !HasValidMonetaryScale(unitPrice, currency))
-                return ApiResult<SaleSummaryDto>.Fail(IsZeroDecimalCurrency(currency)
-                    ? "Unit price cannot be negative and must be a whole VND amount."
-                    : "Unit price cannot be negative and may have at most four decimal places.");
+                return ApiResult<SaleSummaryDto>.Validation(
+                    L(IsZeroDecimalCurrency(currency) ? "error.unit_price_vnd_invalid" : "error.unit_price_invalid"),
+                    "unit_price_invalid");
             var roundedUnitPrice = RoundMoney(unitPrice, currency);
             var total = RoundMoney(requested.Quantity * roundedUnitPrice, currency);
             sale.Items.Add(new SaleItem
@@ -344,14 +350,14 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
             });
         }
         sale.TotalAmount = RoundMoney(sale.Items.Sum(i => i.LineTotal), currency);
-        if (sale.TotalAmount <= 0) return ApiResult<SaleSummaryDto>.Fail("Sale total must be greater than zero.");
+        if (sale.TotalAmount <= 0) return ApiResult<SaleSummaryDto>.Validation(L("error.sale_total_positive"), "sale_total_positive");
         if (request.PaymentAmount < 0 || request.PaymentAmount > sale.TotalAmount || !HasValidMonetaryScale(request.PaymentAmount, currency))
-            return ApiResult<SaleSummaryDto>.Fail(IsZeroDecimalCurrency(currency)
-                ? "Initial payment cannot be negative, must be a whole VND amount, and cannot exceed the sale total."
-                : "Initial payment cannot be negative or exceed the sale total.");
+            return ApiResult<SaleSummaryDto>.Validation(
+                L(IsZeroDecimalCurrency(currency) ? "error.sale_initial_payment_vnd_invalid" : "error.sale_initial_payment_invalid"),
+                "payment_amount_invalid");
         var initialPayment = RoundMoney(request.PaymentAmount, currency);
         if (customer.IsWalkIn && initialPayment < sale.TotalAmount)
-            return ApiResult<SaleSummaryDto>.Fail("Walk-in sales must be paid in full. Choose a named customer to record credit or partial payment.");
+            return ApiResult<SaleSummaryDto>.Validation(L("error.walkin_paid_in_full"), "walkin_paid_in_full");
         if (initialPayment > 0)
         {
             sale.Payments.Add(new Payment
@@ -389,32 +395,36 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
     {
         var requestHash = Hash(new { customerId, request.Amount, request.Method, request.Reference, request.Notes, request.PaidAt });
         return AccountPaymentAllocator.AllocateCustomerPaymentAsync(
-            db, tenantId, customerId, idempotencyKey, requestHash, request, MapSale);
+            db, tenantId, customerId, idempotencyKey, requestHash, request, MapSale, _localizer);
     }
 
     public async Task<ApiResult<SaleSummaryDto>> RecordPaymentAsync(Guid tenantId, Guid saleId, string idempotencyKey, RecordBusinessPaymentRequest request)
     {
         var keyError = ValidateKey(idempotencyKey);
-        if (keyError != null) return ApiResult<SaleSummaryDto>.Fail(keyError);
+        if (keyError != null) return ApiResult<SaleSummaryDto>.Validation(keyError, "idempotency_key_invalid");
         var requestHash = Hash(new { saleId, request.Amount, request.Method, request.Reference, request.Notes, request.PaidAt });
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
         var existing = await db.BusinessPayments.AsNoTracking().FirstOrDefaultAsync(p => p.TenantId == tenantId && p.IdempotencyKey == idempotencyKey);
         if (existing != null)
         {
-            if (existing.RequestHash != requestHash) return ApiResult<SaleSummaryDto>.Fail("This idempotency key was already used for a different payment.");
+            if (existing.RequestHash != requestHash) return ApiResult<SaleSummaryDto>.Conflict(L("error.idempotency_conflict_payment"), "idempotency_conflict");
             var replay = await FindSale(tenantId, existing.SaleId, true);
             if (write != null) await write.CommitAsync();
             return ApiResult<SaleSummaryDto>.Ok(MapSale(replay!));
         }
         var sale = await FindSale(tenantId, saleId, false);
-        if (sale == null) return ApiResult<SaleSummaryDto>.Fail("Sale not found.");
-        if (sale.Status != SaleStatuses.Posted) return ApiResult<SaleSummaryDto>.Fail("This sale cannot receive payments.");
+        if (sale == null) return ApiResult<SaleSummaryDto>.NotFound(L("error.sale_not_found"));
+        if (sale.Status != SaleStatuses.Posted) return ApiResult<SaleSummaryDto>.Conflict(L("error.sale_cannot_receive_payments"), "state_conflict");
         var paid = RoundMoney(sale.Payments.Where(p => !p.IsReversed).Sum(p => p.Amount), sale.Currency);
         var remaining = RoundMoney(sale.TotalAmount - paid, sale.Currency);
-        if (request.Amount <= 0 || request.Amount > remaining || !HasValidMonetaryScale(request.Amount, sale.Currency))
-            return ApiResult<SaleSummaryDto>.Fail(IsZeroDecimalCurrency(sale.Currency)
-                ? "Payment must be a positive whole VND amount and cannot exceed the outstanding balance."
-                : "Payment must be positive, may have at most four decimal places, and cannot exceed the outstanding balance.");
+        if (request.Amount <= 0 || !HasValidMonetaryScale(request.Amount, sale.Currency))
+            return ApiResult<SaleSummaryDto>.Validation(
+                L(IsZeroDecimalCurrency(sale.Currency) ? "error.payment_amount_vnd_invalid" : "error.payment_amount_invalid"),
+                "payment_amount_invalid");
+        if (request.Amount > remaining)
+            return ApiResult<SaleSummaryDto>.Validation(
+                L("error.payment_exceeds_sale_balance", $"{remaining:0.####}"),
+                "payment_exceeds_balance");
         var payment = new Payment
         {
             Id = Guid.NewGuid(), TenantId = tenantId, SaleId = sale.Id, CustomerId = sale.CustomerId,
@@ -451,10 +461,10 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
     {
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
         var sale = await FindSale(tenantId, saleId, false);
-        if (sale == null) return ApiResult<SaleSummaryDto>.Fail("Sale not found.");
+        if (sale == null) return ApiResult<SaleSummaryDto>.NotFound(L("error.sale_not_found"));
         var payment = sale.Payments.FirstOrDefault(p => p.Id == paymentId);
-        if (payment == null) return ApiResult<SaleSummaryDto>.Fail("Payment not found on this sale.");
-        if (payment.IsReversed) return ApiResult<SaleSummaryDto>.Fail("This payment has already been reversed.");
+        if (payment == null) return ApiResult<SaleSummaryDto>.NotFound(L("error.payment_not_found_on_sale"));
+        if (payment.IsReversed) return ApiResult<SaleSummaryDto>.Conflict(L("error.payment_already_reversed"), "state_conflict");
 
         payment.IsReversed = true;
         payment.ReversedAt = DateTime.UtcNow;
@@ -472,14 +482,14 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
     {
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
         var sale = await FindSale(tenantId, saleId, false);
-        if (sale == null) return ApiResult<SaleSummaryDto>.Fail("Sale not found.");
+        if (sale == null) return ApiResult<SaleSummaryDto>.NotFound(L("error.sale_not_found"));
         if (sale.Status == SaleStatuses.Voided) return ApiResult<SaleSummaryDto>.Ok(MapSale(sale));
 
         var activePayments = sale.Payments.Where(p => !p.IsReversed).ToList();
         if (activePayments.Count > 0)
         {
             if (request == null || !request.ReversePayments)
-                return ApiResult<SaleSummaryDto>.Fail("A sale with active payments cannot be voided. Reverse the payments first, or confirm void with payment reversal.");
+                return ApiResult<SaleSummaryDto>.Conflict(L("error.sale_void_active_payments"), "sale_has_active_payments");
 
             foreach (var payment in activePayments)
             {
@@ -515,7 +525,7 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
         var customer = await db.Customers.AsNoTracking()
             .Include(c => c.Sales).ThenInclude(s => s.Payments)
             .FirstOrDefaultAsync(c => c.TenantId == tenantId && c.Id == customerId);
-        if (customer == null) return ApiResult<CustomerStatementDto>.Fail("Customer not found.");
+        if (customer == null) return ApiResult<CustomerStatementDto>.NotFound(L("error.customer_not_found"));
 
         var currency = await Currency(tenantId);
         var customerDto = MapCustomer(customer, currency);
@@ -677,19 +687,17 @@ public sealed partial class BusinessService(AppDbContext db) : IBusinessService
             sale.ReplacesSaleId, sale.ReplacedBySaleId);
     }
 
-    private static string? ValidateProduct(string name, string unit, decimal price, string currency)
+    private string? ValidateProduct(string name, string unit, decimal price, string currency)
     {
-        if (string.IsNullOrWhiteSpace(name)) return "Product name is required.";
-        if (string.IsNullOrWhiteSpace(unit)) return "Unit is required.";
+        if (string.IsNullOrWhiteSpace(name)) return L("error.product_name_required");
+        if (string.IsNullOrWhiteSpace(unit)) return L("error.product_unit_required");
         if (price < 0 || !HasValidMonetaryScale(price, currency))
-            return IsZeroDecimalCurrency(currency)
-                ? "Default price cannot be negative and must be a whole VND amount."
-                : "Default price cannot be negative and may have at most four decimal places.";
+            return L(IsZeroDecimalCurrency(currency) ? "error.product_price_vnd_invalid" : "error.product_price_invalid");
         return null;
     }
 
-    private static string? ValidateKey(string key) => string.IsNullOrWhiteSpace(key) || key.Trim().Length > 80
-        ? "Provide an Idempotency-Key header up to 80 characters."
+    private string? ValidateKey(string key) => string.IsNullOrWhiteSpace(key) || key.Trim().Length > 80
+        ? L("error.idempotency_key_invalid")
         : null;
     private static string NormalizeMethod(string? method) => string.IsNullOrWhiteSpace(method) ? "Other" : method.Trim();
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

@@ -11,11 +11,11 @@ public sealed partial class BusinessService
         Guid tenantId, Guid saleId, Guid? userId, string idempotencyKey, CorrectSaleRequest request)
     {
         var keyError = ValidateKey(idempotencyKey);
-        if (keyError != null) return ApiResult<SaleSummaryDto>.Fail(keyError);
+        if (keyError != null) return ApiResult<SaleSummaryDto>.Validation(keyError, "idempotency_key_invalid");
         if (request.Items == null || request.Items.Count == 0)
-            return ApiResult<SaleSummaryDto>.Fail("Add at least one sale item.");
+            return ApiResult<SaleSummaryDto>.Validation(L("error.sale_items_required"), "sale_items_required");
         if (request.Items.Select(i => i.ProductId).Distinct().Count() != request.Items.Count)
-            return ApiResult<SaleSummaryDto>.Fail("Add each product only once per sale.");
+            return ApiResult<SaleSummaryDto>.Validation(L("error.sale_duplicate_product"), "sale_duplicate_product");
 
         var requestHash = Hash(new { saleId, request });
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
@@ -25,16 +25,16 @@ public sealed partial class BusinessService
         if (existing != null)
         {
             if (existing.RequestHash != requestHash)
-                return ApiResult<SaleSummaryDto>.Fail("This idempotency key was already used for a different sale.");
+                return ApiResult<SaleSummaryDto>.Conflict(L("error.idempotency_conflict_sale"), "idempotency_conflict");
             var replay = await FindSale(tenantId, existing.Id, true);
             if (write != null) await write.CommitAsync();
             return ApiResult<SaleSummaryDto>.Ok(MapSale(replay!));
         }
 
         var original = await FindSale(tenantId, saleId, false);
-        if (original == null) return ApiResult<SaleSummaryDto>.Fail("Sale not found.");
+        if (original == null) return ApiResult<SaleSummaryDto>.NotFound(L("error.sale_not_found"));
         if (original.Status != SaleStatuses.Posted || original.ReplacedBySaleId.HasValue)
-            return ApiResult<SaleSummaryDto>.Fail("Only posted sales that have not been voided or replaced can be corrected.");
+            return ApiResult<SaleSummaryDto>.Conflict(L("error.sale_cannot_correct"), "state_conflict");
 
         var currency = await Currency(tenantId);
         Customer? customer;
@@ -64,7 +64,7 @@ public sealed partial class BusinessService
         {
             customer = null;
         }
-        if (customer == null) return ApiResult<SaleSummaryDto>.Fail("Choose an active customer in this business.");
+        if (customer == null) return ApiResult<SaleSummaryDto>.Validation(L("error.sale_customer_required"), "sale_customer_required");
 
         var replacementProductIds = request.Items.Select(i => i.ProductId).Distinct().ToList();
         var originalProductIds = original.Items.Select(i => i.ProductId).Distinct().ToList();
@@ -74,9 +74,9 @@ public sealed partial class BusinessService
         foreach (var pid in replacementProductIds)
         {
             if (!products.TryGetValue(pid, out var p) || !p.IsActive)
-                return ApiResult<SaleSummaryDto>.Fail("One or more products are unavailable in this business.");
+                return ApiResult<SaleSummaryDto>.Validation(L("error.sale_products_unavailable"), "sale_products_unavailable");
             if (p.Currency != currency)
-                return ApiResult<SaleSummaryDto>.Fail("All products must use the business currency.");
+                return ApiResult<SaleSummaryDto>.Validation(L("error.sale_currency_mismatch"), "sale_currency_mismatch");
         }
 
         var restoredByProduct = original.Items
@@ -87,18 +87,20 @@ public sealed partial class BusinessService
         foreach (var requested in request.Items)
         {
             if (requested.Quantity <= 0 || Scale(requested.Quantity) > 4)
-                return ApiResult<SaleSummaryDto>.Fail("Quantity must be positive and may have at most four decimal places.");
+                return ApiResult<SaleSummaryDto>.Validation(L("error.quantity_scale_invalid"), "quantity_invalid");
             var product = products[requested.ProductId];
             var restoredQty = restoredByProduct.GetValueOrDefault(product.Id, 0m);
             var availableAfterVoid = Money(product.StockQuantity + restoredQty);
             if (product.TrackInventory && availableAfterVoid < requested.Quantity)
-                return ApiResult<SaleSummaryDto>.Fail($"Insufficient stock for '{product.Name}'. Available: {availableAfterVoid:0.####}, Requested: {requested.Quantity:0.####}.");
+                return ApiResult<SaleSummaryDto>.Validation(
+                    L("error.insufficient_stock", product.Name, $"{availableAfterVoid:0.####}", $"{requested.Quantity:0.####}"),
+                    "insufficient_stock");
 
             var unitPrice = requested.UnitPrice ?? product.DefaultPrice;
             if (unitPrice < 0 || !HasValidMonetaryScale(unitPrice, currency))
-                return ApiResult<SaleSummaryDto>.Fail(IsZeroDecimalCurrency(currency)
-                    ? "Unit price cannot be negative and must be a whole VND amount."
-                    : "Unit price cannot be negative and may have at most four decimal places.");
+                return ApiResult<SaleSummaryDto>.Validation(
+                    L(IsZeroDecimalCurrency(currency) ? "error.unit_price_vnd_invalid" : "error.unit_price_invalid"),
+                    "unit_price_invalid");
 
             var roundedUnitPrice = RoundMoney(unitPrice, currency);
             var lineTotal = RoundMoney(requested.Quantity * roundedUnitPrice, currency);
@@ -106,16 +108,16 @@ public sealed partial class BusinessService
         }
 
         var replacementTotal = RoundMoney(preparedLines.Sum(l => l.LineTotal), currency);
-        if (replacementTotal <= 0) return ApiResult<SaleSummaryDto>.Fail("Sale total must be greater than zero.");
+        if (replacementTotal <= 0) return ApiResult<SaleSummaryDto>.Validation(L("error.sale_total_positive"), "sale_total_positive");
 
         if (request.PaymentAmount < 0 || request.PaymentAmount > replacementTotal || !HasValidMonetaryScale(request.PaymentAmount, currency))
-            return ApiResult<SaleSummaryDto>.Fail(IsZeroDecimalCurrency(currency)
-                ? "Initial payment cannot be negative, must be a whole VND amount, and cannot exceed the sale total."
-                : "Initial payment cannot be negative or exceed the sale total.");
+            return ApiResult<SaleSummaryDto>.Validation(
+                L(IsZeroDecimalCurrency(currency) ? "error.sale_initial_payment_vnd_invalid" : "error.sale_initial_payment_invalid"),
+                "payment_amount_invalid");
 
         var initialPayment = RoundMoney(request.PaymentAmount, currency);
         if (customer.IsWalkIn && initialPayment < replacementTotal)
-            return ApiResult<SaleSummaryDto>.Fail("Walk-in sales must be paid in full. Choose a named customer to record credit or partial payment.");
+            return ApiResult<SaleSummaryDto>.Validation(L("error.walkin_paid_in_full"), "walkin_paid_in_full");
 
         var now = DateTime.UtcNow;
         var soldAt = Utc(request.SoldAt ?? original.SoldAt);
@@ -236,12 +238,12 @@ public sealed partial class BusinessService
         Guid tenantId, Guid purchaseId, Guid? userId, string idempotencyKey, CorrectPurchaseRequest request)
     {
         var keyError = ValidateKey(idempotencyKey);
-        if (keyError != null) return ApiResult<PurchaseDto>.Fail(keyError);
+        if (keyError != null) return ApiResult<PurchaseDto>.Validation(keyError, "idempotency_key_invalid");
         if (request.Items == null || request.Items.Count == 0)
-            return ApiResult<PurchaseDto>.Fail("Add at least one purchase item.");
+            return ApiResult<PurchaseDto>.Validation(L("error.purchase_items_required"), "purchase_items_required");
 
         var invoiceImage = NormalizeImageUrl(request.InvoiceImageDataUrl, tenantId, out var invoiceImageError);
-        if (invoiceImageError != null) return ApiResult<PurchaseDto>.Fail(invoiceImageError);
+        if (invoiceImageError != null) return ApiResult<PurchaseDto>.Validation(invoiceImageError, "image_invalid");
 
         var requestHash = Hash(new { purchaseId, request });
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
@@ -251,19 +253,19 @@ public sealed partial class BusinessService
         if (existing != null)
         {
             if (existing.RequestHash != requestHash)
-                return ApiResult<PurchaseDto>.Fail("This idempotency key was already used for a different purchase.");
+                return ApiResult<PurchaseDto>.Conflict(L("error.idempotency_conflict_purchase"), "idempotency_conflict");
             var replay = await FindPurchase(tenantId, existing.Id, true);
             if (write != null) await write.CommitAsync();
             return ApiResult<PurchaseDto>.Ok(MapPurchase(replay!));
         }
 
         var original = await FindPurchase(tenantId, purchaseId, false);
-        if (original == null) return ApiResult<PurchaseDto>.Fail("Purchase not found.");
+        if (original == null) return ApiResult<PurchaseDto>.NotFound(L("error.purchase_not_found"));
         if (original.Status != PurchaseStatuses.Posted || original.ReplacedByPurchaseId.HasValue)
-            return ApiResult<PurchaseDto>.Fail("Only posted purchases that have not been voided or replaced can be corrected.");
+            return ApiResult<PurchaseDto>.Conflict(L("error.purchase_cannot_correct"), "state_conflict");
 
         var supplier = await db.Suppliers.FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Id == request.SupplierId && s.Status == "Active");
-        if (supplier == null) return ApiResult<PurchaseDto>.Fail("Choose an active supplier in this business.");
+        if (supplier == null) return ApiResult<PurchaseDto>.Validation(L("error.purchase_supplier_required"), "purchase_supplier_required");
 
         var originalByProduct = original.Items
             .Where(i => i.ProductId.HasValue)
@@ -280,14 +282,16 @@ public sealed partial class BusinessService
         var products = await db.Products.Where(p => p.TenantId == tenantId && allProductIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
 
         if (replacementProductIds.Any(id => !products.ContainsKey(id)))
-            return ApiResult<PurchaseDto>.Fail("One or more selected products are unavailable in this business.");
+            return ApiResult<PurchaseDto>.Validation(L("error.purchase_products_unavailable"), "purchase_products_unavailable");
 
         // Guard against reversing received stock that has already been sold
         foreach (var (productId, totalQuantity) in originalByProduct)
         {
             if (products.TryGetValue(productId, out var prod) && prod.TrackInventory && prod.StockQuantity < totalQuantity)
             {
-                return ApiResult<PurchaseDto>.Fail($"Cannot correct purchase: Product '{prod.Name}' has only {prod.StockQuantity:0.####} in stock, but {totalQuantity:0.####} were received in this purchase. Some items have already been sold. Adjust sales or stock before correcting this purchase.");
+                return ApiResult<PurchaseDto>.Conflict(
+                    L("error.purchase_correct_stock_sold", prod.Name, $"{prod.StockQuantity:0.####}", $"{totalQuantity:0.####}"),
+                    "purchase_stock_sold");
             }
         }
 
@@ -296,11 +300,11 @@ public sealed partial class BusinessService
         foreach (var requested in request.Items)
         {
             if (string.IsNullOrWhiteSpace(requested.Description) || string.IsNullOrWhiteSpace(requested.Unit))
-                return ApiResult<PurchaseDto>.Fail("Every purchase line needs a description and unit.");
+                return ApiResult<PurchaseDto>.Validation(L("error.purchase_line_required"), "purchase_line_required");
             if (requested.Quantity <= 0 || requested.UnitCost < 0 || Scale(requested.Quantity) > 4 || !HasValidMonetaryScale(requested.UnitCost, currency))
-                return ApiResult<PurchaseDto>.Fail(IsZeroDecimalCurrency(currency)
-                    ? "Purchase quantities must be positive and unit costs must be non-negative whole VND amounts."
-                    : "Purchase quantities must be positive and costs non-negative, with at most four decimal places.");
+                return ApiResult<PurchaseDto>.Validation(
+                    L(IsZeroDecimalCurrency(currency) ? "error.purchase_line_vnd_invalid" : "error.purchase_line_invalid"),
+                    "purchase_line_invalid");
 
             var roundedUnitCost = RoundMoney(requested.UnitCost, currency);
             var lineTotal = RoundMoney(requested.Quantity * roundedUnitCost, currency);
@@ -309,12 +313,12 @@ public sealed partial class BusinessService
         }
 
         var replacementTotal = RoundMoney(preparedLines.Sum(l => l.LineTotal), currency);
-        if (replacementTotal <= 0) return ApiResult<PurchaseDto>.Fail("Purchase total must be greater than zero.");
+        if (replacementTotal <= 0) return ApiResult<PurchaseDto>.Validation(L("error.purchase_total_positive"), "purchase_total_positive");
 
         if (request.PaymentAmount < 0 || request.PaymentAmount > replacementTotal || !HasValidMonetaryScale(request.PaymentAmount, currency))
-            return ApiResult<PurchaseDto>.Fail(IsZeroDecimalCurrency(currency)
-                ? "Initial payment cannot be negative, must be a whole VND amount, and cannot exceed the purchase total."
-                : "Initial payment cannot be negative or exceed the purchase total.");
+            return ApiResult<PurchaseDto>.Validation(
+                L(IsZeroDecimalCurrency(currency) ? "error.purchase_initial_payment_vnd_invalid" : "error.purchase_initial_payment_invalid"),
+                "payment_amount_invalid");
 
         var now = DateTime.UtcNow;
         var purchasedAt = Utc(request.PurchasedAt ?? original.PurchasedAt);
@@ -429,11 +433,11 @@ public sealed partial class BusinessService
             .ToListAsync();
 
         if (payments.Count == 0)
-            return ApiResult<ReversePaymentBatchResultDto>.Fail("Payment batch not found.");
+            return ApiResult<ReversePaymentBatchResultDto>.NotFound(L("error.payment_batch_not_found"));
 
         var active = payments.Where(p => !p.IsReversed).ToList();
         if (active.Count == 0)
-            return ApiResult<ReversePaymentBatchResultDto>.Fail("All payments in this batch have already been reversed.");
+            return ApiResult<ReversePaymentBatchResultDto>.Conflict(L("error.payment_batch_already_reversed"), "state_conflict");
 
         var now = DateTime.UtcNow;
         var reasonText = Clean(request?.Reason) ?? "Payment batch reversed by user";

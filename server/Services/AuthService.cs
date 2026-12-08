@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Tenvora.Api.Common;
 using Tenvora.Api.Data;
 using Tenvora.Api.Dtos;
+using Tenvora.Api.Localization;
 using Tenvora.Api.Models;
 using Tenvora.Api.Repositories;
 
@@ -20,6 +21,7 @@ public sealed class AuthService : IAuthService
     private readonly IGoogleAuthValidator _googleValidator;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthService> _logger;
+    private readonly IAppLocalizer _localizer;
 
     public AuthService(
         AppDbContext context,
@@ -29,7 +31,8 @@ public sealed class AuthService : IAuthService
         TokenService tokenService,
         IGoogleAuthValidator googleValidator,
         IConfiguration configuration,
-        ILogger<AuthService> logger)
+        ILogger<AuthService> logger,
+        IAppLocalizer? localizer = null)
     {
         _context = context;
         _userRepository = userRepository;
@@ -39,15 +42,18 @@ public sealed class AuthService : IAuthService
         _googleValidator = googleValidator;
         _configuration = configuration;
         _logger = logger;
+        _localizer = localizer ?? new AppLocalizer();
     }
+
+    private string L(string key, params object[] args) => _localizer.GetString(key, args);
 
     public async Task<ApiResult<AuthResponse>> RegisterAsync(RegisterRequest request)
     {
         // Validate password strength
         if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 12)
-            return ApiResult<AuthResponse>.Fail("Password must be at least 12 characters long.");
+            return ApiResult<AuthResponse>.Validation(L("error.password_too_short"), "password_too_short");
         if (!request.Password.Any(c => char.IsUpper(c)) || !request.Password.Any(c => char.IsLower(c)) || !request.Password.Any(c => char.IsDigit(c)))
-            return ApiResult<AuthResponse>.Fail("Password must contain uppercase, lowercase, and numeric characters.");
+            return ApiResult<AuthResponse>.Validation(L("error.password_complexity"), "password_complexity");
 
         var email = request.Email.Trim().ToLowerInvariant();
         var company = request.CompanyName.Trim();
@@ -55,13 +61,13 @@ public sealed class AuthService : IAuthService
         var emailAlreadyRegistered = await _context.Users.AnyAsync(u => u.Email.ToLower() == email);
         if (emailAlreadyRegistered)
         {
-            return ApiResult<AuthResponse>.Fail("Email already registered.");
+            return ApiResult<AuthResponse>.Conflict(L("error.duplicate_email"), "duplicate_email");
         }
 
         var companyExists = await _context.Tenants.AnyAsync(t => t.CompanyName == company);
         if (companyExists)
         {
-            return ApiResult<AuthResponse>.Fail("Company name already exists.");
+            return ApiResult<AuthResponse>.Conflict(L("error.duplicate_company_name"), "duplicate_company_name");
         }
 
         var tenant = new Tenant
@@ -103,17 +109,17 @@ public sealed class AuthService : IAuthService
         var user = await _userRepository.GetByEmailAsync(request.Email.Trim().ToLowerInvariant());
         if (user is not null && !user.HasPassword)
         {
-            return ApiResult<AuthResponse>.Fail("This account was created with Google. Please sign in with Google or set a password in your account settings.");
+            return ApiResult<AuthResponse>.Unauthorized(L("error.google_only_account"), "google_only_account");
         }
 
         if (user is null || !PasswordHasher.Verify(user.PasswordHash, request.Password))
         {
-            return ApiResult<AuthResponse>.Fail("Invalid email or password.");
+            return ApiResult<AuthResponse>.Unauthorized(L("error.invalid_credentials"), "invalid_credentials");
         }
 
         if (!user.IsActive)
         {
-            return ApiResult<AuthResponse>.Fail("Your account is inactive. Contact your organization administrator.");
+            return ApiResult<AuthResponse>.Forbidden(L("error.account_inactive"), "account_inactive");
         }
 
         return await BuildAuthResponseAsync(user, user.Tenant?.CompanyName ?? string.Empty);
@@ -123,7 +129,7 @@ public sealed class AuthService : IAuthService
     {
         if (string.IsNullOrWhiteSpace(request.Credential))
         {
-            return ApiResult<AuthResponse>.Fail("Google credential is required.");
+            return ApiResult<AuthResponse>.Validation(L("error.google_credential_required"), "google_credential_required");
         }
 
         var clientId = Environment.GetEnvironmentVariable("GOOGLE_CLIENT_ID")
@@ -133,7 +139,7 @@ public sealed class AuthService : IAuthService
 
         if (string.IsNullOrWhiteSpace(clientId))
         {
-            return ApiResult<AuthResponse>.Fail("Google sign-in is not configured.");
+            return ApiResult<AuthResponse>.ServiceUnavailable(L("error.google_not_configured"), "google_not_configured");
         }
 
         GoogleAuthPayload claims;
@@ -144,12 +150,12 @@ public sealed class AuthService : IAuthService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Google credential verification failed.");
-            return ApiResult<AuthResponse>.Fail("Invalid Google credential.");
+            return ApiResult<AuthResponse>.Unauthorized(L("error.google_invalid_credential"), "google_invalid_credential");
         }
 
         if (string.IsNullOrWhiteSpace(claims.Subject) || string.IsNullOrWhiteSpace(claims.Email) || !claims.EmailVerified)
         {
-            return ApiResult<AuthResponse>.Fail("Google account email is not verified.");
+            return ApiResult<AuthResponse>.Unauthorized(L("error.google_email_unverified"), "google_email_unverified");
         }
 
         var googleSub = claims.Subject;
@@ -166,12 +172,12 @@ public sealed class AuthService : IAuthService
                 var googleIsAuthoritative = email.EndsWith("@gmail.com", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrWhiteSpace(claims.HostedDomain);
                 if (!googleIsAuthoritative)
                 {
-                    return ApiResult<AuthResponse>.Fail("Sign in with your password before linking this Google account.");
+                    return ApiResult<AuthResponse>.Conflict(L("error.google_link_requires_password"), "google_link_requires_password");
                 }
 
                 if (!string.IsNullOrEmpty(user.GoogleSub) && user.GoogleSub != googleSub)
                 {
-                    return ApiResult<AuthResponse>.Fail("This email is linked to another Google account.");
+                    return ApiResult<AuthResponse>.Conflict(L("error.google_linked_other"), "google_linked_other");
                 }
 
                 user.GoogleSub = googleSub;
@@ -223,12 +229,12 @@ public sealed class AuthService : IAuthService
 
         if (!user.Email.Equals(email, StringComparison.OrdinalIgnoreCase))
         {
-            return ApiResult<AuthResponse>.Fail("Google account identity does not match the linked user.");
+            return ApiResult<AuthResponse>.Conflict(L("error.google_identity_mismatch"), "google_identity_mismatch");
         }
 
         if (!user.IsActive)
         {
-            return ApiResult<AuthResponse>.Fail("Your account is inactive. Contact your organization administrator.");
+            return ApiResult<AuthResponse>.Forbidden(L("error.account_inactive"), "account_inactive");
         }
 
         var response = await BuildAuthResponseAsync(user, user.Tenant?.CompanyName ?? string.Empty);
@@ -242,7 +248,7 @@ public sealed class AuthService : IAuthService
         var token = await _refreshTokenRepository.GetByTokenAsync(request.RefreshToken);
         if (token is null || token.Revoked || token.ExpiresAt <= DateTime.UtcNow || token.User is null || !token.User.IsActive)
         {
-            return ApiResult<AuthResponse>.Fail("Refresh token is invalid or expired.");
+            return ApiResult<AuthResponse>.Unauthorized(L("error.refresh_token_invalid"), "refresh_token_invalid");
         }
 
         token.Revoked = true;
@@ -301,7 +307,7 @@ public sealed class AuthService : IAuthService
         var user = await _userRepository.GetByIdAsync(userId);
         if (user is null || !user.IsActive)
         {
-            return ApiResult<UserProfileResponse>.Fail("User not found.");
+            return ApiResult<UserProfileResponse>.NotFound(L("error.user_not_found"));
         }
 
         var profile = new UserProfileResponse(
@@ -331,29 +337,29 @@ public sealed class AuthService : IAuthService
     {
         if (string.IsNullOrWhiteSpace(request?.NewPassword) || request.NewPassword.Length < 12)
         {
-            return ApiResult.Fail("Password must be at least 12 characters long.");
+            return ApiResult.Validation(L("error.password_too_short"), "password_too_short");
         }
         if (!request.NewPassword.Any(char.IsUpper) || !request.NewPassword.Any(char.IsLower) || !request.NewPassword.Any(char.IsDigit))
         {
-            return ApiResult.Fail("Password must contain uppercase, lowercase, and numeric characters.");
+            return ApiResult.Validation(L("error.password_complexity"), "password_complexity");
         }
 
         await using var write = await FinancialWriteScope.BeginAsync(_context, Guid.Empty);
         var user = await _userRepository.GetByIdAsync(userId);
         if (user is null || !user.IsActive)
         {
-            return ApiResult.Fail("User not found.");
+            return ApiResult.NotFound(L("error.user_not_found"));
         }
 
         if (user.HasPassword)
         {
             if (string.IsNullOrWhiteSpace(request.CurrentPassword))
             {
-                return ApiResult.Fail("Current password is required.");
+                return ApiResult.Validation(L("error.current_password_required"), "current_password_required");
             }
             if (!PasswordHasher.Verify(user.PasswordHash, request.CurrentPassword))
             {
-                return ApiResult.Fail("Current password is incorrect.");
+                return ApiResult.Validation(L("error.current_password_incorrect"), "current_password_incorrect");
             }
         }
 
@@ -370,15 +376,15 @@ public sealed class AuthService : IAuthService
     {
         if (string.IsNullOrWhiteSpace(request?.CompanyName))
         {
-            return ApiResult<UserProfileResponse>.Fail("Business name is required.");
+            return ApiResult<UserProfileResponse>.Validation(L("error.business_name_required"), "business_name_required");
         }
         if (string.IsNullOrWhiteSpace(request.PreferredCurrency) || request.PreferredCurrency.Trim().Length != 3)
         {
-            return ApiResult<UserProfileResponse>.Fail("A valid 3-letter currency code is required.");
+            return ApiResult<UserProfileResponse>.Validation(L("error.currency_code_invalid"), "currency_code_invalid");
         }
         if (string.IsNullOrWhiteSpace(request.BusinessType))
         {
-            return ApiResult<UserProfileResponse>.Fail("Business type is required.");
+            return ApiResult<UserProfileResponse>.Validation(L("error.business_type_required"), "business_type_required");
         }
 
         await using var write = await FinancialWriteScope.BeginAsync(_context, tenantId);
@@ -386,21 +392,21 @@ public sealed class AuthService : IAuthService
         var user = await _userRepository.GetByIdAsync(userId);
         if (user is null || !user.IsActive)
         {
-            return ApiResult<UserProfileResponse>.Fail("User not found.");
+            return ApiResult<UserProfileResponse>.NotFound(L("error.user_not_found"));
         }
         if (!user.Role.Equals("TenantAdmin", StringComparison.Ordinal))
         {
-            return ApiResult<UserProfileResponse>.Fail("Only workspace administrators can complete workspace setup.");
+            return ApiResult<UserProfileResponse>.Forbidden(L("error.onboarding_admin_only"), "forbidden");
         }
 
         var tenant = await _tenantRepository.GetByIdAsync(tenantId);
         if (tenant is null)
         {
-            return ApiResult<UserProfileResponse>.Fail("Tenant not found.");
+            return ApiResult<UserProfileResponse>.NotFound(L("error.tenant_not_found"));
         }
         if (tenant.OnboardingCompleted)
         {
-            return ApiResult<UserProfileResponse>.Fail("Workspace setup is already complete. Use Settings to make changes.");
+            return ApiResult<UserProfileResponse>.Conflict(L("error.onboarding_already_complete"), "onboarding_already_complete");
         }
 
         var oldCurrency = tenant.BaseCurrency?.Trim().ToUpperInvariant() ?? "USD";
@@ -457,15 +463,15 @@ public sealed class AuthService : IAuthService
     {
         if (string.IsNullOrWhiteSpace(request?.CompanyName))
         {
-            return ApiResult<UserProfileResponse>.Fail("Business name is required.");
+            return ApiResult<UserProfileResponse>.Validation(L("error.business_name_required"), "business_name_required");
         }
         if (string.IsNullOrWhiteSpace(request.PreferredCurrency) || request.PreferredCurrency.Trim().Length != 3)
         {
-            return ApiResult<UserProfileResponse>.Fail("A valid 3-letter currency code is required.");
+            return ApiResult<UserProfileResponse>.Validation(L("error.currency_code_invalid"), "currency_code_invalid");
         }
         if (string.IsNullOrWhiteSpace(request.BusinessType))
         {
-            return ApiResult<UserProfileResponse>.Fail("Business type is required.");
+            return ApiResult<UserProfileResponse>.Validation(L("error.business_type_required"), "business_type_required");
         }
 
         await using var write = await FinancialWriteScope.BeginAsync(_context, tenantId);
@@ -473,17 +479,17 @@ public sealed class AuthService : IAuthService
         var user = await _userRepository.GetByIdAsync(userId);
         if (user is null || !user.IsActive)
         {
-            return ApiResult<UserProfileResponse>.Fail("User not found.");
+            return ApiResult<UserProfileResponse>.NotFound(L("error.user_not_found"));
         }
         if (!user.Role.Equals("TenantAdmin", StringComparison.Ordinal))
         {
-            return ApiResult<UserProfileResponse>.Fail("Only workspace administrators can change workspace settings.");
+            return ApiResult<UserProfileResponse>.Forbidden(L("error.settings_admin_only"), "forbidden");
         }
 
         var tenant = await _tenantRepository.GetByIdAsync(tenantId);
         if (tenant is null)
         {
-            return ApiResult<UserProfileResponse>.Fail("Tenant not found.");
+            return ApiResult<UserProfileResponse>.NotFound(L("error.tenant_not_found"));
         }
 
         var oldCurrency = tenant.BaseCurrency?.Trim().ToUpperInvariant() ?? "USD";
@@ -492,25 +498,25 @@ public sealed class AuthService : IAuthService
 
         if (!TryNormalizeBankBin(request.BankBin, out var bankBin, out var bankBinError))
         {
-            return ApiResult<UserProfileResponse>.Fail(bankBinError!);
+            return ApiResult<UserProfileResponse>.Validation(bankBinError!, "bank_bin_invalid");
         }
         if (!TryNormalizeBankAccountNumber(request.BankAccountNumber, out var bankAccountNumber, out var bankAccountError))
         {
-            return ApiResult<UserProfileResponse>.Fail(bankAccountError!);
+            return ApiResult<UserProfileResponse>.Validation(bankAccountError!, "bank_account_invalid");
         }
         var bankAccountName = request.BankAccountName != null
             ? (string.IsNullOrWhiteSpace(request.BankAccountName) ? null : request.BankAccountName.Trim())
             : null;
         if (bankAccountName != null && bankAccountName.Length > 120)
         {
-            return ApiResult<UserProfileResponse>.Fail("Bank account holder name must be 120 characters or fewer.");
+            return ApiResult<UserProfileResponse>.Validation(L("error.bank_account_name_too_long"), "bank_account_name_too_long");
         }
         var receiptFooter = request.ReceiptFooter != null
             ? (string.IsNullOrWhiteSpace(request.ReceiptFooter) ? null : request.ReceiptFooter.Trim())
             : null;
         if (receiptFooter != null && receiptFooter.Length > 300)
         {
-            return ApiResult<UserProfileResponse>.Fail("Receipt footer must be 300 characters or fewer.");
+            return ApiResult<UserProfileResponse>.Validation(L("error.receipt_footer_too_long"), "receipt_footer_too_long");
         }
 
         tenant.CompanyName = request.CompanyName.Trim();

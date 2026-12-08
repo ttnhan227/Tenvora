@@ -115,7 +115,7 @@ public class AuthController : ControllerBase
     {
         var result = await _authService.RegisterAsync(request);
         if (!result.Success)
-            return BadRequest(result);
+            return result.ToActionResult();
 
         if (result.Data is not null)
             SetAuthCookies(result.Data);
@@ -145,16 +145,7 @@ public class AuthController : ControllerBase
         var result = await _authService.GoogleLoginAsync(request);
         if (!result.Success)
         {
-            if (result.Message.Contains("not configured", StringComparison.OrdinalIgnoreCase))
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, result);
-            if (result.Message.Contains("inactive", StringComparison.OrdinalIgnoreCase))
-                return StatusCode(StatusCodes.Status403Forbidden, result);
-            if (result.Message.Contains("already", StringComparison.OrdinalIgnoreCase) ||
-                result.Message.Contains("Sign in with your password", StringComparison.OrdinalIgnoreCase) ||
-                result.Message.Contains("does not match", StringComparison.OrdinalIgnoreCase) ||
-                result.Message.Contains("linked to another", StringComparison.OrdinalIgnoreCase))
-                return Conflict(result);
-            return Unauthorized(result);
+            return result.StatusCode.HasValue ? result.ToActionResult() : Unauthorized(result);
         }
 
         if (result.Data is not null)
@@ -245,11 +236,7 @@ public class AuthController : ControllerBase
         var tenantId = User.GetTenantId();
         var result = await _authService.CompleteOnboardingAsync(userId, tenantId, request);
         if (!result.Success)
-        {
-            if (result.Message.Contains("already complete", StringComparison.OrdinalIgnoreCase))
-                return Conflict(result);
-            return BadRequest(result);
-        }
+            return result.ToActionResult();
 
         return Ok(result);
     }

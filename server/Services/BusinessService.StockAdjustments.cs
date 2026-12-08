@@ -13,25 +13,25 @@ public sealed partial class BusinessService
         Guid tenantId, Guid? userId, CreateStockAdjustmentRequest request, string? idempotencyKey = null)
     {
         if (idempotencyKey != null && ValidateKey(idempotencyKey) is { } keyError)
-            return ApiResult<StockAdjustmentDto>.Fail(keyError);
+            return ApiResult<StockAdjustmentDto>.Validation(keyError, "idempotency_key_invalid");
         if (request.TargetQuantity.HasValue)
         {
             if (request.TargetQuantity.Value < 0)
-                return ApiResult<StockAdjustmentDto>.Fail("Target stock quantity cannot be negative.");
+                return ApiResult<StockAdjustmentDto>.Validation(L("error.stock_target_negative"), "stock_target_negative");
             if (Scale(request.TargetQuantity.Value) > 4)
-                return ApiResult<StockAdjustmentDto>.Fail("Target stock quantity may have at most four decimal places.");
+                return ApiResult<StockAdjustmentDto>.Validation(L("error.stock_target_scale"), "stock_target_scale");
         }
         else
         {
             if (Scale(request.AdjustmentQuantity) > 4)
-                return ApiResult<StockAdjustmentDto>.Fail("Adjustment quantity may have at most four decimal places.");
+                return ApiResult<StockAdjustmentDto>.Validation(L("error.stock_adjustment_scale"), "stock_adjustment_scale");
             if (request.AdjustmentQuantity == 0)
-                return ApiResult<StockAdjustmentDto>.Fail("Adjustment quantity cannot be zero.");
+                return ApiResult<StockAdjustmentDto>.Validation(L("error.stock_adjustment_zero"), "stock_adjustment_zero");
         }
 
         var reason = request.Reason?.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(reason))
-            return ApiResult<StockAdjustmentDto>.Fail("Adjustment reason is required.");
+            return ApiResult<StockAdjustmentDto>.Validation(L("error.stock_adjustment_reason_required"), "stock_adjustment_reason_required");
 
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
         // A tenant-scoped deterministic record ID makes retries safe without
@@ -52,26 +52,28 @@ public sealed partial class BusinessService
                     && existing.Reason == reason
                     && existing.Notes == Clean(request.Notes);
             if (!matchesRequest)
-                return ApiResult<StockAdjustmentDto>.Fail("This idempotency key was already used for a different stock adjustment.");
+                return ApiResult<StockAdjustmentDto>.Conflict(L("error.idempotency_conflict_stock_adjustment"), "idempotency_conflict");
             return ApiResult<StockAdjustmentDto>.Ok(new(existing.Id, existing.ProductId,
                 existing.Product?.Name ?? "Product", existing.Product?.Unit ?? "item", existing.QuantityBefore,
                 existing.AdjustmentQuantity, existing.QuantityAfter, existing.Reason, existing.Notes,
                 existing.UserId, existing.AdjustedAt, existing.CreatedAt));
         }
         var product = await db.Products.FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Id == request.ProductId);
-        if (product == null) return ApiResult<StockAdjustmentDto>.Fail("Product not found.");
+        if (product == null) return ApiResult<StockAdjustmentDto>.NotFound(L("error.product_not_found"));
 
         var before = product.StockQuantity;
         var delta = request.TargetQuantity.HasValue
             ? Money(request.TargetQuantity.Value - before)
             : Money(request.AdjustmentQuantity);
         if (delta == 0)
-            return ApiResult<StockAdjustmentDto>.Fail("Adjustment quantity cannot be zero.");
+            return ApiResult<StockAdjustmentDto>.Validation(L("error.stock_adjustment_zero"), "stock_adjustment_zero");
         var after = request.TargetQuantity.HasValue
             ? Money(request.TargetQuantity.Value)
             : Money(before + delta);
         if (after < 0)
-            return ApiResult<StockAdjustmentDto>.Fail($"Stock cannot become negative. Current: {before:0.####}, Adjustment: {delta:0.####}, Result: {after:0.####}.");
+            return ApiResult<StockAdjustmentDto>.Validation(
+                L("error.stock_adjustment_negative_result", $"{before:0.####}", $"{delta:0.####}", $"{after:0.####}"),
+                "stock_negative");
 
         product.StockQuantity = after;
         product.UpdatedAt = DateTime.UtcNow;
@@ -153,7 +155,7 @@ public sealed partial class BusinessService
         var product = await db.Products.AsNoTracking()
             .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Id == productId);
         if (product == null)
-            return ApiResult<List<ProductStockMovementDto>>.Fail("Product not found.");
+            return ApiResult<List<ProductStockMovementDto>>.NotFound(L("error.product_not_found"));
 
         var movements = new List<ProductStockMovementDto>();
 

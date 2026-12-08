@@ -37,7 +37,7 @@ public sealed partial class BusinessService
         var supplier = await db.Suppliers.AsNoTracking().Where(s => s.TenantId == tenantId && s.Id == supplierId)
             .Include(s => s.Purchases).ThenInclude(p => p.Items)
             .Include(s => s.Purchases).ThenInclude(p => p.Payments).FirstOrDefaultAsync();
-        if (supplier == null) return ApiResult<SupplierDetailDto>.Fail("Supplier not found.");
+        if (supplier == null) return ApiResult<SupplierDetailDto>.NotFound(L("error.supplier_not_found"));
         var purchases = supplier.Purchases.OrderByDescending(p => p.PurchasedAt).Select(MapPurchase).ToList();
         return ApiResult<SupplierDetailDto>.Ok(new(MapSupplier(supplier, await Currency(tenantId)), purchases,
             purchases.SelectMany(p => p.Payments).OrderByDescending(p => p.PaidAt).ToList()));
@@ -45,7 +45,7 @@ public sealed partial class BusinessService
 
     public async Task<ApiResult<SupplierDto>> CreateSupplierAsync(Guid tenantId, CreateSupplierRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Name)) return ApiResult<SupplierDto>.Fail("Supplier name is required.");
+        if (string.IsNullOrWhiteSpace(request.Name)) return ApiResult<SupplierDto>.Validation(L("error.supplier_name_required"), "supplier_name_required");
         var supplier = new Supplier { Id = Guid.NewGuid(), TenantId = tenantId, Name = request.Name.Trim(),
             Phone = Clean(request.Phone), Email = Clean(request.Email)?.ToLowerInvariant(), Address = Clean(request.Address),
             Notes = Clean(request.Notes), Status = "Active", PaymentTermsDays = request.PaymentTermsDays, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow };
@@ -58,9 +58,9 @@ public sealed partial class BusinessService
     {
         var supplier = await db.Suppliers.Include(s => s.Purchases).ThenInclude(p => p.Payments)
             .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Id == supplierId);
-        if (supplier == null) return ApiResult<SupplierDto>.Fail("Supplier not found.");
-        if (string.IsNullOrWhiteSpace(request.Name)) return ApiResult<SupplierDto>.Fail("Supplier name is required.");
-        if (request.Status is not ("Active" or "Archived")) return ApiResult<SupplierDto>.Fail("Choose Active or Archived.");
+        if (supplier == null) return ApiResult<SupplierDto>.NotFound(L("error.supplier_not_found"));
+        if (string.IsNullOrWhiteSpace(request.Name)) return ApiResult<SupplierDto>.Validation(L("error.supplier_name_required"), "supplier_name_required");
+        if (request.Status is not ("Active" or "Archived")) return ApiResult<SupplierDto>.Validation(L("error.status_invalid"), "status_invalid");
         supplier.Name = request.Name.Trim(); supplier.Phone = Clean(request.Phone);
         supplier.Email = Clean(request.Email)?.ToLowerInvariant(); supplier.Address = Clean(request.Address);
         supplier.Notes = Clean(request.Notes); supplier.Status = request.Status; supplier.PaymentTermsDays = request.PaymentTermsDays; supplier.UpdatedAt = DateTime.UtcNow;
@@ -71,7 +71,7 @@ public sealed partial class BusinessService
     public async Task<ApiResult<RecordDeletionResultDto>> DeleteSupplierAsync(Guid tenantId, Guid supplierId)
     {
         var supplier = await db.Suppliers.FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Id == supplierId);
-        if (supplier == null) return ApiResult<RecordDeletionResultDto>.Fail("Supplier not found.");
+        if (supplier == null) return ApiResult<RecordDeletionResultDto>.NotFound(L("error.supplier_not_found"));
 
         var hasHistory = await db.Purchases.AnyAsync(p => p.TenantId == tenantId && p.SupplierId == supplierId)
             || await db.PurchasePayments.AnyAsync(p => p.TenantId == tenantId && p.SupplierId == supplierId);
@@ -114,35 +114,35 @@ public sealed partial class BusinessService
     {
         var purchase = await FindPurchase(tenantId, purchaseId, true);
         return purchase == null
-            ? ApiResult<PurchaseDto>.Fail("Purchase not found.")
+            ? ApiResult<PurchaseDto>.NotFound(L("error.purchase_not_found"))
             : ApiResult<PurchaseDto>.Ok(MapPurchase(purchase));
     }
 
     public async Task<ApiResult<PurchaseDto>> CreatePurchaseAsync(Guid tenantId, string idempotencyKey, CreatePurchaseRequest request)
     {
         var keyError = ValidateKey(idempotencyKey);
-        if (keyError != null) return ApiResult<PurchaseDto>.Fail(keyError);
-        if (request.Items == null || request.Items.Count == 0) return ApiResult<PurchaseDto>.Fail("Add at least one purchase item.");
+        if (keyError != null) return ApiResult<PurchaseDto>.Validation(keyError, "idempotency_key_invalid");
+        if (request.Items == null || request.Items.Count == 0) return ApiResult<PurchaseDto>.Validation(L("error.purchase_items_required"), "purchase_items_required");
         var productItems = request.Items.Where(i => i.ProductId.HasValue).ToList();
         if (productItems.Select(i => i.ProductId!.Value).Distinct().Count() != productItems.Count)
-            return ApiResult<PurchaseDto>.Fail("Add each product only once per purchase.");
+            return ApiResult<PurchaseDto>.Validation(L("error.purchase_duplicate_product"), "purchase_duplicate_product");
         var invoiceImage = NormalizeImageUrl(request.InvoiceImageDataUrl, tenantId, out var invoiceImageError);
-        if (invoiceImageError != null) return ApiResult<PurchaseDto>.Fail(invoiceImageError);
+        if (invoiceImageError != null) return ApiResult<PurchaseDto>.Validation(invoiceImageError, "image_invalid");
         var requestHash = Hash(request);
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
         var existing = await db.Purchases.AsNoTracking().FirstOrDefaultAsync(p => p.TenantId == tenantId && p.IdempotencyKey == idempotencyKey);
         if (existing != null)
         {
-            if (existing.RequestHash != requestHash) return ApiResult<PurchaseDto>.Fail("This idempotency key was already used for a different purchase.");
+            if (existing.RequestHash != requestHash) return ApiResult<PurchaseDto>.Conflict(L("error.idempotency_conflict_purchase"), "idempotency_conflict");
             var replay = await FindPurchase(tenantId, existing.Id, true);
             if (write != null) await write.CommitAsync();
             return ApiResult<PurchaseDto>.Ok(MapPurchase(replay!));
         }
         var supplier = await db.Suppliers.FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Id == request.SupplierId && s.Status == "Active");
-        if (supplier == null) return ApiResult<PurchaseDto>.Fail("Choose an active supplier in this business.");
+        if (supplier == null) return ApiResult<PurchaseDto>.Validation(L("error.purchase_supplier_required"), "purchase_supplier_required");
         var productIds = request.Items.Where(i => i.ProductId.HasValue).Select(i => i.ProductId!.Value).Distinct().ToList();
         var products = await db.Products.Where(p => p.TenantId == tenantId && productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
-        if (products.Count != productIds.Count) return ApiResult<PurchaseDto>.Fail("One or more selected products are unavailable in this business.");
+        if (products.Count != productIds.Count) return ApiResult<PurchaseDto>.Validation(L("error.purchase_products_unavailable"), "purchase_products_unavailable");
         var purchasedAt = Utc(request.PurchasedAt ?? DateTime.UtcNow);
         var dayStart = purchasedAt.Date;
         var next = await db.Purchases.CountAsync(p => p.TenantId == tenantId && p.PurchasedAt >= dayStart && p.PurchasedAt < dayStart.AddDays(1)) + 1;
@@ -156,11 +156,11 @@ public sealed partial class BusinessService
         foreach (var requested in request.Items)
         {
             if (string.IsNullOrWhiteSpace(requested.Description) || string.IsNullOrWhiteSpace(requested.Unit))
-                return ApiResult<PurchaseDto>.Fail("Every purchase line needs a description and unit.");
+                return ApiResult<PurchaseDto>.Validation(L("error.purchase_line_required"), "purchase_line_required");
             if (requested.Quantity <= 0 || requested.UnitCost < 0 || Scale(requested.Quantity) > 4 || !HasValidMonetaryScale(requested.UnitCost, currency))
-                return ApiResult<PurchaseDto>.Fail(IsZeroDecimalCurrency(currency)
-                    ? "Purchase quantities must be positive and unit costs must be non-negative whole VND amounts."
-                    : "Purchase quantities must be positive and costs non-negative, with at most four decimal places.");
+                return ApiResult<PurchaseDto>.Validation(
+                    L(IsZeroDecimalCurrency(currency) ? "error.purchase_line_vnd_invalid" : "error.purchase_line_invalid"),
+                    "purchase_line_invalid");
             var roundedUnitCost = RoundMoney(requested.UnitCost, currency);
             if (requested.ProductId.HasValue && products.TryGetValue(requested.ProductId.Value, out var prod))
             {
@@ -180,11 +180,11 @@ public sealed partial class BusinessService
                 UnitCost = roundedUnitCost, LineTotal = RoundMoney(requested.Quantity * roundedUnitCost, currency) });
         }
         purchase.TotalAmount = RoundMoney(purchase.Items.Sum(i => i.LineTotal), currency);
-        if (purchase.TotalAmount <= 0) return ApiResult<PurchaseDto>.Fail("Purchase total must be greater than zero.");
+        if (purchase.TotalAmount <= 0) return ApiResult<PurchaseDto>.Validation(L("error.purchase_total_positive"), "purchase_total_positive");
         if (request.PaymentAmount < 0 || request.PaymentAmount > purchase.TotalAmount || !HasValidMonetaryScale(request.PaymentAmount, currency))
-            return ApiResult<PurchaseDto>.Fail(IsZeroDecimalCurrency(currency)
-                ? "Initial payment cannot be negative, must be a whole VND amount, and cannot exceed the purchase total."
-                : "Initial payment cannot be negative or exceed the purchase total.");
+            return ApiResult<PurchaseDto>.Validation(
+                L(IsZeroDecimalCurrency(currency) ? "error.purchase_initial_payment_vnd_invalid" : "error.purchase_initial_payment_invalid"),
+                "payment_amount_invalid");
         if (request.PaymentAmount > 0) purchase.Payments.Add(new PurchasePayment { Id = Guid.NewGuid(), TenantId = tenantId,
             PurchaseId = purchase.Id, SupplierId = supplier.Id, Amount = RoundMoney(request.PaymentAmount, currency), Currency = purchase.Currency,
             Method = NormalizeMethod(request.PaymentMethod), IdempotencyKey = $"{purchase.Id:N}:initial", RequestHash = requestHash,
@@ -198,26 +198,30 @@ public sealed partial class BusinessService
     public async Task<ApiResult<PurchaseDto>> RecordPurchasePaymentAsync(Guid tenantId, Guid purchaseId, string idempotencyKey, RecordPurchasePaymentRequest request)
     {
         var keyError = ValidateKey(idempotencyKey);
-        if (keyError != null) return ApiResult<PurchaseDto>.Fail(keyError);
+        if (keyError != null) return ApiResult<PurchaseDto>.Validation(keyError, "idempotency_key_invalid");
         var requestHash = Hash(new { purchaseId, request.Amount, request.Method, request.Reference, request.Notes, request.PaidAt });
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
         var existing = await db.PurchasePayments.AsNoTracking().FirstOrDefaultAsync(p => p.TenantId == tenantId && p.IdempotencyKey == idempotencyKey);
         if (existing != null)
         {
-            if (existing.RequestHash != requestHash) return ApiResult<PurchaseDto>.Fail("This idempotency key was already used for a different supplier payment.");
+            if (existing.RequestHash != requestHash) return ApiResult<PurchaseDto>.Conflict(L("error.idempotency_conflict_supplier_payment"), "idempotency_conflict");
             var replay = await FindPurchase(tenantId, existing.PurchaseId, true);
             if (write != null) await write.CommitAsync();
             return ApiResult<PurchaseDto>.Ok(MapPurchase(replay!));
         }
         var purchase = await FindPurchase(tenantId, purchaseId, false);
-        if (purchase == null) return ApiResult<PurchaseDto>.Fail("Purchase not found.");
-        if (purchase.Status != PurchaseStatuses.Posted) return ApiResult<PurchaseDto>.Fail("This purchase cannot receive payments.");
+        if (purchase == null) return ApiResult<PurchaseDto>.NotFound(L("error.purchase_not_found"));
+        if (purchase.Status != PurchaseStatuses.Posted) return ApiResult<PurchaseDto>.Conflict(L("error.purchase_cannot_receive_payments"), "state_conflict");
         var activePayments = purchase.Payments.Where(p => !p.IsReversed).ToList();
         var remaining = RoundMoney(purchase.TotalAmount - activePayments.Sum(p => p.Amount), purchase.Currency);
-        if (request.Amount <= 0 || request.Amount > remaining || !HasValidMonetaryScale(request.Amount, purchase.Currency))
-            return ApiResult<PurchaseDto>.Fail(IsZeroDecimalCurrency(purchase.Currency)
-                ? "Payment must be a positive whole VND amount and cannot exceed the outstanding balance."
-                : "Payment must be positive, may have at most four decimal places, and cannot exceed the outstanding balance.");
+        if (request.Amount <= 0 || !HasValidMonetaryScale(request.Amount, purchase.Currency))
+            return ApiResult<PurchaseDto>.Validation(
+                L(IsZeroDecimalCurrency(purchase.Currency) ? "error.payment_amount_vnd_invalid" : "error.payment_amount_invalid"),
+                "payment_amount_invalid");
+        if (request.Amount > remaining)
+            return ApiResult<PurchaseDto>.Validation(
+                L("error.payment_exceeds_sale_balance", $"{remaining:0.####}"),
+                "payment_exceeds_balance");
         var payment = new PurchasePayment { Id = Guid.NewGuid(), TenantId = tenantId, PurchaseId = purchase.Id,
             SupplierId = purchase.SupplierId, Amount = RoundMoney(request.Amount, purchase.Currency), Currency = purchase.Currency,
             Method = NormalizeMethod(request.Method), Reference = Clean(request.Reference), Notes = Clean(request.Notes),
@@ -236,10 +240,10 @@ public sealed partial class BusinessService
     {
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
         var purchase = await FindPurchase(tenantId, purchaseId, false);
-        if (purchase == null) return ApiResult<PurchaseDto>.Fail("Purchase not found.");
+        if (purchase == null) return ApiResult<PurchaseDto>.NotFound(L("error.purchase_not_found"));
         var payment = purchase.Payments.FirstOrDefault(p => p.Id == paymentId);
-        if (payment == null) return ApiResult<PurchaseDto>.Fail("Supplier payment not found on this purchase.");
-        if (payment.IsReversed) return ApiResult<PurchaseDto>.Fail("This payment has already been reversed.");
+        if (payment == null) return ApiResult<PurchaseDto>.NotFound(L("error.supplier_payment_not_found"));
+        if (payment.IsReversed) return ApiResult<PurchaseDto>.Conflict(L("error.payment_already_reversed"), "state_conflict");
 
         payment.IsReversed = true;
         payment.ReversedAt = DateTime.UtcNow;
@@ -257,14 +261,14 @@ public sealed partial class BusinessService
     {
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
         var purchase = await FindPurchase(tenantId, purchaseId, false);
-        if (purchase == null) return ApiResult<PurchaseDto>.Fail("Purchase not found.");
+        if (purchase == null) return ApiResult<PurchaseDto>.NotFound(L("error.purchase_not_found"));
         if (purchase.Status == PurchaseStatuses.Voided) return ApiResult<PurchaseDto>.Ok(MapPurchase(purchase));
 
         var activePayments = purchase.Payments.Where(p => !p.IsReversed).ToList();
         if (activePayments.Count > 0)
         {
             if (request == null || !request.ReversePayments)
-                return ApiResult<PurchaseDto>.Fail("A purchase with active payments cannot be voided. Reverse the payments first, or confirm void with payment reversal.");
+                return ApiResult<PurchaseDto>.Conflict(L("error.purchase_void_active_payments"), "purchase_has_active_payments");
 
             foreach (var payment in activePayments)
             {
@@ -291,7 +295,9 @@ public sealed partial class BusinessService
             {
                 if (prod.StockQuantity < totalQuantity)
                 {
-                    return ApiResult<PurchaseDto>.Fail($"Cannot void purchase: Product '{prod.Name}' has only {prod.StockQuantity:0.####} in stock, but {totalQuantity:0.####} were received in this purchase. Some items have already been sold. Adjust sales or stock before voiding this purchase.");
+                    return ApiResult<PurchaseDto>.Conflict(
+                        L("error.purchase_void_stock_sold", prod.Name, $"{prod.StockQuantity:0.####}", $"{totalQuantity:0.####}"),
+                        "purchase_stock_sold");
                 }
             }
         }
@@ -326,27 +332,27 @@ public sealed partial class BusinessService
     public async Task<ApiResult<BusinessExpenseDto>> CreateBusinessExpenseAsync(Guid tenantId, string idempotencyKey, CreateBusinessExpenseRequest request)
     {
         var keyError = ValidateKey(idempotencyKey);
-        if (keyError != null) return ApiResult<BusinessExpenseDto>.Fail(keyError);
+        if (keyError != null) return ApiResult<BusinessExpenseDto>.Validation(keyError, "idempotency_key_invalid");
         var category = request.Category?.Trim();
-        if (string.IsNullOrWhiteSpace(category)) return ApiResult<BusinessExpenseDto>.Fail("Expense category is required.");
+        if (string.IsNullOrWhiteSpace(category)) return ApiResult<BusinessExpenseDto>.Validation(L("error.expense_category_required"), "expense_category_required");
         var currency = await Currency(tenantId);
         if (request.Amount <= 0 || !HasValidMonetaryScale(request.Amount, currency))
-            return ApiResult<BusinessExpenseDto>.Fail(IsZeroDecimalCurrency(currency)
-                ? "Expense amount must be a positive whole VND amount."
-                : "Expense amount must be positive with at most four decimal places.");
+            return ApiResult<BusinessExpenseDto>.Validation(
+                L(IsZeroDecimalCurrency(currency) ? "error.expense_amount_vnd_invalid" : "error.expense_amount_invalid"),
+                "expense_amount_invalid");
         var receiptImage = NormalizeImageUrl(request.ReceiptImageDataUrl, tenantId, out var receiptImageError);
-        if (receiptImageError != null) return ApiResult<BusinessExpenseDto>.Fail(receiptImageError);
+        if (receiptImageError != null) return ApiResult<BusinessExpenseDto>.Validation(receiptImageError, "image_invalid");
         var hash = Hash(request);
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
         var existing = await db.BusinessExpenses.AsNoTracking().FirstOrDefaultAsync(e => e.TenantId == tenantId && e.IdempotencyKey == idempotencyKey);
         if (existing != null)
         {
-            if (existing.RequestHash != hash) return ApiResult<BusinessExpenseDto>.Fail("This idempotency key was already used for a different expense.");
+            if (existing.RequestHash != hash) return ApiResult<BusinessExpenseDto>.Conflict(L("error.idempotency_conflict_expense"), "idempotency_conflict");
             if (write != null) await write.CommitAsync();
             return ApiResult<BusinessExpenseDto>.Ok(MapExpense(existing));
         }
         var date = Utc(request.ExpenseDate ?? DateTime.UtcNow);
-        if (date > DateTime.UtcNow.AddDays(1)) return ApiResult<BusinessExpenseDto>.Fail("Expense date cannot be in the future.");
+        if (date > DateTime.UtcNow.AddDays(1)) return ApiResult<BusinessExpenseDto>.Validation(L("error.expense_date_future"), "expense_date_future");
         var expense = new BusinessExpense { Id = Guid.NewGuid(), TenantId = tenantId, Category = category,
             Amount = RoundMoney(request.Amount, currency), Currency = currency, Description = Clean(request.Description), ReceiptImageDataUrl = receiptImage,
             IdempotencyKey = idempotencyKey, RequestHash = hash, ExpenseDate = date, CreatedAt = DateTime.UtcNow };
@@ -358,20 +364,20 @@ public sealed partial class BusinessService
     public async Task<ApiResult<BusinessExpenseDto>> UpdateBusinessExpenseAsync(Guid tenantId, Guid expenseId, UpdateBusinessExpenseRequest request)
     {
         var category = request.Category?.Trim();
-        if (string.IsNullOrWhiteSpace(category)) return ApiResult<BusinessExpenseDto>.Fail("Expense category is required.");
-        if (request.Amount <= 0 || Scale(request.Amount) > 4) return ApiResult<BusinessExpenseDto>.Fail("Expense amount must be positive with at most four decimal places.");
+        if (string.IsNullOrWhiteSpace(category)) return ApiResult<BusinessExpenseDto>.Validation(L("error.expense_category_required"), "expense_category_required");
+        if (request.Amount <= 0 || Scale(request.Amount) > 4) return ApiResult<BusinessExpenseDto>.Validation(L("error.expense_amount_invalid"), "expense_amount_invalid");
         var receiptImage = NormalizeImageUrl(request.ReceiptImageDataUrl, tenantId, out var receiptImageError);
-        if (receiptImageError != null) return ApiResult<BusinessExpenseDto>.Fail(receiptImageError);
+        if (receiptImageError != null) return ApiResult<BusinessExpenseDto>.Validation(receiptImageError, "image_invalid");
 
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
         var expense = await db.BusinessExpenses.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == expenseId);
-        if (expense == null) return ApiResult<BusinessExpenseDto>.Fail("Expense not found.");
+        if (expense == null) return ApiResult<BusinessExpenseDto>.NotFound(L("error.expense_not_found"));
         if (!HasValidMonetaryScale(request.Amount, expense.Currency))
-            return ApiResult<BusinessExpenseDto>.Fail(IsZeroDecimalCurrency(expense.Currency)
-                ? "Expense amount must be a positive whole VND amount."
-                : "Expense amount must be positive with at most four decimal places.");
+            return ApiResult<BusinessExpenseDto>.Validation(
+                L(IsZeroDecimalCurrency(expense.Currency) ? "error.expense_amount_vnd_invalid" : "error.expense_amount_invalid"),
+                "expense_amount_invalid");
         var date = Utc(request.ExpenseDate ?? expense.ExpenseDate);
-        if (date > DateTime.UtcNow.AddDays(1)) return ApiResult<BusinessExpenseDto>.Fail("Expense date cannot be in the future.");
+        if (date > DateTime.UtcNow.AddDays(1)) return ApiResult<BusinessExpenseDto>.Validation(L("error.expense_date_future"), "expense_date_future");
 
         expense.Category = category;
         expense.Amount = RoundMoney(request.Amount, expense.Currency);
@@ -389,7 +395,7 @@ public sealed partial class BusinessService
     {
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
         var expense = await db.BusinessExpenses.FirstOrDefaultAsync(e => e.TenantId == tenantId && e.Id == expenseId);
-        if (expense == null) return ApiResult.Fail("Expense not found.");
+        if (expense == null) return ApiResult.NotFound(L("error.expense_not_found"));
 
         db.BusinessExpenses.Remove(expense);
         await db.SaveChangesAsync();
@@ -526,7 +532,7 @@ public sealed partial class BusinessService
     {
         var requestHash = Hash(new { supplierId, request.Amount, request.Method, request.Reference, request.Notes, request.PaidAt });
         return AccountPaymentAllocator.AllocateSupplierPaymentAsync(
-            db, tenantId, supplierId, idempotencyKey, requestHash, request, MapPurchase);
+            db, tenantId, supplierId, idempotencyKey, requestHash, request, MapPurchase, _localizer);
     }
 
     public async Task<ApiResult<List<string>>> GetDistinctProductUnitsAsync(Guid tenantId)
@@ -869,20 +875,20 @@ public sealed partial class BusinessService
         Guid tenantId, Guid userId, CreateRecurringExpenseTemplateRequest request, CancellationToken ct = default)
     {
         if (request.Amount <= 0)
-            return ApiResult<RecurringExpenseTemplateDto>.Fail("Amount must be greater than zero.");
+            return ApiResult<RecurringExpenseTemplateDto>.Validation(L("error.expense_positive"), "expense_amount_invalid");
         if (string.IsNullOrWhiteSpace(request.Category))
-            return ApiResult<RecurringExpenseTemplateDto>.Fail("Category is required.");
+            return ApiResult<RecurringExpenseTemplateDto>.Validation(L("error.expense_category_required"), "expense_category_required");
 
         var validFrequencies = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "daily", "weekly", "monthly", "quarterly", "yearly" };
         var frequency = request.Frequency.Trim().ToLowerInvariant();
         if (!validFrequencies.Contains(frequency))
-            return ApiResult<RecurringExpenseTemplateDto>.Fail("Frequency must be daily, weekly, monthly, quarterly, or yearly.");
+            return ApiResult<RecurringExpenseTemplateDto>.Validation(L("error.recurring_frequency_invalid"), "recurring_frequency_invalid");
 
         var currency = !string.IsNullOrWhiteSpace(request.Currency) ? request.Currency.Trim().ToUpperInvariant() : await Currency(tenantId);
         if (!HasValidMonetaryScale(request.Amount, currency))
-            return ApiResult<RecurringExpenseTemplateDto>.Fail(IsZeroDecimalCurrency(currency)
-                ? "Amount must be a positive whole VND amount."
-                : "Amount may have at most four decimal places.");
+            return ApiResult<RecurringExpenseTemplateDto>.Validation(
+                L(IsZeroDecimalCurrency(currency) ? "error.expense_amount_vnd_invalid" : "error.expense_amount_invalid"),
+                "expense_amount_invalid");
 
         var template = new RecurringExpenseTemplate
         {
@@ -909,14 +915,14 @@ public sealed partial class BusinessService
     {
         var template = await db.RecurringExpenseTemplates.FirstOrDefaultAsync(t => t.TenantId == tenantId && t.Id == templateId, ct);
         if (template == null)
-            return ApiResult<RecurringExpenseTemplateDto>.Fail("Recurring expense template not found.");
+            return ApiResult<RecurringExpenseTemplateDto>.NotFound(L("error.recurring_expense_not_found"));
 
         if (request.Amount.HasValue)
         {
             if (request.Amount.Value <= 0 || !HasValidMonetaryScale(request.Amount.Value, template.Currency))
-                return ApiResult<RecurringExpenseTemplateDto>.Fail(IsZeroDecimalCurrency(template.Currency)
-                    ? "Amount must be a positive whole VND amount."
-                    : "Amount must be greater than zero.");
+                return ApiResult<RecurringExpenseTemplateDto>.Validation(
+                    L(IsZeroDecimalCurrency(template.Currency) ? "error.expense_amount_vnd_invalid" : "error.expense_amount_invalid"),
+                    "expense_amount_invalid");
             template.Amount = RoundMoney(request.Amount.Value, template.Currency);
         }
 
@@ -928,7 +934,7 @@ public sealed partial class BusinessService
             var validFrequencies = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "daily", "weekly", "monthly", "quarterly", "yearly" };
             var freq = request.Frequency.Trim().ToLowerInvariant();
             if (!validFrequencies.Contains(freq))
-                return ApiResult<RecurringExpenseTemplateDto>.Fail("Frequency must be daily, weekly, monthly, quarterly, or yearly.");
+                return ApiResult<RecurringExpenseTemplateDto>.Validation(L("error.recurring_frequency_invalid"), "recurring_frequency_invalid");
             template.Frequency = freq;
         }
 
@@ -951,7 +957,7 @@ public sealed partial class BusinessService
     {
         var template = await db.RecurringExpenseTemplates.FirstOrDefaultAsync(t => t.TenantId == tenantId && t.Id == templateId, ct);
         if (template == null)
-            return ApiResult<bool>.Fail("Recurring expense template not found.");
+            return ApiResult<bool>.NotFound(L("error.recurring_expense_not_found"));
 
         db.RecurringExpenseTemplates.Remove(template);
         await db.SaveChangesAsync(ct);
@@ -1052,7 +1058,7 @@ public sealed partial class BusinessService
             .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Id == productId, ct);
 
         if (product == null)
-            return ApiResult<ProductSmartDefaultsDto>.Fail("Product not found.");
+            return ApiResult<ProductSmartDefaultsDto>.NotFound(L("error.product_not_found"));
 
         decimal? lastCost = null;
 
@@ -1116,7 +1122,7 @@ public sealed partial class BusinessService
             .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Id == supplierId, ct);
 
         if (supplier == null)
-            return ApiResult<SupplierSmartDefaultsDto>.Fail("Supplier not found.");
+            return ApiResult<SupplierSmartDefaultsDto>.NotFound(L("error.supplier_not_found"));
 
         var usualMethod = await db.PurchasePayments.AsNoTracking()
             .Where(pp => pp.TenantId == tenantId && pp.SupplierId == supplierId && !pp.IsReversed)

@@ -3,6 +3,7 @@ using Tenvora.Api.Common;
 using Tenvora.Api.Data;
 using Tenvora.Api.Domain.Entities;
 using Tenvora.Api.Dtos;
+using Tenvora.Api.Localization;
 
 namespace Tenvora.Api.Services;
 
@@ -16,6 +17,8 @@ internal readonly record struct AccountPaymentInput(
 internal sealed class AccountPaymentAdapter<TParty, TDocument, TPayment, TDocumentDto, TResultDto>
 {
     public required string PartyLabel { get; init; }
+    public required string PartyNotFoundKey { get; init; }
+    public required string NoOutstandingBalanceKey { get; init; }
     public required Func<AppDbContext, Guid, string, string, Task<List<TPayment>>> LoadCandidatePaymentsAsync { get; init; }
     public required Func<TPayment, string?> GetPaymentIdempotencyKey { get; init; }
     public required Func<TPayment, Guid> GetPaymentPartyId { get; init; }
@@ -42,11 +45,14 @@ internal static class AccountPaymentAllocator
         string idempotencyKey,
         string requestHash,
         RecordCustomerAccountPaymentRequest request,
-        Func<Sale, SaleSummaryDto> mapSale)
+        Func<Sale, SaleSummaryDto> mapSale,
+        IAppLocalizer? localizer = null)
     {
         var adapter = new AccountPaymentAdapter<Customer, Sale, Payment, SaleSummaryDto, CustomerAccountPaymentResultDto>
         {
             PartyLabel = "Customer",
+            PartyNotFoundKey = "error.customer_not_found",
+            NoOutstandingBalanceKey = "error.customer_no_outstanding_balance",
             LoadCandidatePaymentsAsync = (ctx, tid, key, prefix) => ctx.BusinessPayments.AsNoTracking()
                 .Where(p => p.TenantId == tid
                     && p.IdempotencyKey != null
@@ -139,7 +145,8 @@ internal static class AccountPaymentAllocator
             idempotencyKey,
             requestHash,
             new AccountPaymentInput(request.Amount, request.Method, request.Reference, request.Notes, request.PaidAt),
-            adapter);
+            adapter,
+            localizer);
     }
 
     public static Task<ApiResult<SupplierAccountPaymentResultDto>> AllocateSupplierPaymentAsync(
@@ -149,11 +156,14 @@ internal static class AccountPaymentAllocator
         string idempotencyKey,
         string requestHash,
         RecordSupplierAccountPaymentRequest request,
-        Func<Purchase, PurchaseDto> mapPurchase)
+        Func<Purchase, PurchaseDto> mapPurchase,
+        IAppLocalizer? localizer = null)
     {
         var adapter = new AccountPaymentAdapter<Supplier, Purchase, PurchasePayment, PurchaseDto, SupplierAccountPaymentResultDto>
         {
             PartyLabel = "Supplier",
+            PartyNotFoundKey = "error.supplier_not_found",
+            NoOutstandingBalanceKey = "error.supplier_no_outstanding_balance",
             LoadCandidatePaymentsAsync = (ctx, tid, key, prefix) => ctx.PurchasePayments.AsNoTracking()
                 .Where(p => p.TenantId == tid
                     && p.IdempotencyKey != null
@@ -231,7 +241,8 @@ internal static class AccountPaymentAllocator
             idempotencyKey,
             requestHash,
             new AccountPaymentInput(request.Amount, request.Method, request.Reference, request.Notes, request.PaidAt),
-            adapter);
+            adapter,
+            localizer);
     }
 
     internal static async Task<ApiResult<TResultDto>> AllocateAsync<TParty, TDocument, TPayment, TDocumentDto, TResultDto>(
@@ -241,19 +252,23 @@ internal static class AccountPaymentAllocator
         string idempotencyKey,
         string requestHash,
         AccountPaymentInput input,
-        AccountPaymentAdapter<TParty, TDocument, TPayment, TDocumentDto, TResultDto> adapter)
+        AccountPaymentAdapter<TParty, TDocument, TPayment, TDocumentDto, TResultDto> adapter,
+        IAppLocalizer? localizer = null)
         where TParty : class
     {
-        var keyError = ValidateKey(idempotencyKey);
-        if (keyError != null) return ApiResult<TResultDto>.Fail(keyError);
+        var loc = localizer ?? new AppLocalizer();
+        var keyError = ValidateKey(idempotencyKey, loc);
+        if (keyError != null) return ApiResult<TResultDto>.Validation(keyError, "idempotency_key_invalid");
         var tenantCurrency = await db.Tenants.AsNoTracking()
             .Where(t => t.Id == tenantId)
             .Select(t => t.BaseCurrency)
             .FirstOrDefaultAsync() ?? "VND";
         if (input.Amount <= 0 || !BusinessService.HasValidMonetaryScale(input.Amount, tenantCurrency))
-            return ApiResult<TResultDto>.Fail(BusinessService.IsZeroDecimalCurrency(tenantCurrency)
-                ? "Payment amount must be a positive whole VND amount."
-                : "Payment amount must be positive with at most four decimal places.");
+            return ApiResult<TResultDto>.Validation(
+                loc.GetString(BusinessService.IsZeroDecimalCurrency(tenantCurrency)
+                    ? "error.payment_amount_vnd_invalid"
+                    : "error.payment_amount_invalid"),
+                "payment_amount_invalid");
 
         await using var write = await FinancialWriteScope.BeginAsync(db, tenantId);
 
@@ -266,7 +281,7 @@ internal static class AccountPaymentAllocator
         if (existingPayments.Count > 0)
         {
             if (existingPayments.Any(p => adapter.GetPaymentPartyId(p) != partyId || adapter.GetPaymentRequestHash(p) != requestHash))
-                return ApiResult<TResultDto>.Fail("This idempotency key was already used for a different payment.");
+                return ApiResult<TResultDto>.Conflict(loc.GetString("error.idempotency_conflict_payment"), "idempotency_conflict");
 
             var docIds = existingPayments.Select(adapter.GetPaymentDocumentId).Distinct().ToList();
             var replayDocs = await adapter.LoadReplayDocumentsAsync(db, tenantId, docIds);
@@ -287,17 +302,19 @@ internal static class AccountPaymentAllocator
         }
 
         var party = await adapter.LoadActivePartyAsync(db, tenantId, partyId);
-        if (party == null) return ApiResult<TResultDto>.Fail($"{adapter.PartyLabel} not found.");
+        if (party == null) return ApiResult<TResultDto>.NotFound(loc.GetString(adapter.PartyNotFoundKey));
 
         var openDocs = await adapter.LoadOpenPostedDocumentsTrackedAsync(db, tenantId, partyId);
         var unpaidDocs = openDocs.Where(d => adapter.GetDocumentOutstanding(d) > 0).ToList();
         var totalOutstanding = Money(unpaidDocs.Sum(adapter.GetDocumentOutstanding));
         if (totalOutstanding <= 0)
-            return ApiResult<TResultDto>.Fail($"{adapter.PartyLabel} does not have any outstanding balance.");
+            return ApiResult<TResultDto>.Validation(loc.GetString(adapter.NoOutstandingBalanceKey), "no_outstanding_balance");
 
         var roundedInputAmount = BusinessService.RoundMoney(input.Amount, tenantCurrency);
         if (roundedInputAmount > totalOutstanding)
-            return ApiResult<TResultDto>.Fail($"Payment amount cannot exceed the total outstanding balance of {totalOutstanding}.");
+            return ApiResult<TResultDto>.Validation(
+                loc.GetString("error.payment_exceeds_total_balance", $"{totalOutstanding:0.####}"),
+                "payment_exceeds_balance");
 
         var remainingToAllocate = roundedInputAmount;
         var paidAt = Utc(input.PaidAt ?? DateTime.UtcNow);
@@ -361,8 +378,8 @@ internal static class AccountPaymentAllocator
         return true;
     }
 
-    private static string? ValidateKey(string key) => string.IsNullOrWhiteSpace(key) || key.Trim().Length > 80
-        ? "Provide an Idempotency-Key header up to 80 characters."
+    private static string? ValidateKey(string key, IAppLocalizer localizer) => string.IsNullOrWhiteSpace(key) || key.Trim().Length > 80
+        ? localizer.GetString("error.idempotency_key_invalid")
         : null;
 
     private static string NormalizeMethod(string? method) => string.IsNullOrWhiteSpace(method) ? "Other" : method.Trim();

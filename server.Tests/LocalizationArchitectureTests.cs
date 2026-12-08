@@ -75,7 +75,7 @@ public class LocalizationArchitectureTests
         Assert.IsType<ConflictObjectResult>(conflictResult);
 
         // Standard English still works
-        var enNotFound = ApiResult.Fail("Customer not found.");
+        var enNotFound = ApiResult.NotFound("Customer not found.");
         Assert.IsType<NotFoundObjectResult>(enNotFound.ToActionResult());
     }
 
