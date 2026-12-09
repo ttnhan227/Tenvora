@@ -829,4 +829,9 @@ export const viTranslations: Record<string, string> = {
   "products.noCostPrice": "Chưa nhập giá vốn",
   "products.movementSaleAmended": "Sửa đơn bán",
   "products.movementPurchaseAmended": "Sửa đơn nhập",
+  "statement.fromDate": "Từ ngày",
+  "statement.toDate": "Đến ngày",
+  "statement.last30Days": "30 ngày qua",
+  "statement.thisMonth": "Tháng này",
+  "statement.clearFilter": "Xoá lọc ngày",
 };

@@ -392,5 +392,20 @@
   "Reason (optional)": "Lý do (không bắt buộc)",
   "Reverse recorded payments": "Hoàn tác các khoản thanh toán đã ghi",
   "Confirm void": "Xác nhận hủy",
-  "The original order will be marked Replaced in audit history and replaced atomically.": "Đơn cũ sẽ được lưu ở trạng thái Đã thay thế trong lịch sử kiểm toán và thay thế nguyên tử."
+  "The original order will be marked Replaced in audit history and replaced atomically.": "Đơn cũ sẽ được lưu ở trạng thái Đã thay thế trong lịch sử kiểm toán và thay thế nguyên tử.",
+  "Sales receipt": "Phiếu bán hàng",
+  "SALES RECEIPT": "PHIẾU BÁN HÀNG",
+  "Receipt & Share": "Xem & gửi phiếu bán hàng",
+  "Receipt": "Xem phiếu",
+  "Invoice": "Mã đơn",
+  "Balance due": "Còn nợ",
+  "Scan VietQR to Pay": "Quét mã VietQR chuyển khoản",
+  "VietQR payment code": "Mã thanh toán VietQR",
+  "Add your bank account in Settings to show a VietQR payment code on receipts.": "Thêm tài khoản ngân hàng trong Cài đặt để hiện mã VietQR trên phiếu bán hàng.",
+  "Thank you for your business!": "Cảm ơn quý khách!",
+  "Copy receipt for Zalo": "Sao chép phiếu gửi Zalo",
+  "Receipt copied for Zalo / SMS": "Đã sao chép phiếu bán hàng để gửi Zalo",
+  "Copy statement": "Sao chép sao kê",
+  "Statement copied for Zalo / SMS": "Đã sao chép sao kê để gửi Zalo",
+  "Clear": "Xoá lọc"
 }

@@ -392,5 +392,20 @@
   "Reason (optional)": "Grund (optional)",
   "Reverse recorded payments": "Erfasste Zahlungen stornieren",
   "Confirm void": "Stornierung bestätigen",
-  "The original order will be marked Replaced in audit history and replaced atomically.": "Der ursprüngliche Beleg wird im Prüfprotokoll als Ersetzt markiert und atomar ersetzt."
+  "The original order will be marked Replaced in audit history and replaced atomically.": "Der ursprüngliche Beleg wird im Prüfprotokoll als Ersetzt markiert und atomar ersetzt.",
+  "Sales receipt": "Verkaufsbeleg",
+  "SALES RECEIPT": "VERKAUFSBELEG",
+  "Receipt & Share": "Beleg & Teilen",
+  "Receipt": "Beleg",
+  "Invoice": "Rechnung",
+  "Balance due": "Offener Betrag",
+  "Scan VietQR to Pay": "VietQR zum Bezahlen scannen",
+  "VietQR payment code": "VietQR-Zahlungscode",
+  "Add your bank account in Settings to show a VietQR payment code on receipts.": "Fügen Sie Ihr Bankkonto in den Einstellungen hinzu, um einen VietQR-Code auf Belegen anzuzeigen.",
+  "Thank you for your business!": "Vielen Dank für Ihren Einkauf!",
+  "Copy receipt for Zalo": "Beleg kopieren",
+  "Receipt copied for Zalo / SMS": "Beleg in die Zwischenablage kopiert",
+  "Copy statement": "Kontoauszug kopieren",
+  "Statement copied for Zalo / SMS": "Kontoauszug kopiert",
+  "Clear": "Zurücksetzen"
 }

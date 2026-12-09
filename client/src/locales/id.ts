@@ -829,4 +829,9 @@ export const idTranslations: Record<string, string> = {
   "products.noCostPrice": "Harga modal belum diisi",
   "products.movementSaleAmended": "Penjualan diubah",
   "products.movementPurchaseAmended": "Pembelian diubah",
+  "statement.fromDate": "Dari tanggal",
+  "statement.toDate": "Sampai tanggal",
+  "statement.last30Days": "30 hari terakhir",
+  "statement.thisMonth": "Bulan ini",
+  "statement.clearFilter": "Hapus filter",
 };

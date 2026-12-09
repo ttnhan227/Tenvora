@@ -829,4 +829,9 @@ export const deTranslations: Record<string, string> = {
   "products.noCostPrice": "Einkaufspreis fehlt",
   "products.movementSaleAmended": "Geänderter Verkauf",
   "products.movementPurchaseAmended": "Geänderter Einkauf",
+  "statement.fromDate": "Von Datum",
+  "statement.toDate": "Bis Datum",
+  "statement.last30Days": "Letzte 30 Tage",
+  "statement.thisMonth": "Dieser Monat",
+  "statement.clearFilter": "Filter löschen",
 };

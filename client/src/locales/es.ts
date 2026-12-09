@@ -829,4 +829,9 @@ export const esTranslations: Record<string, string> = {
   "products.noCostPrice": "Sin precio de costo",
   "products.movementSaleAmended": "Venta editada",
   "products.movementPurchaseAmended": "Compra editada",
+  "statement.fromDate": "Desde",
+  "statement.toDate": "Hasta",
+  "statement.last30Days": "Últimos 30 días",
+  "statement.thisMonth": "Este mes",
+  "statement.clearFilter": "Limpiar filtro",
 };

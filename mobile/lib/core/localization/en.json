@@ -392,5 +392,20 @@
   "Reason (optional)": "Reason (optional)",
   "Reverse recorded payments": "Reverse recorded payments",
   "Confirm void": "Confirm void",
-  "The original order will be marked Replaced in audit history and replaced atomically.": "The original order will be marked Replaced in audit history and replaced atomically."
+  "The original order will be marked Replaced in audit history and replaced atomically.": "The original order will be marked Replaced in audit history and replaced atomically.",
+  "Sales receipt": "Sales receipt",
+  "SALES RECEIPT": "SALES RECEIPT",
+  "Receipt & Share": "Receipt & Share",
+  "Receipt": "Receipt",
+  "Invoice": "Invoice",
+  "Balance due": "Balance due",
+  "Scan VietQR to Pay": "Scan VietQR to Pay",
+  "VietQR payment code": "VietQR payment code",
+  "Add your bank account in Settings to show a VietQR payment code on receipts.": "Add your bank account in Settings to show a VietQR payment code on receipts.",
+  "Thank you for your business!": "Thank you for your business!",
+  "Copy receipt for Zalo": "Copy receipt for Zalo",
+  "Receipt copied for Zalo / SMS": "Receipt copied for Zalo / SMS",
+  "Copy statement": "Copy statement",
+  "Statement copied for Zalo / SMS": "Statement copied for Zalo / SMS",
+  "Clear": "Clear"
 }

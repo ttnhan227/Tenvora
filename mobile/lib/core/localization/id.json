@@ -392,5 +392,20 @@
   "Reason (optional)": "Alasan (opsional)",
   "Reverse recorded payments": "Batalkan pembayaran tercatat",
   "Confirm void": "Konfirmasi pembatalan",
-  "The original order will be marked Replaced in audit history and replaced atomically.": "Pesanan asli akan ditandai Digantikan di riwayat audit dan diganti secara atomik."
+  "The original order will be marked Replaced in audit history and replaced atomically.": "Pesanan asli akan ditandai Digantikan di riwayat audit dan diganti secara atomik.",
+  "Sales receipt": "Struk penjualan",
+  "SALES RECEIPT": "STRUK PENJUALAN",
+  "Receipt & Share": "Struk & Bagikan",
+  "Receipt": "Struk",
+  "Invoice": "Faktur",
+  "Balance due": "Sisa tagihan",
+  "Scan VietQR to Pay": "Pindai VietQR untuk membayar",
+  "VietQR payment code": "Kode pembayaran VietQR",
+  "Add your bank account in Settings to show a VietQR payment code on receipts.": "Tambahkan rekening bank di Pengaturan untuk menampilkan kode VietQR di struk.",
+  "Thank you for your business!": "Terima kasih atas pembelian Anda!",
+  "Copy receipt for Zalo": "Salin struk",
+  "Receipt copied for Zalo / SMS": "Struk disalin ke papan klip",
+  "Copy statement": "Salin mutasi",
+  "Statement copied for Zalo / SMS": "Mutasi disalin ke papan klip",
+  "Clear": "Hapus"
 }

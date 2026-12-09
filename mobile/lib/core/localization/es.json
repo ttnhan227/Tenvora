@@ -392,5 +392,20 @@
   "Reason (optional)": "Motivo (opcional)",
   "Reverse recorded payments": "Revertir pagos registrados",
   "Confirm void": "Confirmar anulación",
-  "The original order will be marked Replaced in audit history and replaced atomically.": "La orden original se marcará como Reemplazada en el historial de auditoría y se reemplazará de forma atómica."
+  "The original order will be marked Replaced in audit history and replaced atomically.": "La orden original se marcará como Reemplazada en el historial de auditoría y se reemplazará de forma atómica.",
+  "Sales receipt": "Recibo de venta",
+  "SALES RECEIPT": "RECIBO DE VENTA",
+  "Receipt & Share": "Recibo y compartir",
+  "Receipt": "Recibo",
+  "Invoice": "Factura",
+  "Balance due": "Saldo pendiente",
+  "Scan VietQR to Pay": "Escanear VietQR para pagar",
+  "VietQR payment code": "Código de pago VietQR",
+  "Add your bank account in Settings to show a VietQR payment code on receipts.": "Agrega tu cuenta bancaria en Ajustes para mostrar un código VietQR en los recibos.",
+  "Thank you for your business!": "¡Gracias por su compra!",
+  "Copy receipt for Zalo": "Copiar recibo",
+  "Receipt copied for Zalo / SMS": "Recibo copiado al portapapeles",
+  "Copy statement": "Copiar estado de cuenta",
+  "Statement copied for Zalo / SMS": "Estado de cuenta copiado",
+  "Clear": "Limpiar"
 }

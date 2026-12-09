@@ -6,6 +6,7 @@ import '../../state/app_controller.dart';
 import '../../data/tenvora_repository.dart';
 import 'customers_screen.dart';
 import 'products_screen.dart';
+import 'receipt_preview_sheet.dart';
 import '../widgets/common.dart';
 import '../widgets/action_guard.dart';
 import '../widgets/search_controller.dart';
@@ -61,12 +62,40 @@ class _SalesScreenState extends State<SalesScreen> {
 
   void _reload() => setState(_load);
   Future<void> _create() async {
+    Sale? createdSale;
     if (await Navigator.push<bool>(
           context,
-          MaterialPageRoute(builder: (_) => const SaleFormScreen()),
+          MaterialPageRoute(
+            builder:
+                (_) => SaleFormScreen(
+                  onSaleSaved: (sale) => createdSale = sale,
+                ),
+          ),
         ) ==
         true) {
       _reload();
+      if (mounted && createdSale != null) {
+        final saved = createdSale!;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                context,
+                'Sale recorded: ${saved.saleNumber}',
+                'Đã lưu đơn ${saved.saleNumber}',
+              ),
+            ),
+            action: SnackBarAction(
+              label: tr(context, 'Receipt', 'Xem phiếu'),
+              onPressed: () {
+                if (mounted) {
+                  showReceiptPreviewSheet(context, sale: saved);
+                }
+              },
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -281,8 +310,9 @@ class _DraftLine {
 enum _SalePaymentMode { paid, partial, unpaid }
 
 class SaleFormScreen extends StatefulWidget {
-  const SaleFormScreen({super.key, this.correctingSale});
+  const SaleFormScreen({super.key, this.correctingSale, this.onSaleSaved});
   final Sale? correctingSale;
+  final ValueChanged<Sale>? onSaleSaved;
   @override
   State<SaleFormScreen> createState() => _SaleFormScreenState();
 }
@@ -688,11 +718,11 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
         'notes': _notes.text.trim(),
       };
       final repo = AppScope.of(context).repository;
-      if (widget.correctingSale != null) {
-        await repo.correctSale(widget.correctingSale!.id, payload);
-      } else {
-        await repo.createSale(payload);
-      }
+      final savedSale =
+          widget.correctingSale != null
+              ? await repo.correctSale(widget.correctingSale!.id, payload)
+              : await repo.createSale(payload);
+      widget.onSaleSaved?.call(savedSale);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) showMessage(context, readableError(e), error: true);
@@ -1454,10 +1484,22 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with ActionGuard {
                     ),
                   ),
                 ],
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: () => showReceiptPreviewSheet(context, sale: s),
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: Text(
+                    tr(
+                      context,
+                      'Receipt & Share',
+                      'Xem & gửi phiếu bán hàng',
+                    ),
+                  ),
+                ),
                 if (s.status != 'Voided' &&
                     s.outstandingBalance > 0 &&
                     AppScope.of(context).user!.canManage) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 10),
                   FilledButton.icon(
                     onPressed: () => _pay(s),
                     icon: const Icon(Icons.payments_outlined),

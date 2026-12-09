@@ -7,6 +7,7 @@ import '../../state/app_controller.dart';
 import '../widgets/common.dart';
 import '../widgets/action_guard.dart';
 import '../widgets/search_controller.dart';
+import 'receipt_preview_sheet.dart';
 import 'sales_screen.dart';
 
 class CustomersScreen extends StatefulWidget {
@@ -689,42 +690,149 @@ class _CustomerStatementScreenState extends State<CustomerStatementScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(tr(context, 'Customer statement', 'Sao kê khách hàng')),
-    ),
-    body: PagePadding(
-      child: FutureBuilder<Json>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return ErrorState(
-              error: snapshot.error!,
-              onRetry: () => setState(_load),
-            );
-          }
-          final body = snapshot.data!;
-          final entries = jsonList(body['entries']);
-          final currency = widget.customer.currency;
-          return ListView(
-            children: [
-              PageIntro(
-                title: widget.customer.name,
-                subtitle: tr(
-                  context,
-                  'Account activity and running balance',
-                  'Giao dịch và số dư công nợ',
+  Future<void> _collectDebt(double balance, String currency) async {
+    final amount = TextEditingController(
+      text: editableMoneyText(balance, currency),
+    );
+    var method = 'Cash';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (c) => StatefulBuilder(
+            builder:
+                (c, setLocal) => AlertDialog(
+                  scrollable: true,
+                  title: Text(tr(context, 'Collect debt', 'Thu nợ')),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextField(
+                        controller: amount,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [
+                          CurrencyInputFormatter(currency: currency),
+                        ],
+                        decoration: InputDecoration(
+                          labelText: tr(context, 'Amount', 'Số tiền'),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: method,
+                        decoration: InputDecoration(
+                          labelText: tr(context, 'Method', 'Phương thức'),
+                        ),
+                        items:
+                            const ['Cash', 'Bank transfer', 'Card', 'Other']
+                                .map(
+                                  (v) => DropdownMenuItem(
+                                    value: v,
+                                    child: Text(tr(context, v, v)),
+                                  ),
+                                )
+                                .toList(),
+                        onChanged: (v) => setLocal(() => method = v!),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(c, false),
+                      child: Text(tr(context, 'Cancel', 'Hủy')),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(c, true),
+                      child: Text(tr(context, 'Record', 'Ghi nhận')),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
+          ),
+    );
+    final rawAmount = amount.text;
+    amount.dispose();
+    if (!mounted || ok != true) return;
+    try {
+      await AppScope.of(context).repository.recordCustomerPayment(
+        widget.customer.id,
+        {'amount': numberOf(rawAmount, currency: currency), 'method': method},
+      );
+      if (mounted) {
+        setState(_load);
+        showMessage(context, tr(context, 'Payment recorded', 'Đã ghi nhận'));
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, readableError(e), error: true);
+    }
+  }
+
+  Future<void> _copyStatement(Json body) async {
+    final app = AppScope.of(context);
+    final text = buildStatementShareText(
+      customer: widget.customer,
+      statement: body,
+      user: app.user,
+      isVietnamese: app.languageCode == 'vi',
+      from: _from,
+      to: _to,
+    );
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) {
+      showMessage(
+        context,
+        tr(
+          context,
+          'Statement copied for Zalo / SMS',
+          'Đã sao chép sao kê để gửi Zalo',
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canManage = AppScope.of(context).user?.canManage ?? false;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(tr(context, 'Customer statement', 'Sao kê khách hàng')),
+      ),
+      body: PagePadding(
+        child: FutureBuilder<Json>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return ErrorState(
+                error: snapshot.error!,
+                onRetry: () => setState(_load),
+              );
+            }
+            final body = snapshot.data!;
+            final entries = jsonList(body['entries']);
+            final currency = widget.customer.currency;
+            final totalDebits = jsonDouble(body['totalDebits']);
+            final totalCredits = jsonDouble(body['totalCredits']);
+            final closingBalance = jsonDouble(body['closingBalance']);
+            return ListView(
+              children: [
+                PageIntro(
+                  title: widget.customer.name,
+                  subtitle: tr(
+                    context,
+                    'Account activity and running balance',
+                    'Giao dịch và số dư công nợ',
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
                       onPressed: () => _date(true),
                       icon: const Icon(Icons.calendar_today, size: 17),
                       label: Text(
@@ -733,10 +841,7 @@ class _CustomerStatementScreenState extends State<CustomerStatementScreen> {
                             : compactDate(_from!),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
+                    OutlinedButton.icon(
                       onPressed: () => _date(false),
                       icon: const Icon(Icons.event, size: 17),
                       label: Text(
@@ -745,107 +850,162 @@ class _CustomerStatementScreenState extends State<CustomerStatementScreen> {
                             : compactDate(_to!),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              GridView.count(
-                crossAxisCount: 3,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 8,
-                childAspectRatio: .95,
-                children: [
-                  MetricCard(
-                    label: tr(context, 'Debits', 'Phát sinh nợ'),
-                    value: money(jsonDouble(body['totalDebits']), currency),
-                    icon: Icons.north_east,
-                  ),
-                  MetricCard(
-                    label: tr(context, 'Credits', 'Thanh toán'),
-                    value: money(jsonDouble(body['totalCredits']), currency),
-                    icon: Icons.south_west,
-                  ),
-                  MetricCard(
-                    label: tr(context, 'Closing', 'Số dư cuối'),
-                    value: money(jsonDouble(body['closingBalance']), currency),
-                    icon: Icons.account_balance_wallet_outlined,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              if (entries.isEmpty)
-                EmptyState(
-                  icon: Icons.description_outlined,
-                  title: tr(
-                    context,
-                    'No statement entries',
-                    'Không có dòng sao kê',
-                  ),
-                  message: tr(
-                    context,
-                    'Try a different date range.',
-                    'Thử khoảng thời gian khác.',
-                  ),
-                )
-              else
-                ...entries.map(
-                  (entry) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: PaperCard(
-                      child: Row(
+                    if (_from != null || _to != null)
+                      TextButton(
+                        onPressed:
+                            () => setState(() {
+                              _from = null;
+                              _to = null;
+                              _load();
+                            }),
+                        child: Text(tr(context, 'Clear', 'Xoá lọc')),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final cards = [
+                      MetricCard(
+                        label: tr(context, 'Debits', 'Phát sinh nợ'),
+                        value: money(totalDebits, currency),
+                        icon: Icons.north_east,
+                      ),
+                      MetricCard(
+                        label: tr(context, 'Credits', 'Thanh toán'),
+                        value: money(totalCredits, currency),
+                        icon: Icons.south_west,
+                      ),
+                      MetricCard(
+                        label: tr(context, 'Closing', 'Số dư cuối'),
+                        value: money(closingBalance, currency),
+                        icon: Icons.account_balance_wallet_outlined,
+                      ),
+                    ];
+                    if (constraints.maxWidth < 460) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${entry['description'] ?? entry['type'] ?? ''}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                Text(
-                                  '${entry['reference'] ?? ''} · ${entry['date'] == null ? '' : compactDate(DateTime.tryParse('${entry['date']}') ?? DateTime.now())}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                jsonDouble(entry['debit']) > 0
-                                    ? money(
-                                      jsonDouble(entry['debit']),
-                                      currency,
-                                    )
-                                    : '-${money(jsonDouble(entry['credit']), currency)}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                money(
-                                  jsonDouble(entry['runningBalance']),
-                                  currency,
-                                ),
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
+                          for (var i = 0; i < cards.length; i++) ...[
+                            cards[i],
+                            if (i < cards.length - 1) const SizedBox(height: 8),
+                          ],
                         ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (var i = 0; i < cards.length; i++) ...[
+                          Expanded(child: cards[i]),
+                          if (i < cards.length - 1) const SizedBox(width: 8),
+                        ],
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (canManage && closingBalance > 0)
+                      FilledButton.icon(
+                        onPressed: () => _collectDebt(closingBalance, currency),
+                        icon: const Icon(Icons.payments_outlined),
+                        label: Text(tr(context, 'Collect debt', 'Thu nợ')),
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: () => _copyStatement(body),
+                      icon: const Icon(Icons.copy_outlined),
+                      label: Text(
+                        tr(context, 'Copy statement', 'Sao chép sao kê'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (entries.isEmpty)
+                  EmptyState(
+                    icon: Icons.description_outlined,
+                    title: tr(
+                      context,
+                      'No statement entries',
+                      'Không có dòng sao kê',
+                    ),
+                    message: tr(
+                      context,
+                      'Try a different date range.',
+                      'Thử khoảng thời gian khác.',
+                    ),
+                  )
+                else
+                  ...entries.map(
+                    (entry) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: PaperCard(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${entry['description'] ?? entry['type'] ?? ''}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${entry['reference'] ?? ''} · ${entry['date'] == null ? '' : compactDate(DateTime.tryParse('${entry['date']}') ?? DateTime.now())}',
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    jsonDouble(entry['debit']) > 0
+                                        ? money(
+                                          jsonDouble(entry['debit']),
+                                          currency,
+                                        )
+                                        : '-${money(jsonDouble(entry['credit']), currency)}',
+                                    textAlign: TextAlign.end,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    money(
+                                      jsonDouble(entry['runningBalance']),
+                                      currency,
+                                    ),
+                                    textAlign: TextAlign.end,
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class CustomerDetailScreen extends StatefulWidget {
@@ -982,19 +1142,22 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
     }
   }
 
-  Future<void> _showReminderDialog(Customer customer) async {
+  Future<void> _showReminderDialog(
+    Customer customer,
+    List<Sale> sales,
+  ) async {
     final app = AppScope.of(context);
-    final shopName = app.user?.companyName ?? 'Tenvora';
-    final isVi = app.languageCode == 'vi';
-    final balanceText = money(customer.outstandingBalance, customer.currency);
-    final message =
-        isVi
-            ? 'Xin chào ${customer.name}, $shopName xin gửi thông báo công nợ hiện tại: $balanceText. Cảm ơn quý khách!'
-            : 'Hello ${customer.name}, $shopName is sharing your current balance due: $balanceText. Thank you!';
+    final message = buildDebtReminderShareText(
+      customer: customer,
+      sales: sales,
+      user: app.user,
+      isVietnamese: app.languageCode == 'vi',
+    );
     await showDialog<void>(
       context: context,
       builder:
           (c) => AlertDialog(
+            scrollable: true,
             title: Text(tr(context, 'Debt reminder', 'Nhắc nợ')),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1208,6 +1371,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                                             onPressed:
                                                 () => _showReminderDialog(
                                                   customer,
+                                                  sales,
                                                 ),
                                             icon: const Icon(
                                               Icons.phone_outlined,
