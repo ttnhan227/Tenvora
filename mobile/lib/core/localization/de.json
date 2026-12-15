@@ -423,5 +423,7 @@
   "No transactions": "Keine Transaktionen",
   "Purchases and payments will appear here.": "Einkäufe und Zahlungen erscheinen hier.",
   "From date": "Von Datum",
-  "To date": "Bis Datum"
+  "To date": "Bis Datum",
+  "Purchases (accrued)": "Einkäufe (angefallen)",
+  "Ask questions and prepare records with AI": "Fragen stellen und Buchungen mit KI vorbereiten"
 }

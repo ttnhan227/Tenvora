@@ -45,7 +45,7 @@ export default function BusinessHome() {
   const { canManageRecords } = useBusinessPermissions();
   const [period, setPeriod] = useState<string>("today");
   const [reportModalOpen, setReportModalOpen] = useState(false);
-  const [activityExpanded, setActivityExpanded] = useState(false);
+  const [activityExpanded, setActivityExpanded] = useState(true);
   const [payingSupplier, setPayingSupplier] = useState<{
     id?: string;
     name?: string;
@@ -180,7 +180,7 @@ export default function BusinessHome() {
                   <MoneyCard
                     label={t("Net profit")}
                     value={businessMoney(data.periodNetProfit ?? 0, currency)}
-                    detail={t("Sales - (Expenses + Purchases)")}
+                    detail={t("Revenue - COGS - Expenses")}
                     icon={TrendingUp}
                     tone={(data.periodNetProfit ?? 0) >= 0 ? "good" : "out"}
                   />

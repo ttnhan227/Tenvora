@@ -11,7 +11,6 @@ import { LanguageToggle } from "@/components/LanguageToggle";
 import { AccountSecurityDialog } from "@/components/AccountSecurityDialog";
 import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
 import { AiChatDrawer } from "@/components/assistant/AiChatDrawer";
-import { ContextualAiBar } from "@/components/assistant/ContextualAiBar";
 import { getProfileOrDefault } from "@/data/businessProfiles";
 import { getWorkspaceRouteItem, workspaceNav } from "./WorkspaceNav";
 import { captureService } from "@/services/captureService";
@@ -158,7 +157,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   const visibleNav = workspaceNav.filter((item) =>
     (!item.admin || user?.role === "TenantAdmin") && (!item.roles || item.roles.includes(user?.role ?? ""))
   );
-  const mobileHrefs = ["/dashboard", "/sales", "/customers", "/settings"];
+  const mobileHrefs = ["/dashboard", "/sales", "/customers", "/products"];
   const mobileItems = visibleNav.filter((item) => mobileHrefs.includes(item.href));
 
   const openAi = (prompt?: string) => {
@@ -303,6 +302,21 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
               </kbd>
             </button>
 
+            {/* AI Assistant Trigger Button */}
+            <button
+              type="button"
+              onClick={() => openAi()}
+              aria-label={t("nav.agent", "AI Assistant")}
+              title={`${t("nav.agent", "AI Assistant")} (Ctrl+J)`}
+              className="friendly-focus inline-flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-muted/40 p-0 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground xl:h-9 xl:w-auto xl:px-2.5 xl:py-1.5"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              <span className="hidden xl:inline">{t("nav.agent", "AI Assistant")}</span>
+              <kbd className="hidden xl:inline-flex h-4 items-center rounded border bg-background px-1 font-mono text-[10px]">
+                Ctrl J
+              </kbd>
+            </button>
+
             <Button asChild size="sm" className="hidden xl:inline-flex">
               <Link to="/sales?create=1"><Plus />{t("header.newSale", "Bán hàng").replace(/^\+\s*/, "")}</Link>
             </Button>
@@ -337,7 +351,6 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
         </header>
 
         <main id="main-content" tabIndex={-1} className="mx-auto min-h-[calc(100vh-4rem)] max-w-304 px-4 pb-28 pt-6 focus:outline-none sm:px-6 md:px-8 md:pb-12 md:pt-8">
-          <ContextualAiBar pathname={pathname} onPrompt={openAi} />
           <div className="animate-fade-in">{children}</div>
         </main>
       </div>

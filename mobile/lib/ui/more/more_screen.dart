@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/utils/formatters.dart';
 import '../../state/app_controller.dart';
+import '../agent/agent_screen.dart';
 import '../business/customers_screen.dart';
 import '../business/expenses_screen.dart';
 import '../business/products_screen.dart';
@@ -18,6 +19,21 @@ class MoreScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = AppScope.of(context).user!;
     final items = <_MenuItem>[
+      _MenuItem(
+        Icons.auto_awesome_outlined,
+        tr(context, 'Tenvora Agent', 'Trợ lý Tenvora'),
+        tr(
+          context,
+          'Ask questions and prepare records with AI',
+          'Hỏi đáp và chuẩn bị ghi sổ với trợ lý AI',
+        ),
+        Scaffold(
+          appBar: AppBar(
+            title: Text(tr(context, 'Tenvora Agent', 'Trợ lý Tenvora')),
+          ),
+          body: const AgentScreen(),
+        ),
+      ),
       _MenuItem(
         Icons.people_outline,
         tr(context, 'Customers', 'Khách hàng'),

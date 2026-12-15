@@ -168,7 +168,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       columns;
                   final metrics = [
                     MetricCard(
-                      label: tr(context, 'Sales', 'Doanh thu'),
+                      label: tr(context, 'Revenue', 'Doanh thu'),
                       value: money(data.periodSales, data.currency),
                       icon: Icons.trending_up,
                       onTap: () => _open(const SalesScreen(embedded: false)),
@@ -262,13 +262,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                     const Divider(),
                     _MoneyRow(
-                      tr(context, 'Purchases', 'Mua hàng'),
-                      data.periodPurchases,
-                      data.currency,
-                      false,
-                    ),
-                    const Divider(),
-                    _MoneyRow(
                       tr(context, 'Supplier payments', 'Trả nhà cung cấp'),
                       data.periodSupplierPayments,
                       data.currency,
@@ -282,6 +275,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       false,
                     ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              PaperCard(
+                child: _MoneyRow(
+                  tr(context, 'Purchases (accrued)', 'Nhập hàng phát sinh'),
+                  data.periodPurchases,
+                  data.currency,
+                  false,
                 ),
               ),
               if (data.unpaidCustomers.isNotEmpty) ...[

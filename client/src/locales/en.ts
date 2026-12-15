@@ -842,4 +842,5 @@ export const enTranslations: Record<string, string> = {
   "purchase.payFull": "Paid in full",
   "purchase.payPartial": "Partial payment",
   "purchase.payLater": "On credit",
+  "Revenue - COGS - Expenses": "Revenue - COGS - Expenses",
 };

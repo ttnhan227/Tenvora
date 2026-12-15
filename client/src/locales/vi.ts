@@ -842,4 +842,5 @@ export const viTranslations: Record<string, string> = {
   "purchase.payFull": "Trả đủ",
   "purchase.payPartial": "Trả một phần",
   "purchase.payLater": "Ghi nợ NCC",
+  "Revenue - COGS - Expenses": "Doanh thu - Giá vốn - Chi phí",
 };

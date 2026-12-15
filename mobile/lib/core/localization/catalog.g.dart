@@ -427,6 +427,8 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Purchases and payments will appear here.": "Einkäufe und Zahlungen erscheinen hier.",
     "From date": "Von Datum",
     "To date": "Bis Datum",
+    "Purchases (accrued)": "Einkäufe (angefallen)",
+    "Ask questions and prepare records with AI": "Fragen stellen und Buchungen mit KI vorbereiten",
   },
   "en": {
     "Before using AI": "Before using AI",
@@ -854,6 +856,8 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Purchases and payments will appear here.": "Purchases and payments will appear here.",
     "From date": "From date",
     "To date": "To date",
+    "Purchases (accrued)": "Purchases (accrued)",
+    "Ask questions and prepare records with AI": "Ask questions and prepare records with AI",
   },
   "es": {
     "Before using AI": "Antes de usar la IA",
@@ -1281,6 +1285,8 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Purchases and payments will appear here.": "Las compras y pagos aparecerán aquí.",
     "From date": "Fecha inicial",
     "To date": "Fecha final",
+    "Purchases (accrued)": "Compras (devengadas)",
+    "Ask questions and prepare records with AI": "Haz preguntas y prepara registros con IA",
   },
   "fr": {
     "Before using AI": "Avant d’utiliser l’IA",
@@ -1708,6 +1714,8 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Purchases and payments will appear here.": "Les achats et paiements apparaîtront ici.",
     "From date": "Date de début",
     "To date": "Date de fin",
+    "Purchases (accrued)": "Achats (engagés)",
+    "Ask questions and prepare records with AI": "Posez des questions et préparez des écritures avec l'IA",
   },
   "id": {
     "Before using AI": "Sebelum menggunakan AI",
@@ -2135,6 +2143,8 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Purchases and payments will appear here.": "Pembelian dan pembayaran akan tampil di sini.",
     "From date": "Dari tanggal",
     "To date": "Sampai tanggal",
+    "Purchases (accrued)": "Pembelian (tercatat)",
+    "Ask questions and prepare records with AI": "Ajukan pertanyaan dan siapkan catatan dengan AI",
   },
   "pt-BR": {
     "Before using AI": "Antes de usar a IA",
@@ -2562,6 +2572,8 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Purchases and payments will appear here.": "Compras e pagamentos aparecerão aqui.",
     "From date": "Data inicial",
     "To date": "Data final",
+    "Purchases (accrued)": "Compras (lançadas)",
+    "Ask questions and prepare records with AI": "Faça perguntas e prepare registros com IA",
   },
   "vi": {
     "Before using AI": "Trước khi dùng AI",
@@ -2989,5 +3001,7 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Purchases and payments will appear here.": "Các phiếu nhập và thanh toán sẽ hiện ở đây.",
     "From date": "Từ ngày",
     "To date": "Đến ngày",
+    "Purchases (accrued)": "Nhập hàng phát sinh",
+    "Ask questions and prepare records with AI": "Hỏi đáp và chuẩn bị ghi sổ với trợ lý AI",
   },
 };

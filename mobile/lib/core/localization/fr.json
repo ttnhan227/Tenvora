@@ -423,5 +423,7 @@
   "No transactions": "Aucune transaction",
   "Purchases and payments will appear here.": "Les achats et paiements apparaîtront ici.",
   "From date": "Date de début",
-  "To date": "Date de fin"
+  "To date": "Date de fin",
+  "Purchases (accrued)": "Achats (engagés)",
+  "Ask questions and prepare records with AI": "Posez des questions et préparez des écritures avec l'IA"
 }

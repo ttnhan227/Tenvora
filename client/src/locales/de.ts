@@ -842,4 +842,5 @@ export const deTranslations: Record<string, string> = {
   "purchase.payFull": "Voll bezahlt",
   "purchase.payPartial": "Teilzahlung",
   "purchase.payLater": "Auf Rechnung",
+  "Revenue - COGS - Expenses": "Umsatz - Wareneinsatz - Ausgaben",
 };

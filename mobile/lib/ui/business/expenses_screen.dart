@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/utils/formatters.dart';
+import '../../data/tenvora_repository.dart';
 import '../../domain/models.dart';
 import '../../state/app_controller.dart';
 import '../widgets/common.dart';
@@ -21,10 +22,17 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     _reload();
   });
   late Future<PagedResult<Expense>> _future;
+  TenvoraRepository? _observedRepository;
   bool _ready = false;
   int _page = 1;
+
+  void _recordsChanged() {
+    if (mounted) _reload();
+  }
+
   @override
   void dispose() {
+    _observedRepository?.changes.removeListener(_recordsChanged);
     _search.dispose();
     super.dispose();
   }
@@ -32,6 +40,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final repository = AppScope.of(context).repository;
+    if (!identical(repository, _observedRepository)) {
+      _observedRepository?.changes.removeListener(_recordsChanged);
+      _observedRepository = repository;
+      repository.changes.addListener(_recordsChanged);
+    }
     if (!_ready) {
       _ready = true;
       _load();
@@ -45,6 +59,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   }
 
   void _reload() => setState(_load);
+
+  Future<void> _refresh() async {
+    _reload();
+    await _future;
+  }
   Future<void> _edit([Expense? e]) async {
     if (await showModalBottomSheet<bool>(
           context: context,
@@ -93,28 +112,45 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 final result = snapshot.data!;
                 final items = result.items;
                 if (items.isEmpty) {
-                  return EmptyState(
-                    action:
-                        _page > 1
-                            ? TextButton(
-                              onPressed: () {
-                                _page = 1;
-                                _reload();
-                              },
-                              child: Text(tr(context, 'Try again', 'Thử lại')),
-                            )
-                            : null,
-                    icon: Icons.payments_outlined,
-                    title: tr(context, 'No expenses found', 'Chưa có chi phí'),
-                    message: tr(
-                      context,
-                      'Record operating costs and receipts.',
-                      'Ghi nhận chi phí hoạt động và hóa đơn.',
+                  return RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        EmptyState(
+                          action:
+                              _page > 1
+                                  ? TextButton(
+                                    onPressed: () {
+                                      _page = 1;
+                                      _reload();
+                                    },
+                                    child: Text(
+                                      tr(context, 'Try again', 'Thử lại'),
+                                    ),
+                                  )
+                                  : null,
+                          icon: Icons.payments_outlined,
+                          title: tr(
+                            context,
+                            'No expenses found',
+                            'Chưa có chi phí',
+                          ),
+                          message: tr(
+                            context,
+                            'Record operating costs and receipts.',
+                            'Ghi nhận chi phí hoạt động và hóa đơn.',
+                          ),
+                        ),
+                      ],
                     ),
                   );
                 }
-                return ListView.separated(
-                  itemCount: items.length + (result.totalPages > 1 ? 1 : 0),
+                return RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    itemCount: items.length + (result.totalPages > 1 ? 1 : 0),
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (_, i) {
                     if (i == items.length) {
@@ -198,6 +234,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                       ),
                     );
                   },
+                ),
                 );
               },
             ),

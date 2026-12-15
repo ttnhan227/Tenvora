@@ -842,4 +842,5 @@ export const pt_BRTranslations: Record<string, string> = {
   "purchase.payFull": "Pago integralmente",
   "purchase.payPartial": "Pagamento parcial",
   "purchase.payLater": "A prazo",
+  "Revenue - COGS - Expenses": "Receita - Custo das vendas - Despesas",
 };

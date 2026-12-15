@@ -842,4 +842,5 @@ export const idTranslations: Record<string, string> = {
   "purchase.payFull": "Lunas",
   "purchase.payPartial": "Bayar sebagian",
   "purchase.payLater": "Utang",
+  "Revenue - COGS - Expenses": "Pendapatan - HPP - Pengeluaran",
 };

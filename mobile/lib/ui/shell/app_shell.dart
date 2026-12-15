@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/utils/formatters.dart';
 import '../agent/agent_screen.dart';
+import '../business/customers_screen.dart';
 import '../business/sales_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../more/more_screen.dart';
@@ -19,17 +20,32 @@ class _AppShellState extends State<AppShell> {
   final _screens = const [
     DashboardScreen(),
     SalesScreen(embedded: true),
-    AgentScreen(),
+    CustomersScreen(embedded: true),
     MoreScreen(),
   ];
+
+  void _openAgent(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder:
+            (_) => Scaffold(
+              appBar: AppBar(
+                title: Text(tr(context, 'Tenvora Agent', 'Trợ lý Tenvora')),
+              ),
+              body: const AgentScreen(),
+            ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final titles = [
       tr(context, 'Overview', 'Tổng quan'),
       tr(context, 'Sales', 'Bán hàng'),
-      tr(context, 'Tenvora Agent', 'Trợ lý Tenvora'),
-      tr(context, 'Workspace', 'Không gian'),
+      tr(context, 'Customers', 'Khách hàng'),
+      tr(context, 'More', 'Thêm'),
     ];
     final destinations = [
       NavigationDestination(
@@ -43,9 +59,9 @@ class _AppShellState extends State<AppShell> {
         label: tr(context, 'Sales', 'Bán hàng'),
       ),
       NavigationDestination(
-        icon: const Icon(Icons.auto_awesome_outlined),
-        selectedIcon: const Icon(Icons.auto_awesome),
-        label: tr(context, 'Agent', 'Trợ lý'),
+        icon: const Icon(Icons.people_outline),
+        selectedIcon: const Icon(Icons.people),
+        label: tr(context, 'Customers', 'Khách hàng'),
       ),
       NavigationDestination(
         icon: const Icon(Icons.grid_view_outlined),
@@ -64,7 +80,15 @@ class _AppShellState extends State<AppShell> {
             ),
           ],
         ),
-        actions: [const LanguageButton(), const SizedBox(width: 4)],
+        actions: [
+          IconButton(
+            tooltip: tr(context, 'Tenvora Agent', 'Trợ lý Tenvora'),
+            icon: const Icon(Icons.auto_awesome_outlined),
+            onPressed: () => _openAgent(context),
+          ),
+          const LanguageButton(),
+          const SizedBox(width: 4),
+        ],
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {

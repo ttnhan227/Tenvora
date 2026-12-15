@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/utils/formatters.dart';
+import '../../data/tenvora_repository.dart';
 import '../../domain/models.dart';
 import '../../state/app_controller.dart';
 import '../widgets/common.dart';
@@ -11,8 +12,13 @@ import 'receipt_preview_sheet.dart';
 import 'sales_screen.dart';
 
 class CustomersScreen extends StatefulWidget {
-  const CustomersScreen({super.key, this.initialOnlyWithDebt = false});
+  const CustomersScreen({
+    super.key,
+    this.initialOnlyWithDebt = false,
+    this.embedded = false,
+  });
   final bool initialOnlyWithDebt;
+  final bool embedded;
   @override
   State<CustomersScreen> createState() => _CustomersScreenState();
 }
@@ -24,13 +30,19 @@ class _CustomersScreenState extends State<CustomersScreen> {
     _reload();
   });
   late Future<PagedResult<Customer>> _future;
+  TenvoraRepository? _observedRepository;
   bool _ready = false;
   String _status = 'Active';
   late bool _onlyWithDebt = widget.initialOnlyWithDebt;
   int _page = 1;
 
+  void _recordsChanged() {
+    if (mounted) _reload();
+  }
+
   @override
   void dispose() {
+    _observedRepository?.changes.removeListener(_recordsChanged);
     _search.dispose();
     super.dispose();
   }
@@ -38,6 +50,12 @@ class _CustomersScreenState extends State<CustomersScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final repository = AppScope.of(context).repository;
+    if (!identical(repository, _observedRepository)) {
+      _observedRepository?.changes.removeListener(_recordsChanged);
+      _observedRepository = repository;
+      repository.changes.addListener(_recordsChanged);
+    }
     if (!_ready) {
       _ready = true;
       _load();
@@ -82,7 +100,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr(context, 'Customers', 'Khách hàng'))),
+    appBar:
+        widget.embedded
+            ? null
+            : AppBar(title: Text(tr(context, 'Customers', 'Khách hàng'))),
     floatingActionButton:
         AppScope.of(context).user!.canManage
             ? FloatingActionButton.extended(

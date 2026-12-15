@@ -423,5 +423,7 @@
   "No transactions": "Chưa có giao dịch",
   "Purchases and payments will appear here.": "Các phiếu nhập và thanh toán sẽ hiện ở đây.",
   "From date": "Từ ngày",
-  "To date": "Đến ngày"
+  "To date": "Đến ngày",
+  "Purchases (accrued)": "Nhập hàng phát sinh",
+  "Ask questions and prepare records with AI": "Hỏi đáp và chuẩn bị ghi sổ với trợ lý AI"
 }

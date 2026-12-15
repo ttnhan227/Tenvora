@@ -293,11 +293,7 @@ export default function ReportsPage() {
                 index="02"
                 label={isVietnamese ? "Lợi nhuận kinh doanh" : "Net Profit"}
                 value={money(netProfit)}
-                detail={
-                  isVietnamese
-                    ? "Doanh thu - Giá vốn - Chi phí"
-                    : "Sales - COGS - Expenses"
-                }
+                detail={t("Revenue - COGS - Expenses")}
                 tone={netProfit >= 0 ? "good" : "out"}
               />
               <ReportMetric

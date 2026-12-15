@@ -423,5 +423,7 @@
   "No transactions": "Belum ada transaksi",
   "Purchases and payments will appear here.": "Pembelian dan pembayaran akan tampil di sini.",
   "From date": "Dari tanggal",
-  "To date": "Sampai tanggal"
+  "To date": "Sampai tanggal",
+  "Purchases (accrued)": "Pembelian (tercatat)",
+  "Ask questions and prepare records with AI": "Ajukan pertanyaan dan siapkan catatan dengan AI"
 }

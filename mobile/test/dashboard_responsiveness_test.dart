@@ -35,6 +35,16 @@ class DashboardTestRepository extends TenvoraRepository {
   @override
   Future<PagedResult<Sale>> sales({String search = '', int page = 1}) async =>
       const PagedResult(items: [], totalCount: 0, page: 1, totalPages: 0);
+
+  @override
+  Future<PagedResult<Customer>> customers({
+    String search = '',
+    int page = 1,
+    String? status = 'Active',
+    bool? hasBalance,
+    String? sort,
+  }) async =>
+      const PagedResult(items: [], totalCount: 0, page: 1, totalPages: 0);
 }
 
 void main() {
@@ -138,4 +148,53 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'AppShell uses Home/Sales/Customers/More tabs with AppBar AI button and Vietnamese Dashboard shows Doanh thu',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final store = SessionStore();
+      final app =
+          AppController(
+              repository: DashboardTestRepository(store),
+              sessionStore: store,
+            )
+            ..initializing = false
+            ..languageCode = 'vi'
+            ..user = UserProfile.fromJson({
+              'id': 'owner',
+              'email': 'owner@example.invalid',
+              'role': 'TenantAdmin',
+              'companyName': 'Tiệm Cô Ba',
+              'preferredCurrency': 'VND',
+            });
+      addTearDown(app.dispose);
+
+      await tester.pumpWidget(
+        AppScope(
+          controller: app,
+          child: MaterialApp(
+            theme: tenvoraTheme(Brightness.light),
+            home: const AppShell(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Trang chủ'), findsOneWidget);
+      expect(find.text('Bán hàng'), findsOneWidget);
+      expect(find.text('Khách hàng'), findsWidgets);
+      expect(find.text('Thêm'), findsOneWidget);
+      expect(find.byIcon(Icons.auto_awesome_outlined), findsOneWidget);
+      expect(find.text('Doanh thu'), findsOneWidget);
+      expect(find.text('Nhập hàng phát sinh'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

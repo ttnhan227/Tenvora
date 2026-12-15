@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/tenvora_theme.dart';
 import '../../core/utils/formatters.dart';
+import '../../data/tenvora_repository.dart';
 import '../../domain/models.dart';
 import '../../state/app_controller.dart';
 import '../widgets/common.dart';
@@ -21,16 +22,43 @@ class ReportsScreen extends StatefulWidget {
 
 class _ReportsScreenState extends State<ReportsScreen> {
   late Future<Dashboard> _future;
+  TenvoraRepository? _observedRepository;
+  bool _initialized = false;
   String _period = 'month';
+
+  void _recordsChanged() {
+    if (mounted) _reload();
+  }
+
+  @override
+  void dispose() {
+    _observedRepository?.changes.removeListener(_recordsChanged);
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _future = AppScope.of(context).repository.dashboard(_period);
+    final repository = AppScope.of(context).repository;
+    if (!identical(repository, _observedRepository)) {
+      _observedRepository?.changes.removeListener(_recordsChanged);
+      _observedRepository = repository;
+      repository.changes.addListener(_recordsChanged);
+    }
+    if (!_initialized) {
+      _initialized = true;
+      _future = repository.dashboard(_period);
+    }
   }
 
   void _reload() => setState(() {
     _future = AppScope.of(context).repository.dashboard(_period);
   });
+
+  Future<void> _refresh() async {
+    _reload();
+    await _future;
+  }
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(tr(context, 'Reports', 'Báo cáo'))),
@@ -51,8 +79,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
             d.periodExpenses,
             d.periodNetProfit.abs(),
           ].reduce((a, b) => a > b ? a : b);
-          return ListView(
-            children: [
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
               Row(
                 children: [
                   Expanded(
@@ -205,6 +236,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ),
               ),
             ],
+          ),
           );
         },
       ),

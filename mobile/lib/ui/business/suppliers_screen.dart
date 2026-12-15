@@ -388,13 +388,19 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
     _reload();
   });
   late Future<PagedResult<Supplier>> _future;
+  TenvoraRepository? _observedRepository;
   bool _ready = false;
   int _page = 1;
   String _status = 'Active';
   bool _onlyWithBalance = false;
 
+  void _recordsChanged() {
+    if (mounted) _reload();
+  }
+
   @override
   void dispose() {
+    _observedRepository?.changes.removeListener(_recordsChanged);
     _search.dispose();
     super.dispose();
   }
@@ -402,6 +408,12 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final repository = AppScope.of(context).repository;
+    if (!identical(repository, _observedRepository)) {
+      _observedRepository?.changes.removeListener(_recordsChanged);
+      _observedRepository = repository;
+      repository.changes.addListener(_recordsChanged);
+    }
     if (!_ready) {
       _ready = true;
       _load();
