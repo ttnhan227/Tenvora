@@ -417,6 +417,28 @@ public record CustomerStatementDto(
     List<CustomerStatementEntryDto> Entries
 );
 
+public record SupplierStatementEntryDto(
+    DateTime Date,
+    string Type,
+    string Reference,
+    decimal Debit,
+    decimal Credit,
+    decimal RunningBalance,
+    string? Notes,
+    bool IsReversed = false
+);
+
+public record SupplierStatementDto(
+    SupplierDto Supplier,
+    DateTime? From,
+    DateTime? To,
+    decimal OpeningBalance,
+    decimal TotalDebits,
+    decimal TotalCredits,
+    decimal ClosingBalance,
+    List<SupplierStatementEntryDto> Entries
+);
+
 public record RecurringExpenseTemplateDto(
     Guid Id,
     string Category,

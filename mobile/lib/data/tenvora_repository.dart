@@ -407,6 +407,18 @@ class TenvoraRepository {
     await _write(() => _api.delete('/suppliers/$id'));
   }
 
+  Future<Json> supplierStatement(
+    String id, {
+    DateTime? from,
+    DateTime? to,
+  }) async => await _api.get(
+    '/suppliers/$id/statement',
+    query: {'from': from?.toIso8601String(), 'to': to?.toIso8601String()},
+  );
+
+  Future<Json> recordSupplierPayment(String id, Json input) async =>
+      await _financialPost('/suppliers/$id/payments', data: input);
+
   Future<PagedResult<Purchase>> purchases({
     String search = '',
     int page = 1,

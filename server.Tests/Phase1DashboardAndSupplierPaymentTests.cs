@@ -52,7 +52,8 @@ public sealed class Phase1DashboardAndSupplierPaymentTests
             StockQuantity = 0,
             MinStockLevel = 5,
             TrackInventory = true,
-            IsActive = true
+            IsActive = true,
+            Currency = "VND"
         };
 
         // 2. Create low stock product
@@ -67,7 +68,8 @@ public sealed class Phase1DashboardAndSupplierPaymentTests
             StockQuantity = 2,
             MinStockLevel = 10,
             TrackInventory = true,
-            IsActive = true
+            IsActive = true,
+            Currency = "VND"
         };
 
         // 3. Create pending AI action
@@ -124,7 +126,8 @@ public sealed class Phase1DashboardAndSupplierPaymentTests
             DefaultPrice = 150000m,
             CostPrice = 90000m,
             TrackInventory = true,
-            IsActive = true
+            IsActive = true,
+            Currency = "VND"
         };
         db.Products.Add(product);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);

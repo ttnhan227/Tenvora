@@ -40,6 +40,7 @@ public interface IBusinessService
     Task<ApiResult<List<SupplierDto>>> GetSuppliersAsync(Guid tenantId, string? search, string? status, bool? hasBalance = null, string? sort = null);
     Task<ApiResult<PagedResult<SupplierDto>>> GetSuppliersPagedAsync(Guid tenantId, string? search, string? status, int page, int pageSize, bool? hasBalance = null, string? sort = null);
     Task<ApiResult<SupplierDetailDto>> GetSupplierAsync(Guid tenantId, Guid supplierId);
+    Task<ApiResult<SupplierStatementDto>> GetSupplierStatementAsync(Guid tenantId, Guid supplierId, DateTime? from, DateTime? to);
     Task<ApiResult<SupplierDto>> CreateSupplierAsync(Guid tenantId, CreateSupplierRequest request);
     Task<ApiResult<SupplierDto>> UpdateSupplierAsync(Guid tenantId, Guid supplierId, UpdateSupplierRequest request);
     Task<ApiResult<RecordDeletionResultDto>> DeleteSupplierAsync(Guid tenantId, Guid supplierId);

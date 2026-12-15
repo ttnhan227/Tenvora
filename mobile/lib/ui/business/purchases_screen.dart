@@ -240,8 +240,13 @@ class _PurchaseLineDraft {
 }
 
 class PurchaseFormScreen extends StatefulWidget {
-  const PurchaseFormScreen({super.key, this.correctingPurchase});
+  const PurchaseFormScreen({
+    super.key,
+    this.correctingPurchase,
+    this.initialSupplierId,
+  });
   final Purchase? correctingPurchase;
+  final String? initialSupplierId;
   @override
   State<PurchaseFormScreen> createState() => _PurchaseFormScreenState();
 }
@@ -314,7 +319,16 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen>
             _notes.text = editing.notes ?? '';
             _invoiceImage = editing.invoiceImageDataUrl;
           } else {
-            _supplier = _suppliers.isEmpty ? null : _suppliers.first;
+            final initialId = widget.initialSupplierId;
+            if (initialId != null) {
+              final matched = _suppliers.where((s) => s.id == initialId);
+              _supplier =
+                  matched.isNotEmpty
+                      ? matched.first
+                      : (_suppliers.isEmpty ? null : _suppliers.first);
+            } else {
+              _supplier = _suppliers.isEmpty ? null : _suppliers.first;
+            }
           }
           _loading = false;
         });
@@ -1065,6 +1079,55 @@ class _PurchaseDetailScreenState extends State<PurchaseDetailScreen>
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                         ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                PaperCard(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tr(context, 'Paid', 'Đã trả'),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              money(p.paidAmount, p.currency),
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              tr(context, 'We owe', 'Còn nợ NCC'),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              money(p.outstandingBalance, p.currency),
+                              style: Theme.of(
+                                context,
+                              ).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color:
+                                    p.outstandingBalance > 0
+                                        ? Theme.of(context).colorScheme.tertiary
+                                        : null,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

@@ -129,6 +129,28 @@ export interface CustomerStatement {
   entries: CustomerStatementEntry[];
 }
 
+export interface SupplierStatementEntry {
+  date: string;
+  type: string;
+  reference: string;
+  debit: number;
+  credit: number;
+  runningBalance: number;
+  notes?: string;
+  isReversed?: boolean;
+}
+
+export interface SupplierStatement {
+  supplier: Supplier;
+  from?: string;
+  to?: string;
+  openingBalance: number;
+  totalDebits: number;
+  totalCredits: number;
+  closingBalance: number;
+  entries: SupplierStatementEntry[];
+}
+
 export interface CustomerAccountPaymentInput {
   amount: number;
   method: string;
@@ -553,6 +575,13 @@ export const businessService = {
 
   async getSupplier(id: string): Promise<{ supplier: Supplier; purchases: Purchase[]; payments: PurchasePayment[] }> {
     const response = await apiClient.get(`/suppliers/${id}/history`);
+    return response.data.data;
+  },
+
+  async getSupplierStatement(id: string, from?: string, to?: string): Promise<SupplierStatement> {
+    const response = await apiClient.get(`/suppliers/${id}/statement`, {
+      params: { from: from || undefined, to: to || undefined },
+    });
     return response.data.data;
   },
 

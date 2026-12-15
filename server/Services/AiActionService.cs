@@ -435,6 +435,26 @@ public sealed class AiActionService(
                 }
                 break;
 
+            case ("debt_payment", "paymentbatch"):
+            case ("payment", "paymentbatch"):
+                var batchPayment = await db.BusinessPayments.AsNoTracking()
+                    .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.PaymentBatchId == entityId.Value, ct);
+                if (batchPayment == null)
+                {
+                    if (write != null) await write.CommitAsync(ct);
+                    activity?.SetTag("ai.action.status", "failed");
+                    return ApiResult<AiActionExecutionResponse>.Fail("Payment batch not found for undo.");
+                }
+                var revBatchRes = await business.ReverseCustomerPaymentBatchAsync(
+                    tenantId, batchPayment.CustomerId, entityId.Value, userId, new ReversePaymentRequest("AI Action Undo"));
+                if (!revBatchRes.Success)
+                {
+                    if (write != null) await write.CommitAsync(ct);
+                    activity?.SetTag("ai.action.status", "failed");
+                    return ApiResult<AiActionExecutionResponse>.Fail(revBatchRes.Message ?? "Failed to reverse customer payment batch.");
+                }
+                break;
+
             case ("supplier_payment", "purchasepayment"):
             case ("purchasepayment", "purchasepayment"):
                 var purchasePayment = await db.PurchasePayments.AsNoTracking()
@@ -563,15 +583,18 @@ public sealed class AiActionService(
         var sale = targetSaleId.HasValue
             ? openSales.FirstOrDefault(s => s.Id == targetSaleId.Value)
             : openSales.FirstOrDefault(s => s.OutstandingBalance >= parsed.Amount);
-        if (sale == null)
+        if (targetSaleId.HasValue && sale == null)
             return ApiResult<AiActionProposalResponse>.Ok(Clarification(
-                "debt_payment", _localizer.GetClarification("payment_spans_multiple_sales")));
+                "debt_payment", _localizer.GetClarification("payment_sale_no_balance")));
+        if (openSales.Count == 0)
+            return ApiResult<AiActionProposalResponse>.Ok(Clarification(
+                "debt_payment", _localizer.GetClarification("payment_no_balance", match.Selected.Name)));
 
         var after = outstanding - parsed.Amount;
         var payload = new ActionPayload(
             CustomerId: match.Selected.Id,
             CustomerName: match.Selected.Name,
-            SaleId: sale.Id,
+            SaleId: sale?.Id,
             Amount: parsed.Amount,
             PreviousBalance: outstanding,
             Notes: parsed.Notes);
@@ -1284,13 +1307,36 @@ public sealed class AiActionService(
 
     private async Task<ApiResult<AiActionExecutionResponse>> ExecutePayment(AiAction action, ActionPayload payload)
     {
-        if (!payload.SaleId.HasValue || !payload.CustomerId.HasValue)
+        if (!payload.CustomerId.HasValue)
             return ApiResult<AiActionExecutionResponse>.Fail("The payment target is missing.");
 
         var before = await business.GetCustomerAsync(action.TenantId, payload.CustomerId.Value);
         if (!before.Success || before.Data == null) return ApiResult<AiActionExecutionResponse>.Fail(before.Message);
         if (payload.Amount > before.Data.Customer.OutstandingBalance)
             return ApiResult<AiActionExecutionResponse>.Fail("The payment now exceeds the customer's current balance. Prepare a new proposal.");
+
+        if (!payload.SaleId.HasValue)
+        {
+            var accountResult = await business.RecordCustomerAccountPaymentAsync(
+                action.TenantId,
+                payload.CustomerId.Value,
+                action.IdempotencyKey,
+                new RecordCustomerAccountPaymentRequest(payload.Amount, "Cash", $"AI action {action.Id:N}", payload.Notes, DateTime.UtcNow));
+            if (!accountResult.Success || accountResult.Data == null)
+                return ApiResult<AiActionExecutionResponse>.Fail(accountResult.Message);
+
+            var currency = before.Data.Customer.Currency;
+            var newAccountBalance = accountResult.Data.RemainingBalance;
+            var accountMessage = _localizer.GetExecutionMessage("debt_payment", payload.CustomerName ?? "", FormatAmount(newAccountBalance, currency));
+            return ApiResult<AiActionExecutionResponse>.Ok(new(
+                action.Id,
+                action.Status,
+                accountMessage,
+                accountResult.Data.PaymentBatchId.HasValue ? "PaymentBatch" : "Payment",
+                accountResult.Data.PaymentBatchId ?? accountResult.Data.AffectedSales.FirstOrDefault()?.Id,
+                before.Data.Customer.OutstandingBalance,
+                newAccountBalance));
+        }
 
         var result = await business.RecordPaymentAsync(action.TenantId, payload.SaleId.Value, action.IdempotencyKey,
             new RecordBusinessPaymentRequest(payload.Amount, "Cash", $"AI action {action.Id:N}", payload.Notes, DateTime.UtcNow));

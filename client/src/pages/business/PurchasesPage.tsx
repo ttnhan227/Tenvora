@@ -95,12 +95,14 @@ export default function PurchasesPage() {
   const [supplierId, setSupplierId] = useState(params.get("supplier") ?? "");
   const [items, setItems] = useState<Line[]>([line()]);
   const [paymentAmount, setPaymentAmount] = useState(0);
+  const [purchasePaymentMode, setPurchasePaymentMode] = useState<"paid" | "partial" | "unpaid">("unpaid");
   const [method, setMethod] = useState("Cash");
   const [dueDate, setDueDate] = useState("");
   const [notes, setNotes] = useState("");
   const [invoiceImageDataUrl, setInvoiceImageDataUrl] = useState<string | undefined>();
   const [paying, setPaying] = useState<Purchase | null>(null);
   const [payAmount, setPayAmount] = useState(0);
+  const [payMethod, setPayMethod] = useState("Bank transfer");
 
   // Reversal & Void state
   const [reversingPayment, setReversingPayment] = useState<{
@@ -136,6 +138,13 @@ export default function PurchasesPage() {
     () => items.reduce((s, i) => s + i.quantity * i.unitCost, 0),
     [items],
   );
+  useEffect(() => {
+    if (purchasePaymentMode === "paid") {
+      setPaymentAmount(total);
+    } else if (purchasePaymentMode === "unpaid") {
+      setPaymentAmount(0);
+    }
+  }, [purchasePaymentMode, total]);
   const currency = suppliers.data?.[0]?.currency ?? "USD";
   const refresh = () =>
     Promise.all([
@@ -170,6 +179,7 @@ export default function PurchasesPage() {
       setSupplierId("");
       setItems([line()]);
       setPaymentAmount(0);
+      setPurchasePaymentMode("unpaid");
       setDueDate("");
       setNotes("");
       setInvoiceImageDataUrl(undefined);
@@ -206,7 +216,7 @@ export default function PurchasesPage() {
     mutationFn: () =>
       businessService.recordPurchasePayment(paying!.id, {
         amount: payAmount,
-        method,
+        method: payMethod,
       }),
     onSuccess: async () => {
       await refresh();
@@ -360,6 +370,7 @@ export default function PurchasesPage() {
                               onClick={() => {
                                 setPaying(p);
                                 setPayAmount(p.outstandingBalance);
+                                setPayMethod("Bank transfer");
                               }}
                             >
                               <WalletCards className="mr-2 h-4 w-4" />
@@ -507,7 +518,7 @@ export default function PurchasesPage() {
                         <SelectItem key={s.id} value={s.id}>
                           {s.name}
                           {s.outstandingBalance > 0
-                            ? ` (${isVietnamese ? "đang nợ" : "owes"}: ${businessMoney(s.outstandingBalance, s.currency)})`
+                            ? ` (${t("supplier.weOwe")}: ${businessMoney(s.outstandingBalance, s.currency)})`
                             : ""}
                         </SelectItem>
                       ))}
@@ -633,33 +644,67 @@ export default function PurchasesPage() {
               <span>{isVietnamese ? "Tổng tiền nhập" : "Purchase total"}</span>
               <strong>{businessMoney(total, currency)}</strong>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="purchase-paid">{isVietnamese ? "Trả ngay" : "Paid now"}</Label>
-                <CurrencyInput
-                  id="purchase-paid"
-                  currency={currency}
-                  min="0"
-                  max={total}
-                  step="any"
-                  value={paymentAmount}
-                  onValueChange={setPaymentAmount}
-                />
+            <div className="space-y-3">
+              <div className="grid grid-cols-3 gap-2" role="group" aria-label={isVietnamese ? "Hình thức thanh toán" : "Payment mode"}>
+                {(
+                  [
+                    { key: "paid", label: t("purchase.payFull") },
+                    { key: "partial", label: t("purchase.payPartial") },
+                    { key: "unpaid", label: t("purchase.payLater") },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    key={option.key}
+                    type="button"
+                    aria-pressed={purchasePaymentMode === option.key}
+                    onClick={() => {
+                      setPurchasePaymentMode(option.key);
+                      if (option.key === "paid") setPaymentAmount(total);
+                      if (option.key === "unpaid") setPaymentAmount(0);
+                    }}
+                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                      purchasePaymentMode === option.key
+                        ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                        : "bg-secondary/40 text-foreground hover:bg-secondary"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
               </div>
-              <div className="space-y-2">
-                <Label>{isVietnamese ? "Phương thức" : "Method"}</Label>
-                <Select value={method} onValueChange={setMethod}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {["Cash", "Bank transfer", "Card", "Other"].map((x) => (
-                      <SelectItem key={x} value={x}>
-                        {methodLabel(x)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="purchase-paid">{isVietnamese ? "Trả ngay" : "Paid now"}</Label>
+                  <CurrencyInput
+                    id="purchase-paid"
+                    currency={currency}
+                    min="0"
+                    max={total}
+                    step="any"
+                    value={paymentAmount}
+                    onValueChange={(val) => {
+                      setPaymentAmount(val);
+                      if (val <= 0) setPurchasePaymentMode("unpaid");
+                      else if (total > 0 && val >= total) setPurchasePaymentMode("paid");
+                      else setPurchasePaymentMode("partial");
+                    }}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>{isVietnamese ? "Phương thức" : "Method"}</Label>
+                  <Select value={method} onValueChange={setMethod}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {["Cash", "Bank transfer", "Card", "Other"].map((x) => (
+                        <SelectItem key={x} value={x}>
+                          {methodLabel(x)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </div>
             <div className="space-y-2">
@@ -725,6 +770,21 @@ export default function PurchasesPage() {
                   value={payAmount}
                   onValueChange={setPayAmount}
                 />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="supplier-payment-method">{isVietnamese ? "Phương thức" : "Payment method"}</Label>
+                <Select value={payMethod} onValueChange={setPayMethod}>
+                  <SelectTrigger id="supplier-payment-method">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {["Cash", "Bank transfer", "Card", "Other"].map((x) => (
+                      <SelectItem key={x} value={x}>
+                        {methodLabel(x)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <DialogFooter>
                 <Button

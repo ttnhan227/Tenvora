@@ -834,4 +834,12 @@ export const deTranslations: Record<string, string> = {
   "statement.last30Days": "Letzte 30 Tage",
   "statement.thisMonth": "Dieser Monat",
   "statement.clearFilter": "Filter löschen",
+  "supplier.paySupplier": "Lieferant bezahlen",
+  "supplier.weOwe": "Wir schulden",
+  "supplier.totalPayables": "Gesamtverbindlichkeiten",
+  "supplier.statement": "Lieferantenkontoauszug",
+  "supplier.withBalanceFilter": "Mit offenem Saldo",
+  "purchase.payFull": "Voll bezahlt",
+  "purchase.payPartial": "Teilzahlung",
+  "purchase.payLater": "Auf Rechnung",
 };

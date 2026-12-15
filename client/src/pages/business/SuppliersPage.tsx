@@ -52,6 +52,7 @@ export default function SuppliersPage() {
   const [page, setPage] = useState(1);
   const pageSize = 20;
   const [statusFilter, setStatusFilter] = useState<"Active" | "Archived" | "all">("Active");
+  const [onlyWithBalance, setOnlyWithBalance] = useState(params.get("debt") === "has_debt");
 
   const [open, setOpen] = useState(params.get("create") === "1");
   const [editing, setEditing] = useState<Supplier | null>(null);
@@ -61,17 +62,28 @@ export default function SuppliersPage() {
   const [formError, setFormError] = useState<string | null>(null);
 
   const { data: pagedData, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ["suppliers-paged", search, statusFilter, page],
+    queryKey: ["suppliers-paged", search, statusFilter, onlyWithBalance, page],
     queryFn: () =>
-      businessService.getSuppliersPaged(
-        search,
-        statusFilter === "all" ? "" : statusFilter,
-        page,
-        pageSize
-      ),
+      onlyWithBalance
+        ? businessService.getSuppliersPaged(
+            search,
+            statusFilter === "all" ? "" : statusFilter,
+            page,
+            pageSize,
+            true,
+            "balance_desc",
+          )
+        : businessService.getSuppliersPaged(
+            search,
+            statusFilter === "all" ? "" : statusFilter,
+            page,
+            pageSize,
+          ),
   });
   const suppliers = pagedData?.items ?? [];
   const totalCount = pagedData?.totalCount ?? 0;
+  const totalOutstanding = pagedData?.totalOutstanding;
+  const displayCurrency = suppliers[0]?.currency ?? "VND";
 
   const sanitizeOptional = (value?: string | null) => {
     const trimmed = value?.trim();
@@ -203,7 +215,23 @@ export default function SuppliersPage() {
             />
           </div>
 
-          <div className="flex rounded-lg border bg-muted/30 p-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setOnlyWithBalance((prev) => !prev);
+                setPage(1);
+              }}
+              aria-pressed={onlyWithBalance}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                onlyWithBalance
+                  ? "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200"
+                  : "bg-muted/30 text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t("supplier.withBalanceFilter")}
+            </button>
+            <div className="flex rounded-lg border bg-muted/30 p-1">
             <button
               type="button"
               onClick={() => {
@@ -247,7 +275,22 @@ export default function SuppliersPage() {
               {isVietnamese ? "Tất cả" : "All"}
             </button>
           </div>
+          </div>
         </div>
+        {typeof totalOutstanding === "number" && (
+          <div className="paper-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              {t("supplier.totalPayables")}
+            </span>
+            <strong
+              className={`text-lg font-bold tabular-nums ${
+                totalOutstanding > 0 ? "text-amber-700 dark:text-amber-300" : "text-foreground"
+              }`}
+            >
+              {businessMoney(totalOutstanding, displayCurrency)}
+            </strong>
+          </div>
+        )}
         {isLoading ? (
           <LoadingState label={isVietnamese ? "Đang mở danh sách nhà cung cấp…" : "Opening your supplier list…"} />
         ) : isError ? (
@@ -266,7 +309,12 @@ export default function SuppliersPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{isVietnamese ? "Đối tác cung ứng" : "Supply partner"}</p>
-                        <p className="mt-2 truncate text-lg font-bold">{s.name}</p>
+                        <Link
+                          to={`/suppliers/${s.id}`}
+                          className="mt-2 block truncate text-lg font-bold hover:text-primary hover:underline focus-visible:outline-none focus-visible:underline"
+                        >
+                          {s.name}
+                        </Link>
                       </div>
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300"><Truck size={18} /></span>
                     </div>
@@ -279,7 +327,7 @@ export default function SuppliersPage() {
                     </div>
                     <div className="mt-auto flex items-end justify-between gap-4 border-t pt-4">
                       <div>
-                        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{isVietnamese ? "Phải trả" : "Amount payable"}</p>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{t("supplier.weOwe")}</p>
                       <p
                           className={`mt-1 text-xl font-bold tabular-nums ${
                           s.outstandingBalance > 0
@@ -293,7 +341,17 @@ export default function SuppliersPage() {
                           {isVietnamese ? `${s.purchaseCount} lần nhập hàng` : `${s.purchaseCount} purchases`}
                       </p>
                       </div>
-                      <div className="flex items-center gap-1.5 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        {canManageRecords && s.outstandingBalance > 0 && s.status !== "Archived" && (
+                          <Button
+                            size="sm"
+                            onClick={() => setPayingSupplier(s)}
+                            className="h-8 gap-1 text-xs font-semibold"
+                          >
+                            <WalletCards className="h-3.5 w-3.5" />
+                            {t("supplier.paySupplier")}
+                          </Button>
+                        )}
                         {canManageRecords && (
                           <Button
                             variant="outline"
@@ -411,6 +469,15 @@ export default function SuppliersPage() {
           </form>
         </DialogContent>
       </Dialog>
+      <SupplierPaymentModal
+        open={!!payingSupplier}
+        onOpenChange={(nextOpen) => !nextOpen && setPayingSupplier(null)}
+        supplierId={payingSupplier?.id}
+        supplierName={payingSupplier?.name}
+        initialAmount={payingSupplier?.outstandingBalance ?? 0}
+        maxAmount={payingSupplier?.outstandingBalance}
+        currency={payingSupplier?.currency ?? "VND"}
+      />
       <SafeDeleteDialog
         open={!!deletingSupplier}
         onOpenChange={(open) => !open && setDeletingSupplier(null)}

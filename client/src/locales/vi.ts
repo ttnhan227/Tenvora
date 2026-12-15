@@ -834,4 +834,12 @@ export const viTranslations: Record<string, string> = {
   "statement.last30Days": "30 ngày qua",
   "statement.thisMonth": "Tháng này",
   "statement.clearFilter": "Xoá lọc ngày",
+  "supplier.paySupplier": "Trả nợ NCC",
+  "supplier.weOwe": "Cửa hàng còn nợ NCC",
+  "supplier.totalPayables": "Tổng phải trả NCC",
+  "supplier.statement": "Sao kê NCC",
+  "supplier.withBalanceFilter": "Đang nợ NCC",
+  "purchase.payFull": "Trả đủ",
+  "purchase.payPartial": "Trả một phần",
+  "purchase.payLater": "Ghi nợ NCC",
 };

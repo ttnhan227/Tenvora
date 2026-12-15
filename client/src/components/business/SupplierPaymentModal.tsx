@@ -58,7 +58,7 @@ export function SupplierPaymentModal({
   const [notes, setNotes] = useState<string>("");
 
   const suppliersQuery = useQuery({
-    queryKey: ["business-suppliers"],
+    queryKey: ["suppliers"],
     queryFn: () => businessService.getSuppliers(),
     enabled: open && !propSupplierId,
   });
@@ -97,9 +97,13 @@ export function SupplierPaymentModal({
       queryClient.invalidateQueries({ queryKey: ["dashboard-attention"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-insights"] });
       queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["business-suppliers"] });
+      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+      queryClient.invalidateQueries({ queryKey: ["suppliers-paged"] });
+      queryClient.invalidateQueries({ queryKey: ["purchases"] });
+      queryClient.invalidateQueries({ queryKey: ["purchases-paged"] });
       if (targetSupplierId) {
-        queryClient.invalidateQueries({ queryKey: ["business-supplier", targetSupplierId] });
+        queryClient.invalidateQueries({ queryKey: ["supplier", targetSupplierId] });
+        queryClient.invalidateQueries({ queryKey: ["supplier-statement", targetSupplierId] });
       }
 
       toast.success(t("Supplier payment recorded"), {

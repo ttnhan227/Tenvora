@@ -23,6 +23,7 @@ const CustomerDetailPage = lazy(() => import("./pages/business/CustomerDetailPag
 const ProductsPage = lazy(() => import("./pages/business/ProductsPage"));
 const SalesPage = lazy(() => import("./pages/business/SalesPage"));
 const SuppliersPage = lazy(() => import("./pages/business/SuppliersPage"));
+const SupplierDetailPage = lazy(() => import("./pages/business/SupplierDetailPage"));
 const PurchasesPage = lazy(() => import("./pages/business/PurchasesPage"));
 const BusinessExpensesPage = lazy(() => import("./pages/business/BusinessExpensesPage"));
 const ReportsPage = lazy(() => import("./pages/business/ReportsPage"));
@@ -107,6 +108,7 @@ const ROUTE_TITLES: Record<string, string> = {
 function getTitleForPath(pathname: string): string {
   const normalized = pathname.replace(/\/+$/, "") || "/";
   if (normalized.startsWith("/customers/")) return "Customer Details — Tenvora";
+  if (normalized.startsWith("/suppliers/")) return "Supplier Details — Tenvora";
   return ROUTE_TITLES[normalized] ?? "Tenvora — Your Business, Clearly Recorded";
 }
 
@@ -157,6 +159,7 @@ export default function App() {
         <Route path="/products" element={<ProtectedRoute><ProductsPage /></ProtectedRoute>} />
         <Route path="/sales" element={<ProtectedRoute><SalesPage /></ProtectedRoute>} />
         <Route path="/suppliers" element={<ProtectedRoute><SuppliersPage /></ProtectedRoute>} />
+        <Route path="/suppliers/:id" element={<ProtectedRoute><SupplierDetailPage /></ProtectedRoute>} />
         <Route path="/purchases" element={<ProtectedRoute><PurchasesPage /></ProtectedRoute>} />
         <Route path="/expenses" element={<ProtectedRoute><BusinessExpensesPage /></ProtectedRoute>} />
         <Route path="/reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />

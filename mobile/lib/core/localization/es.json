@@ -407,5 +407,21 @@
   "Receipt copied for Zalo / SMS": "Recibo copiado al portapapeles",
   "Copy statement": "Copiar estado de cuenta",
   "Statement copied for Zalo / SMS": "Estado de cuenta copiado",
-  "Clear": "Limpiar"
+  "Clear": "Limpiar",
+  "Pay supplier": "Pagar al proveedor",
+  "We owe": "Debemos al proveedor",
+  "Total purchased": "Total comprado",
+  "Supplier statement": "Estado del proveedor",
+  "Supplier account statement": "Estado de cuenta del proveedor",
+  "Supplier payment recorded": "Pago al proveedor registrado",
+  "With balance": "Con saldo",
+  "Confirm payment": "Confirmar pago",
+  "Enter a valid amount": "Ingresa un monto válido",
+  "Reference (optional)": "Referencia (opcional)",
+  "No purchases": "Sin compras",
+  "Purchases recorded for this supplier appear here.": "Las compras registradas para este proveedor aparecen aquí.",
+  "No transactions": "Sin transacciones",
+  "Purchases and payments will appear here.": "Las compras y pagos aparecerán aquí.",
+  "From date": "Fecha inicial",
+  "To date": "Fecha final"
 }

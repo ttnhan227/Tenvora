@@ -407,5 +407,21 @@
   "Receipt copied for Zalo / SMS": "Receipt copied for Zalo / SMS",
   "Copy statement": "Copy statement",
   "Statement copied for Zalo / SMS": "Statement copied for Zalo / SMS",
-  "Clear": "Clear"
+  "Clear": "Clear",
+  "Pay supplier": "Pay supplier",
+  "We owe": "We owe",
+  "Total purchased": "Total purchased",
+  "Supplier statement": "Supplier statement",
+  "Supplier account statement": "Supplier account statement",
+  "Supplier payment recorded": "Supplier payment recorded",
+  "With balance": "With balance",
+  "Confirm payment": "Confirm payment",
+  "Enter a valid amount": "Enter a valid amount",
+  "Reference (optional)": "Reference (optional)",
+  "No purchases": "No purchases",
+  "Purchases recorded for this supplier appear here.": "Purchases recorded for this supplier appear here.",
+  "No transactions": "No transactions",
+  "Purchases and payments will appear here.": "Purchases and payments will appear here.",
+  "From date": "From date",
+  "To date": "To date"
 }

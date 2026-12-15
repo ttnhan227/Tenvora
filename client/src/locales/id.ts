@@ -834,4 +834,12 @@ export const idTranslations: Record<string, string> = {
   "statement.last30Days": "30 hari terakhir",
   "statement.thisMonth": "Bulan ini",
   "statement.clearFilter": "Hapus filter",
+  "supplier.paySupplier": "Bayar pemasok",
+  "supplier.weOwe": "Utang kami",
+  "supplier.totalPayables": "Total utang pemasok",
+  "supplier.statement": "Rekening koran pemasok",
+  "supplier.withBalanceFilter": "Ada saldo utang",
+  "purchase.payFull": "Lunas",
+  "purchase.payPartial": "Bayar sebagian",
+  "purchase.payLater": "Utang",
 };

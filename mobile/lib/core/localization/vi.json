@@ -407,5 +407,21 @@
   "Receipt copied for Zalo / SMS": "Đã sao chép phiếu bán hàng để gửi Zalo",
   "Copy statement": "Sao chép sao kê",
   "Statement copied for Zalo / SMS": "Đã sao chép sao kê để gửi Zalo",
-  "Clear": "Xoá lọc"
+  "Clear": "Xoá lọc",
+  "Pay supplier": "Trả nợ NCC",
+  "We owe": "Còn nợ NCC",
+  "Total purchased": "Tổng đã nhập",
+  "Supplier statement": "Sao kê NCC",
+  "Supplier account statement": "Sao kê công nợ nhà cung cấp",
+  "Supplier payment recorded": "Đã ghi nhận thanh toán NCC",
+  "With balance": "Đang nợ",
+  "Confirm payment": "Xác nhận thanh toán",
+  "Enter a valid amount": "Nhập số tiền hợp lệ",
+  "Reference (optional)": "Mã tham chiếu (tùy chọn)",
+  "No purchases": "Chưa có phiếu nhập",
+  "Purchases recorded for this supplier appear here.": "Các phiếu nhập hàng từ nhà cung cấp này sẽ hiện ở đây.",
+  "No transactions": "Chưa có giao dịch",
+  "Purchases and payments will appear here.": "Các phiếu nhập và thanh toán sẽ hiện ở đây.",
+  "From date": "Từ ngày",
+  "To date": "Đến ngày"
 }

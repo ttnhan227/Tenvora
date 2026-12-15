@@ -43,6 +43,82 @@ public sealed partial class BusinessService
             purchases.SelectMany(p => p.Payments).OrderByDescending(p => p.PaidAt).ToList()));
     }
 
+    public async Task<ApiResult<SupplierStatementDto>> GetSupplierStatementAsync(
+        Guid tenantId, Guid supplierId, DateTime? from, DateTime? to)
+    {
+        var supplier = await db.Suppliers.AsNoTracking()
+            .Include(s => s.Purchases).ThenInclude(p => p.Payments)
+            .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Id == supplierId);
+        if (supplier == null) return ApiResult<SupplierStatementDto>.NotFound(L("error.supplier_not_found"));
+
+        var currency = await Currency(tenantId);
+        var supplierDto = MapSupplier(supplier, currency);
+
+        var fromUtc = from.HasValue ? Utc(from.Value.Date) : (DateTime?)null;
+        var toUtc = to.HasValue ? Utc(to.Value.Date.AddDays(1)) : (DateTime?)null;
+
+        var allEvents = new List<(DateTime Date, string Type, string Reference, decimal Debit, decimal Credit, string? Notes, bool IsReversed)>();
+
+        foreach (var purchase in supplier.Purchases.Where(p => p.Status == PurchaseStatuses.Posted))
+        {
+            allEvents.Add((purchase.PurchasedAt, "Purchase", purchase.PurchaseNumber, purchase.TotalAmount, 0m, purchase.Notes, false));
+            foreach (var payment in purchase.Payments)
+            {
+                allEvents.Add((payment.PaidAt, "Payment", $"{purchase.PurchaseNumber} ({payment.Method})", 0m, payment.Amount, payment.Notes, payment.IsReversed));
+                if (payment.IsReversed)
+                {
+                    allEvents.Add((payment.ReversedAt ?? payment.PaidAt, "Payment reversal", $"{purchase.PurchaseNumber} (Reversal)", payment.Amount, 0m, payment.ReversalReason ?? "Payment reversed", true));
+                }
+            }
+        }
+
+        var sorted = allEvents.OrderBy(e => e.Date).ToList();
+
+        decimal openingBalance = 0m;
+        var periodEntries = new List<SupplierStatementEntryDto>();
+        decimal currentBalance = 0m;
+        decimal totalDebits = 0m;
+        decimal totalCredits = 0m;
+
+        foreach (var ev in sorted)
+        {
+            if (fromUtc.HasValue && ev.Date < fromUtc.Value)
+            {
+                openingBalance = Money(openingBalance + ev.Debit - ev.Credit);
+                currentBalance = openingBalance;
+            }
+            else if (!toUtc.HasValue || ev.Date < toUtc.Value)
+            {
+                currentBalance = Money(currentBalance + ev.Debit - ev.Credit);
+                totalDebits = Money(totalDebits + ev.Debit);
+                totalCredits = Money(totalCredits + ev.Credit);
+                periodEntries.Add(new SupplierStatementEntryDto(
+                    ev.Date,
+                    ev.Type,
+                    ev.Reference,
+                    ev.Debit,
+                    ev.Credit,
+                    currentBalance,
+                    ev.Notes,
+                    ev.IsReversed
+                ));
+            }
+        }
+
+        var closingBalance = periodEntries.Count > 0 ? currentBalance : openingBalance;
+
+        return ApiResult<SupplierStatementDto>.Ok(new SupplierStatementDto(
+            supplierDto,
+            fromUtc,
+            toUtc,
+            openingBalance,
+            totalDebits,
+            totalCredits,
+            closingBalance,
+            periodEntries
+        ));
+    }
+
     public async Task<ApiResult<SupplierDto>> CreateSupplierAsync(Guid tenantId, CreateSupplierRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Name)) return ApiResult<SupplierDto>.Validation(L("error.supplier_name_required"), "supplier_name_required");
@@ -143,11 +219,13 @@ public sealed partial class BusinessService
         var productIds = request.Items.Where(i => i.ProductId.HasValue).Select(i => i.ProductId!.Value).Distinct().ToList();
         var products = await db.Products.Where(p => p.TenantId == tenantId && productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
         if (products.Count != productIds.Count) return ApiResult<PurchaseDto>.Validation(L("error.purchase_products_unavailable"), "purchase_products_unavailable");
+        var currency = await Currency(tenantId);
+        if (products.Values.Any(p => !string.Equals(p.Currency, currency, StringComparison.OrdinalIgnoreCase)))
+            return ApiResult<PurchaseDto>.Validation(L("error.sale_currency_mismatch"), "purchase_currency_mismatch");
         var purchasedAt = Utc(request.PurchasedAt ?? DateTime.UtcNow);
         var dayStart = purchasedAt.Date;
         var next = await db.Purchases.CountAsync(p => p.TenantId == tenantId && p.PurchasedAt >= dayStart && p.PurchasedAt < dayStart.AddDays(1)) + 1;
         var dueDate = request.DueDate ?? (supplier.PaymentTermsDays.HasValue ? purchasedAt.AddDays(supplier.PaymentTermsDays.Value) : (DateTime?)null);
-        var currency = await Currency(tenantId);
         var purchase = new Purchase { Id = Guid.NewGuid(), TenantId = tenantId, SupplierId = supplier.Id,
             PurchaseNumber = $"PUR-{purchasedAt:yyyyMMdd}-{next:D4}", Currency = currency, Status = PurchaseStatuses.Posted,
             Notes = Clean(request.Notes), InvoiceImageDataUrl = invoiceImage, IdempotencyKey = idempotencyKey, RequestHash = requestHash,

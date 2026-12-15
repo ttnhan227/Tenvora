@@ -834,4 +834,12 @@ export const esTranslations: Record<string, string> = {
   "statement.last30Days": "Últimos 30 días",
   "statement.thisMonth": "Este mes",
   "statement.clearFilter": "Limpiar filtro",
+  "supplier.paySupplier": "Pagar al proveedor",
+  "supplier.weOwe": "Debemos al proveedor",
+  "supplier.totalPayables": "Total por pagar",
+  "supplier.statement": "Estado de cuenta del proveedor",
+  "supplier.withBalanceFilter": "Con saldo pendiente",
+  "purchase.payFull": "Pagado completo",
+  "purchase.payPartial": "Pago parcial",
+  "purchase.payLater": "A crédito",
 };

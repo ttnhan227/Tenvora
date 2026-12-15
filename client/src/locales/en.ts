@@ -834,4 +834,12 @@ export const enTranslations: Record<string, string> = {
   "statement.last30Days": "Last 30 days",
   "statement.thisMonth": "This month",
   "statement.clearFilter": "Clear filter",
+  "supplier.paySupplier": "Pay supplier",
+  "supplier.weOwe": "We owe",
+  "supplier.totalPayables": "Total payables",
+  "supplier.statement": "Supplier statement",
+  "supplier.withBalanceFilter": "With balance",
+  "purchase.payFull": "Paid in full",
+  "purchase.payPartial": "Partial payment",
+  "purchase.payLater": "On credit",
 };

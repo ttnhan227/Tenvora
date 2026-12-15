@@ -407,5 +407,21 @@
   "Receipt copied for Zalo / SMS": "Beleg in die Zwischenablage kopiert",
   "Copy statement": "Kontoauszug kopieren",
   "Statement copied for Zalo / SMS": "Kontoauszug kopiert",
-  "Clear": "Zurücksetzen"
+  "Clear": "Zurücksetzen",
+  "Pay supplier": "Lieferant bezahlen",
+  "We owe": "Wir schulden",
+  "Total purchased": "Gesamt eingekauft",
+  "Supplier statement": "Lieferantenauszug",
+  "Supplier account statement": "Lieferantenkontoauszug",
+  "Supplier payment recorded": "Lieferantenzahlung verbucht",
+  "With balance": "Offener Saldo",
+  "Confirm payment": "Zahlung bestätigen",
+  "Enter a valid amount": "Gültigen Betrag eingeben",
+  "Reference (optional)": "Referenz (optional)",
+  "No purchases": "Keine Einkäufe",
+  "Purchases recorded for this supplier appear here.": "Einkäufe für diesen Lieferanten erscheinen hier.",
+  "No transactions": "Keine Transaktionen",
+  "Purchases and payments will appear here.": "Einkäufe und Zahlungen erscheinen hier.",
+  "From date": "Von Datum",
+  "To date": "Bis Datum"
 }

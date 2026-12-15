@@ -407,5 +407,21 @@
   "Receipt copied for Zalo / SMS": "Struk disalin ke papan klip",
   "Copy statement": "Salin mutasi",
   "Statement copied for Zalo / SMS": "Mutasi disalin ke papan klip",
-  "Clear": "Hapus"
+  "Clear": "Hapus",
+  "Pay supplier": "Bayar pemasok",
+  "We owe": "Utang kami",
+  "Total purchased": "Total pembelian",
+  "Supplier statement": "Rekening pemasok",
+  "Supplier account statement": "Rekening koran pemasok",
+  "Supplier payment recorded": "Pembayaran pemasok dicatat",
+  "With balance": "Ada saldo",
+  "Confirm payment": "Konfirmasi pembayaran",
+  "Enter a valid amount": "Masukkan jumlah yang valid",
+  "Reference (optional)": "Referensi (opsional)",
+  "No purchases": "Belum ada pembelian",
+  "Purchases recorded for this supplier appear here.": "Pembelian yang dicatat untuk pemasok ini akan tampil di sini.",
+  "No transactions": "Belum ada transaksi",
+  "Purchases and payments will appear here.": "Pembelian dan pembayaran akan tampil di sini.",
+  "From date": "Dari tanggal",
+  "To date": "Sampai tanggal"
 }
