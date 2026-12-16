@@ -11,6 +11,7 @@ import { SafeDeleteDialog } from "@/components/business/SafeDeleteDialog";
 import { SupplierPaymentModal } from "@/components/business/SupplierPaymentModal";
 import { Button } from "@/components/ui/button";
 import { exportToCsv } from "@/lib/csvExport";
+import { queryKeys } from "@/lib/queryKeys";
 import {
   Dialog,
   DialogContent,
@@ -109,9 +110,9 @@ export default function SuppliersPage() {
     },
     onSuccess: () => {
       setFormError(null);
-      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
-      queryClient.invalidateQueries({ queryKey: ["suppliers-paged"] });
-      queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.suppliers });
+      queryClient.invalidateQueries({ queryKey: queryKeys.suppliersPaged });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard() });
       setOpen(false);
       toast.success(editing ? (isVietnamese ? "Đã cập nhật nhà cung cấp" : "Supplier updated") : (isVietnamese ? "Đã thêm nhà cung cấp" : "Supplier added"));
       if (!editing && returnTo?.startsWith("/") && !returnTo.startsWith("//")) navigate(returnTo);
@@ -126,9 +127,9 @@ export default function SuppliersPage() {
   const remove = useMutation({
     mutationFn: (supplier: Supplier) => businessService.deleteSupplier(supplier.id),
     onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
-      queryClient.invalidateQueries({ queryKey: ["suppliers-paged"] });
-      queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.suppliers });
+      queryClient.invalidateQueries({ queryKey: queryKeys.suppliersPaged });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard() });
       setDeletingSupplier(null);
       toast.success(result.deletedPermanently
         ? isVietnamese ? "Đã xoá nhà cung cấp" : "Supplier deleted"

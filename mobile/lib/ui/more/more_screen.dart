@@ -113,7 +113,7 @@ class MoreScreen extends StatelessWidget {
       if (user.isAdmin)
         _MenuItem(
           Icons.history_outlined,
-          tr(context, 'Audit log', 'Nhật ký kiểm toán'),
+          tr(context, 'Audit log', 'Lịch sử thao tác'),
           tr(context, 'Trace business changes', 'Theo dõi thay đổi dữ liệu'),
           const AuditScreen(),
         ),

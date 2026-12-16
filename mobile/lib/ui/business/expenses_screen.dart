@@ -199,7 +199,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  e.category,
+                                  tr(context, e.category, e.category),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w800,
                                   ),

@@ -1,6 +1,6 @@
 {
   "Before using AI": "Sebelum menggunakan AI",
-  "Tenvora sends your question, conversation history and relevant business records (including customer and supplier names, balances, transactions and inventory) to Google Gemini to answer and prepare actions. Conversations are stored on Tenvora’s server. You confirm before records change. AI can make mistakes; avoid unnecessary sensitive information. Privacy policy: https://tenvora-client.onrender.com/privacy": "Tenvora mengirim pertanyaan, riwayat percakapan, dan catatan bisnis terkait (termasuk nama pelanggan dan pemasok, saldo, transaksi, serta persediaan) ke Google Gemini untuk menjawab dan menyiapkan tindakan. Percakapan disimpan di server Tenvora. Anda harus mengonfirmasi sebelum catatan diubah. AI dapat salah; hindari informasi sensitif yang tidak diperlukan. Kebijakan privasi: https://tenvora-client.onrender.com/privacy",
+  "Tenvora sends your question, conversation history and relevant business records (including customer and supplier names, balances, transactions and inventory) to Google Gemini to answer and prepare actions. Conversations are stored on Tenvora’s server. You confirm before records change. AI can make mistakes; avoid unnecessary sensitive information. Privacy policy: https://tenvora-client.onrender.com/privacy": "Tenvora mengirimkan pertanyaan, riwayat percakapan, dan catatan bisnis terkait ke Google Gemini untuk menjawab dan menyiapkan tindakan. Anda mengonfirmasi sebelum data diubah. AI dapat membuat kesalahan; hindari informasi sensitif yang tidak perlu. Kebijakan privasi: https://tenvora-client.onrender.com/privacy",
   "Not now": "Tidak sekarang",
   "Agree and continue": "Setuju dan lanjutkan",
   "Conversation history": "Riwayat percakapan",
@@ -150,7 +150,7 @@
   "Post purchase": "Catat pembelian",
   "Supplier payment": "Pembayaran pemasok",
   "Reverse payment?": "Batalkan pembayaran?",
-  "Reverse": "Batalkan",
+  "Reverse": "Balikkan",
   "Void purchase?": "Batalkan pembelian?",
   "Inventory and payments will be reversed.": "Perubahan stok dan pembayaran akan dibatalkan.",
   "Purchase detail": "Detail pembelian",
@@ -322,7 +322,7 @@
   "Opening": "Awal",
   "Transport": "Transportasi",
   "Rent": "Sewa",
-  "Utilities": "Listrik dan air",
+  "Utilities": "Utilitas",
   "Salary": "Gaji",
   "The connection timed out. Please try again.": "Koneksi habis waktu. Coba lagi.",
   "Check your internet connection and try again.": "Periksa koneksi internet dan coba lagi.",
@@ -334,7 +334,7 @@
   "OperationsManager": "Manajer operasional",
   "Using the built-in assistant. Some languages and requests have limited support.": "Menggunakan asisten bawaan. Beberapa bahasa dan permintaan memiliki dukungan terbatas.",
   "Marketing": "Pemasaran",
-  "Payroll": "Penggajian",
+  "Payroll": "Gaji",
   "Supplies": "Perlengkapan",
   "All": "Semua",
   "Saving…": "Menyimpan…",
@@ -425,5 +425,8 @@
   "From date": "Dari tanggal",
   "To date": "Sampai tanggal",
   "Purchases (accrued)": "Pembelian (tercatat)",
-  "Ask questions and prepare records with AI": "Ajukan pertanyaan dan siapkan catatan dengan AI"
+  "Ask questions and prepare records with AI": "Ajukan pertanyaan dan siapkan catatan dengan AI",
+  "Create": "Buat",
+  "Delete": "Hapus",
+  "Void": "Batalkan"
 }

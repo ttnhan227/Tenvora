@@ -65,6 +65,7 @@ import {
   Sale,
 } from "@/services/businessService";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { queryKeys } from "@/lib/queryKeys";
 import { useOptionalAuth } from "@/contexts/AuthContext";
 import { useBusinessPermissions } from "@/hooks/useBusinessPermissions";
 import { exportToCsv } from "@/lib/csvExport";
@@ -270,14 +271,14 @@ export default function SalesPage() {
     },
     onSuccess: (sale) => {
       const wasCorrection = Boolean(editingSale);
-      queryClient.invalidateQueries({ queryKey: ["sales-paged"] });
-      queryClient.invalidateQueries({ queryKey: ["sales"] });
-      queryClient.invalidateQueries({ queryKey: ["business-customers"] });
-      queryClient.invalidateQueries({ queryKey: ["business-customers-paged"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.salesPaged });
+      queryClient.invalidateQueries({ queryKey: queryKeys.sales });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customersPaged });
       queryClient.invalidateQueries({ queryKey: ["business-customer"] });
-      queryClient.invalidateQueries({ queryKey: ["products"] });
-      queryClient.invalidateQueries({ queryKey: ["products-paged"] });
-      queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.products });
+      queryClient.invalidateQueries({ queryKey: queryKeys.productsPaged });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard() });
       setCreateOpen(false);
       setEditingSale(null);
       resetForm();
@@ -353,12 +354,11 @@ export default function SalesPage() {
         method: laterMethod,
       }),
     onSuccess: (sale) => {
-      queryClient.invalidateQueries({ queryKey: ["sales-paged"] });
-      queryClient.invalidateQueries({ queryKey: ["sales"] });
-      queryClient.invalidateQueries({ queryKey: ["sales-paged"] });
-      queryClient.invalidateQueries({ queryKey: ["business-customers"] });
-      queryClient.invalidateQueries({ queryKey: ["business-customers-paged"] });
-      queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.salesPaged });
+      queryClient.invalidateQueries({ queryKey: queryKeys.sales });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customersPaged });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard() });
       setPayingSale(null);
       playCashierSound("success");
       toast.success(isVietnamese ? "Đã ghi khoản thanh toán" : "Payment recorded", { description: sale.outstandingBalance > 0 ? (isVietnamese ? `Còn lại: ${businessMoney(sale.outstandingBalance, sale.currency)}.` : `Remaining balance: ${businessMoney(sale.outstandingBalance, sale.currency)}.`) : (isVietnamese ? "Đơn bán này đã được thanh toán đủ." : "This sale is now paid in full.") });
@@ -370,27 +370,25 @@ export default function SalesPage() {
   const handleReversePayment = async (reason: string) => {
     if (!reversingPayment) return;
     await businessService.reverseSalePayment(reversingPayment.saleId, reversingPayment.paymentId, reason);
-    queryClient.invalidateQueries({ queryKey: ["sales-paged"] });
-    queryClient.invalidateQueries({ queryKey: ["sales"] });
-    queryClient.invalidateQueries({ queryKey: ["sales-paged"] });
-    queryClient.invalidateQueries({ queryKey: ["business-customers"] });
-    queryClient.invalidateQueries({ queryKey: ["business-customers-paged"] });
-    queryClient.invalidateQueries({ queryKey: ["products"] });
-    queryClient.invalidateQueries({ queryKey: ["products-paged"] });
-    queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
+    queryClient.invalidateQueries({ queryKey: queryKeys.salesPaged });
+    queryClient.invalidateQueries({ queryKey: queryKeys.sales });
+    queryClient.invalidateQueries({ queryKey: queryKeys.customers });
+    queryClient.invalidateQueries({ queryKey: queryKeys.customersPaged });
+    queryClient.invalidateQueries({ queryKey: queryKeys.products });
+    queryClient.invalidateQueries({ queryKey: queryKeys.productsPaged });
+    queryClient.invalidateQueries({ queryKey: queryKeys.dashboard() });
   };
 
   const handleVoidSale = async (options: { reversePayments: boolean; reason?: string }) => {
     if (!voidingSale) return;
     await businessService.voidSale(voidingSale.id, options);
-    queryClient.invalidateQueries({ queryKey: ["sales-paged"] });
-    queryClient.invalidateQueries({ queryKey: ["sales"] });
-    queryClient.invalidateQueries({ queryKey: ["sales-paged"] });
-    queryClient.invalidateQueries({ queryKey: ["business-customers"] });
-    queryClient.invalidateQueries({ queryKey: ["business-customers-paged"] });
-    queryClient.invalidateQueries({ queryKey: ["products"] });
-    queryClient.invalidateQueries({ queryKey: ["products-paged"] });
-    queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
+    queryClient.invalidateQueries({ queryKey: queryKeys.salesPaged });
+    queryClient.invalidateQueries({ queryKey: queryKeys.sales });
+    queryClient.invalidateQueries({ queryKey: queryKeys.customers });
+    queryClient.invalidateQueries({ queryKey: queryKeys.customersPaged });
+    queryClient.invalidateQueries({ queryKey: queryKeys.products });
+    queryClient.invalidateQueries({ queryKey: queryKeys.productsPaged });
+    queryClient.invalidateQueries({ queryKey: queryKeys.dashboard() });
   };
 
   function resetForm() {

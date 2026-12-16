@@ -109,8 +109,8 @@ export function PaymentReversalModal({
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>
               {isVietnamese
-                ? "Thao tác này mang tính ghi nhận kế toán minh bạch (append-only) và không thể xóa bỏ khỏi lịch sử kiểm toán."
-                : "This creates an append-only accounting record and cannot be expunged from the audit history."}
+                ? "Khoản thanh toán gốc vẫn được giữ lại để đối chiếu và sẽ trừ vào tổng số tiền đã thu/trả."
+                : "The original payment stays in your history for reference and will be deducted from the paid total."}
             </span>
           </div>
 

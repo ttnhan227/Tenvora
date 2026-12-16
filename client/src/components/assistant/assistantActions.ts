@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { Language } from "@/contexts/LanguageContext";
 import { getApiErrorInfo } from "@/lib/apiErrors";
+import { queryKeys } from "@/lib/queryKeys";
 import {
   aiAssistantService,
   applyActionExecutionToProposal,
@@ -13,16 +14,22 @@ import {
 import { publishAiConversationSync } from "./assistantSync";
 
 const AI_LEDGER_QUERY_KEYS = [
-  ["sales"],
-  ["sales-paged"],
-  ["products"],
-  ["products-paged"],
+  queryKeys.sales,
+  queryKeys.salesPaged,
+  queryKeys.products,
+  queryKeys.productsPaged,
+  queryKeys.productsSummary,
   ["customers"],
-  ["business-customers"],
-  ["suppliers"],
-  ["purchases"],
+  queryKeys.customers,
+  queryKeys.customersPaged,
+  queryKeys.suppliers,
+  queryKeys.suppliersPaged,
+  queryKeys.purchases,
+  queryKeys.purchasesPaged,
   ["business-expenses"],
-  ["business-dashboard"],
+  queryKeys.expenses,
+  queryKeys.expensesPaged,
+  queryKeys.dashboard(),
   ["review-queue"],
 ] as const;
 

@@ -71,8 +71,8 @@ export function VoidDocumentModal({
           </DialogTitle>
           <DialogDescription>
             {isVietnamese
-              ? "Chứng từ sẽ được chuyển sang trạng thái Đã hủy (Voided) và không thể hoàn tác."
-              : "This document will be marked as Voided and cannot be un-voided."}
+              ? "Đơn sẽ chuyển sang trạng thái Đã hủy và không thể khôi phục."
+              : "This order will be marked as Voided and cannot be restored."}
           </DialogDescription>
         </DialogHeader>
 

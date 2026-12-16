@@ -4,6 +4,7 @@ import 'package:csv/csv.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/localization/languages.dart';
 import '../../core/theme/tenvora_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/tenvora_repository.dart';
@@ -592,7 +593,7 @@ class _SettingsScreenState extends State<SettingsScreen> with ActionGuard {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.language),
                 title: Text(tr(context, 'Language', 'Ngôn ngữ')),
-                subtitle: Text(app.languageCode),
+                subtitle: Text(languageFor(app.languageCode).name),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => showLanguagePicker(context),
               ),
@@ -1007,7 +1008,7 @@ class _AuditScreenState extends State<AuditScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${a.action} ${a.entityType}',
+                            '${tr(context, a.action, a.action)} ${tr(context, a.entityType, a.entityType)}',
                             style: const TextStyle(fontWeight: FontWeight.w800),
                           ),
                           Text(
@@ -1300,8 +1301,10 @@ class _ImportScreenState extends State<ImportScreen> {
                       'Purchases',
                     ]
                     .map(
-                      (value) =>
-                          DropdownMenuItem(value: value, child: Text(value)),
+                      (value) => DropdownMenuItem(
+                        value: value,
+                        child: Text(tr(context, value, value)),
+                      ),
                     )
                     .toList(),
             onChanged:

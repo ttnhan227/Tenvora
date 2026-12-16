@@ -1,6 +1,6 @@
 {
   "Before using AI": "Vor der Nutzung von KI",
-  "Tenvora sends your question, conversation history and relevant business records (including customer and supplier names, balances, transactions and inventory) to Google Gemini to answer and prepare actions. Conversations are stored on Tenvora’s server. You confirm before records change. AI can make mistakes; avoid unnecessary sensitive information. Privacy policy: https://tenvora-client.onrender.com/privacy": "Tenvora sendet Ihre Frage, den Gesprächsverlauf und relevante Geschäftsdaten (einschließlich Kunden- und Lieferantennamen, Salden, Buchungen und Bestand) an Google Gemini, um Antworten und Aktionen vorzubereiten. Gespräche werden auf dem Tenvora-Server gespeichert. Änderungen an Datensätzen erfordern Ihre Bestätigung. KI kann Fehler machen; vermeiden Sie unnötige sensible Informationen. Datenschutzerklärung: https://tenvora-client.onrender.com/privacy",
+  "Tenvora sends your question, conversation history and relevant business records (including customer and supplier names, balances, transactions and inventory) to Google Gemini to answer and prepare actions. Conversations are stored on Tenvora’s server. You confirm before records change. AI can make mistakes; avoid unnecessary sensitive information. Privacy policy: https://tenvora-client.onrender.com/privacy": "Tenvora sendet Ihre Frage, den Gesprächsverlauf und relevante Geschäftsdaten an Google Gemini, um zu antworten und Aktionen vorzubereiten. Sie bestätigen vor jeder Änderung. KI kann Fehler machen; vermeiden Sie unnötige sensible Daten. Datenschutz: https://tenvora-client.onrender.com/privacy",
   "Not now": "Jetzt nicht",
   "Agree and continue": "Zustimmen und fortfahren",
   "Conversation history": "Gesprächsverlauf",
@@ -150,7 +150,7 @@
   "Post purchase": "Einkauf buchen",
   "Supplier payment": "Lieferantenzahlung",
   "Reverse payment?": "Zahlung stornieren?",
-  "Reverse": "Stornieren",
+  "Reverse": "Rückgängig",
   "Void purchase?": "Einkauf stornieren?",
   "Inventory and payments will be reversed.": "Bestandsbewegungen und Zahlungen werden storniert.",
   "Purchase detail": "Einkaufsdetails",
@@ -334,8 +334,8 @@
   "OperationsManager": "Betriebsleiter",
   "Using the built-in assistant. Some languages and requests have limited support.": "Der integrierte Assistent wird verwendet. Einige Sprachen und Anfragen werden nur eingeschränkt unterstützt.",
   "Marketing": "Marketing",
-  "Payroll": "Lohnkosten",
-  "Supplies": "Betriebsmittel",
+  "Payroll": "Löhne",
+  "Supplies": "Verbrauchsmaterial",
   "All": "Alle",
   "Saving…": "Wird gespeichert…",
   "You can delete some of your data without deleting your account. On the website, open Settings, then Account and Your data: erase your AI conversations, remove your name, email and device IP from the workspace activity history, or sign out your devices. Shared business records stay with your workspace.": "Sie können einige Ihrer Daten löschen, ohne Ihr Konto zu löschen. Auf der Website öffnen Sie Einstellungen, dann Konto und Ihre Daten: Löschen Sie Ihre KI-Gespräche, entfernen Sie Ihren Namen, Ihre E-Mail-Adresse und die Geräte-IP aus dem Aktivitätsverlauf des Arbeitsbereichs oder melden Sie Ihre Geräte ab. Geteilte Geschäftsdaten bleiben in Ihrem Arbeitsbereich.",
@@ -425,5 +425,8 @@
   "From date": "Von Datum",
   "To date": "Bis Datum",
   "Purchases (accrued)": "Einkäufe (angefallen)",
-  "Ask questions and prepare records with AI": "Fragen stellen und Buchungen mit KI vorbereiten"
+  "Ask questions and prepare records with AI": "Fragen stellen und Buchungen mit KI vorbereiten",
+  "Create": "Erstellen",
+  "Delete": "Löschen",
+  "Void": "Stornieren"
 }

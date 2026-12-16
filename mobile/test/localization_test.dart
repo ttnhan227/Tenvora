@@ -134,4 +134,29 @@ void main() {
       },
     );
   }
+
+  test(
+    'TEN-UX-012: Vietnamese catalog resolves AI consent, expense categories, audit labels, and excludes banned jargon',
+    () {
+      const consentKey =
+          'Tenvora sends your question, conversation history and relevant business records (including customer and supplier names, balances, transactions and inventory) to Google Gemini to answer and prepare actions. Conversations are stored on Tenvora’s server. You confirm before records change. AI can make mistakes; avoid unnecessary sensitive information. Privacy policy: https://tenvora-client.onrender.com/privacy';
+      expect(
+        translate('vi', consentKey),
+        contains('Google Gemini để trả lời và chuẩn bị thao tác'),
+      );
+      expect(translate('vi', 'Utilities'), 'Điện nước & tiện ích');
+      expect(translate('vi', 'Rent'), 'Thuê mặt bằng');
+      expect(translate('vi', 'Payroll'), 'Lương nhân viên');
+      expect(translate('vi', 'Audit log'), 'Lịch sử thao tác');
+      expect(translate('vi', 'Create'), 'Tạo mới');
+
+      final viValues = languageCatalogs['vi']!.values.join('\n');
+      expect(viValues, isNot(contains('FIFO')));
+      expect(viValues, isNot(contains('append-only')));
+      expect(viValues, isNot(contains('(Voided)')));
+      expect(viValues, isNot(contains('Mật khẩu được băm')));
+      expect(viValues, isNot(contains('Không gian làm việc')));
+      expect(viValues, isNot(contains('Nhật ký kiểm toán')));
+    },
+  );
 }

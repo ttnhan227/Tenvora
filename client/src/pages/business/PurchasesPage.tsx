@@ -54,6 +54,7 @@ import {
   Purchase,
 } from "@/services/businessService";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { queryKeys } from "@/lib/queryKeys";
 import { useBusinessPermissions } from "@/hooks/useBusinessPermissions";
 
 type Line = {
@@ -148,13 +149,13 @@ export default function PurchasesPage() {
   const currency = suppliers.data?.[0]?.currency ?? "USD";
   const refresh = () =>
     Promise.all([
-      qc.invalidateQueries({ queryKey: ["purchases-paged"] }),
-      qc.invalidateQueries({ queryKey: ["purchases"] }),
-      qc.invalidateQueries({ queryKey: ["suppliers"] }),
-      qc.invalidateQueries({ queryKey: ["suppliers-paged"] }),
-      qc.invalidateQueries({ queryKey: ["products"] }),
-      qc.invalidateQueries({ queryKey: ["products-paged"] }),
-      qc.invalidateQueries({ queryKey: ["business-dashboard"] }),
+      qc.invalidateQueries({ queryKey: queryKeys.purchasesPaged }),
+      qc.invalidateQueries({ queryKey: queryKeys.purchases }),
+      qc.invalidateQueries({ queryKey: queryKeys.suppliers }),
+      qc.invalidateQueries({ queryKey: queryKeys.suppliersPaged }),
+      qc.invalidateQueries({ queryKey: queryKeys.products }),
+      qc.invalidateQueries({ queryKey: queryKeys.productsPaged }),
+      qc.invalidateQueries({ queryKey: queryKeys.dashboard() }),
     ]);
   const create = useMutation({
     mutationFn: () => {

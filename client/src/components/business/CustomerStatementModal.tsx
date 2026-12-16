@@ -150,7 +150,7 @@ function generateCustomerStatementHtml(params: {
           <th>${escapeHtml(isVietnamese ? "Loại" : "Type")}</th>
           <th>${escapeHtml(isVietnamese ? "Chứng từ" : "Ref")}</th>
           <th>${escapeHtml(isVietnamese ? "Diễn giải" : "Description")}</th>
-          <th class="num">${escapeHtml(isVietnamese ? "Phát sinh Nợ (+)" : "Debit (+)")}</th>
+          <th class="num">${escapeHtml(isVietnamese ? "Tiền mua hàng" : "Billed")}</th>
           <th class="num">${escapeHtml(isVietnamese ? "Đã trả (-)" : "Credit (-)")}</th>
           <th class="num">${escapeHtml(isVietnamese ? "Số dư nợ" : "Balance")}</th>
         </tr>
@@ -464,7 +464,7 @@ export function CustomerStatementModal({
                       {isVietnamese ? "Nội dung diễn giải" : "Description"}
                     </th>
                     <th className="py-2.5 px-3 font-semibold text-muted-foreground text-right">
-                      {isVietnamese ? "Phát sinh Nợ (+)" : "Debit (+)"}
+                      {isVietnamese ? "Tiền mua hàng" : "Billed"}
                     </th>
                     <th className="py-2.5 px-3 font-semibold text-muted-foreground text-right">
                       {isVietnamese ? "Đã trả (-)" : "Credit (-)"}

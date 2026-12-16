@@ -26,6 +26,7 @@ import {
   apiError,
 } from "@/services/businessService";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { queryKeys } from "@/lib/queryKeys";
 
 export interface SupplierPaymentModalProps {
   open: boolean;
@@ -58,7 +59,7 @@ export function SupplierPaymentModal({
   const [notes, setNotes] = useState<string>("");
 
   const suppliersQuery = useQuery({
-    queryKey: ["suppliers"],
+    queryKey: queryKeys.suppliers,
     queryFn: () => businessService.getSuppliers(),
     enabled: open && !propSupplierId,
   });
@@ -94,16 +95,16 @@ export function SupplierPaymentModal({
       });
     },
     onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ["dashboard-attention"] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard-insights"] });
-      queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
-      queryClient.invalidateQueries({ queryKey: ["suppliers-paged"] });
-      queryClient.invalidateQueries({ queryKey: ["purchases"] });
-      queryClient.invalidateQueries({ queryKey: ["purchases-paged"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboardAttention });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboardInsights });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.suppliers });
+      queryClient.invalidateQueries({ queryKey: queryKeys.suppliersPaged });
+      queryClient.invalidateQueries({ queryKey: queryKeys.purchases });
+      queryClient.invalidateQueries({ queryKey: queryKeys.purchasesPaged });
       if (targetSupplierId) {
-        queryClient.invalidateQueries({ queryKey: ["supplier", targetSupplierId] });
-        queryClient.invalidateQueries({ queryKey: ["supplier-statement", targetSupplierId] });
+        queryClient.invalidateQueries({ queryKey: queryKeys.supplier(targetSupplierId) });
+        queryClient.invalidateQueries({ queryKey: queryKeys.supplierStatement(targetSupplierId) });
       }
 
       toast.success(t("Supplier payment recorded"), {

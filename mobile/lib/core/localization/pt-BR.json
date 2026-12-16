@@ -1,6 +1,6 @@
 {
   "Before using AI": "Antes de usar a IA",
-  "Tenvora sends your question, conversation history and relevant business records (including customer and supplier names, balances, transactions and inventory) to Google Gemini to answer and prepare actions. Conversations are stored on Tenvora’s server. You confirm before records change. AI can make mistakes; avoid unnecessary sensitive information. Privacy policy: https://tenvora-client.onrender.com/privacy": "O Tenvora envia sua pergunta, o histórico da conversa e os registros comerciais relevantes (incluindo nomes de clientes e fornecedores, saldos, transações e estoque) ao Google Gemini para responder e preparar ações. As conversas ficam armazenadas no servidor do Tenvora. Você confirma antes de alterar registros. A IA pode errar; evite informações sensíveis desnecessárias. Política de privacidade: https://tenvora-client.onrender.com/privacy",
+  "Tenvora sends your question, conversation history and relevant business records (including customer and supplier names, balances, transactions and inventory) to Google Gemini to answer and prepare actions. Conversations are stored on Tenvora’s server. You confirm before records change. AI can make mistakes; avoid unnecessary sensitive information. Privacy policy: https://tenvora-client.onrender.com/privacy": "A Tenvora envia sua pergunta, histórico de conversa e registros comerciais relevantes ao Google Gemini para responder e preparar ações. Você confirma antes de alterar registros. A IA pode errar; evite informações sensíveis desnecessárias. Política de privacidade: https://tenvora-client.onrender.com/privacy",
   "Not now": "Agora não",
   "Agree and continue": "Concordar e continuar",
   "Conversation history": "Histórico de conversas",
@@ -322,7 +322,7 @@
   "Opening": "Inicial",
   "Transport": "Transporte",
   "Rent": "Aluguel",
-  "Utilities": "Serviços públicos",
+  "Utilities": "Utilidades",
   "Salary": "Salário",
   "The connection timed out. Please try again.": "A conexão expirou. Tente novamente.",
   "Check your internet connection and try again.": "Verifique sua conexão e tente novamente.",
@@ -425,5 +425,8 @@
   "From date": "Data inicial",
   "To date": "Data final",
   "Purchases (accrued)": "Compras (lançadas)",
-  "Ask questions and prepare records with AI": "Faça perguntas e prepare registros com IA"
+  "Ask questions and prepare records with AI": "Faça perguntas e prepare registros com IA",
+  "Create": "Criar",
+  "Delete": "Excluir",
+  "Void": "Estornar"
 }
