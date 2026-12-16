@@ -103,7 +103,7 @@ void main() {
       expect(find.text('Đã lấy từ bước đăng ký'), findsOneWidget);
       expect(find.text('Hải Sản Cô Ba · VND'), findsOneWidget);
 
-      final submitBtn = find.text('Mở không gian làm việc');
+      final submitBtn = find.text('Mở cửa hàng của tôi');
       await tester.ensureVisible(submitBtn);
       await tester.tap(submitBtn);
       await tester.pumpAndSettle();

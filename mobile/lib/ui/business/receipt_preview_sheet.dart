@@ -51,7 +51,8 @@ String buildReceiptShareText({
           ? (isVietnamese ? 'Đã hủy' : 'Voided')
           : switch (sale.paymentStatus) {
             'Paid' => isVietnamese ? 'Đã thanh toán' : 'Paid',
-            'Partially paid' => isVietnamese ? 'Trả một phần' : 'Partially paid',
+            'Partially paid' =>
+              isVietnamese ? 'Trả một phần' : 'Partially paid',
             'Unpaid' => isVietnamese ? 'Chưa thanh toán' : 'Unpaid',
             _ => sale.paymentStatus,
           };

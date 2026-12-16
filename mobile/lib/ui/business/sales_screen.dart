@@ -67,9 +67,8 @@ class _SalesScreenState extends State<SalesScreen> {
           context,
           MaterialPageRoute(
             builder:
-                (_) => SaleFormScreen(
-                  onSaleSaved: (sale) => createdSale = sale,
-                ),
+                (_) =>
+                    SaleFormScreen(onSaleSaved: (sale) => createdSale = sale),
           ),
         ) ==
         true) {
@@ -1489,11 +1488,7 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with ActionGuard {
                   onPressed: () => showReceiptPreviewSheet(context, sale: s),
                   icon: const Icon(Icons.receipt_long_outlined),
                   label: Text(
-                    tr(
-                      context,
-                      'Receipt & Share',
-                      'Xem & gửi phiếu bán hàng',
-                    ),
+                    tr(context, 'Receipt & Share', 'Xem & gửi phiếu bán hàng'),
                   ),
                 ),
                 if (s.status != 'Voided' &&

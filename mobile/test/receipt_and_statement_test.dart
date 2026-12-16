@@ -198,6 +198,11 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('Chị Lan'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Thu nợ'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Thu nợ'), findsOneWidget);
       expect(find.text('Sao chép sao kê'), findsOneWidget);
     },

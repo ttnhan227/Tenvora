@@ -150,7 +150,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('PUR-20261205-0001'), findsOneWidget);
-      expect(find.text('Đã trả'), findsOneWidget);
+      expect(find.text('Đã thanh toán'), findsOneWidget);
       expect(find.text('Còn nợ NCC'), findsOneWidget);
     },
   );

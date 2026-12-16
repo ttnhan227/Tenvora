@@ -1163,10 +1163,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
     }
   }
 
-  Future<void> _showReminderDialog(
-    Customer customer,
-    List<Sale> sales,
-  ) async {
+  Future<void> _showReminderDialog(Customer customer, List<Sale> sales) async {
     final app = AppScope.of(context);
     final message = buildDebtReminderShareText(
       customer: customer,

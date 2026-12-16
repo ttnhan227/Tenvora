@@ -140,6 +140,8 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -150));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Sửa đơn'));
       await tester.pumpAndSettle();
 

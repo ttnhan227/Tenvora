@@ -40,11 +40,7 @@ Future<bool?> _showSupplierEditorSheet(BuildContext context, [Supplier? s]) {
                       children: [
                         Text(
                           s == null
-                              ? tr(
-                                context,
-                                'New supplier',
-                                'Nhà cung cấp mới',
-                              )
+                              ? tr(context, 'New supplier', 'Nhà cung cấp mới')
                               : tr(
                                 context,
                                 'Edit supplier',
@@ -132,9 +128,8 @@ Future<bool?> _showSupplierEditorSheet(BuildContext context, [Supplier? s]) {
                                           context,
                                         ).repository.createSupplier(input);
                                       } else {
-                                        await AppScope.of(
-                                          context,
-                                        ).repository.updateSupplier(s.id, input);
+                                        await AppScope.of(context).repository
+                                            .updateSupplier(s.id, input);
                                       }
                                       if (c.mounted) Navigator.pop(c, true);
                                     } catch (e) {
@@ -224,7 +219,7 @@ Future<bool> _showSupplierPaymentSheet(
   Supplier supplier,
 ) async {
   final amount = TextEditingController(
-    text: formatCurrencyInput(supplier.outstandingBalance, supplier.currency),
+    text: editableMoneyText(supplier.outstandingBalance, supplier.currency),
   );
   final reference = TextEditingController();
   final notes = TextEditingController();
@@ -316,9 +311,9 @@ Future<bool> _showSupplierPaymentSheet(
                             busy
                                 ? null
                                 : () async {
-                                  final parsed = parseCurrencyInput(
+                                  final parsed = numberOf(
                                     amount.text,
-                                    supplier.currency,
+                                    currency: supplier.currency,
                                   );
                                   if (parsed <= 0) {
                                     showMessage(
@@ -334,19 +329,15 @@ Future<bool> _showSupplierPaymentSheet(
                                   }
                                   setLocal(() => busy = true);
                                   try {
-                                    await AppScope.of(
-                                      context,
-                                    ).repository.recordSupplierPayment(
-                                      supplier.id,
-                                      {
-                                        'amount': parsed,
-                                        'method': method,
-                                        if (reference.text.trim().isNotEmpty)
-                                          'reference': reference.text.trim(),
-                                        if (notes.text.trim().isNotEmpty)
-                                          'notes': notes.text.trim(),
-                                      },
-                                    );
+                                    await AppScope.of(context).repository
+                                        .recordSupplierPayment(supplier.id, {
+                                          'amount': parsed,
+                                          'method': method,
+                                          if (reference.text.trim().isNotEmpty)
+                                            'reference': reference.text.trim(),
+                                          if (notes.text.trim().isNotEmpty)
+                                            'notes': notes.text.trim(),
+                                        });
                                     if (c.mounted) Navigator.pop(c, true);
                                   } catch (e) {
                                     if (c.mounted) {
@@ -465,9 +456,9 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              FilterChip(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final balanceChip = FilterChip(
                 selected: _onlyWithBalance,
                 label: Text(tr(context, 'With balance', 'Đang nợ')),
                 onSelected: (selected) {
@@ -475,31 +466,49 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                   _page = 1;
                   _reload();
                 },
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: DropdownButtonFormField<String>(
-                  initialValue: _status,
-                  decoration: InputDecoration(
-                    labelText: tr(context, 'Status', 'Trạng thái'),
-                  ),
-                  items:
-                      ['Active', 'Archived', 'All']
-                          .map(
-                            (value) => DropdownMenuItem(
-                              value: value,
-                              child: Text(tr(context, value, value)),
-                            ),
-                          )
-                          .toList(),
-                  onChanged: (value) {
-                    _status = value!;
-                    _page = 1;
-                    _reload();
-                  },
+              );
+              final statusDropdown = DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _status,
+                decoration: InputDecoration(
+                  labelText: tr(context, 'Status', 'Trạng thái'),
                 ),
-              ),
-            ],
+                items:
+                    ['Active', 'Archived', 'All']
+                        .map(
+                          (value) => DropdownMenuItem(
+                            value: value,
+                            child: Text(tr(context, value, value)),
+                          ),
+                        )
+                        .toList(),
+                onChanged: (value) {
+                  _status = value!;
+                  _page = 1;
+                  _reload();
+                },
+              );
+              if (constraints.maxWidth < 360) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: balanceChip,
+                    ),
+                    const SizedBox(height: 8),
+                    statusDropdown,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  balanceChip,
+                  const SizedBox(width: 10),
+                  Expanded(child: statusDropdown),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 12),
           Expanded(
@@ -677,8 +686,9 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
             future: _future,
             builder: (context, snapshot) {
               if (!snapshot.hasData) return const SizedBox.shrink();
+              final raw = snapshot.data!['supplier'] ?? snapshot.data;
               final s = Supplier.fromJson(
-                jsonMap(snapshot.data!['supplier'] ?? snapshot.data),
+                Map<String, dynamic>.from(raw as Map),
               );
               return IconButton(
                 tooltip: tr(context, 'Edit supplier', 'Sửa nhà cung cấp'),
@@ -703,13 +713,17 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
             return ErrorState(error: snapshot.error!, onRetry: _reload);
           }
           final data = snapshot.data!;
+          final rawSupplier = data['supplier'] ?? data;
           final supplier = Supplier.fromJson(
-            jsonMap(data['supplier'] ?? data),
+            Map<String, dynamic>.from(rawSupplier as Map),
           );
           final purchases =
               (data['purchases'] as List? ?? const [])
                   .whereType<Map>()
-                  .map((item) => Purchase.fromJson(Map<String, dynamic>.from(item)))
+                  .map(
+                    (item) =>
+                        Purchase.fromJson(Map<String, dynamic>.from(item)),
+                  )
                   .toList();
           final canManage = AppScope.of(context).user?.canManage ?? false;
 
@@ -759,7 +773,11 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  tr(context, 'Total purchased', 'Tổng đã nhập'),
+                                  tr(
+                                    context,
+                                    'Total purchased',
+                                    'Tổng đã nhập',
+                                  ),
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                                 Text(
@@ -810,7 +828,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                             context,
                             supplier,
                           );
-                          if (ok && mounted) {
+                          if (ok && context.mounted) {
                             showMessage(
                               context,
                               tr(
@@ -819,7 +837,7 @@ class _SupplierDetailScreenState extends State<SupplierDetailScreen> {
                                 'Đã ghi nhận thanh toán NCC',
                               ),
                             );
-                            _reload();
+                            if (mounted) _reload();
                           }
                         },
                         icon: const Icon(Icons.payments_outlined),
@@ -968,11 +986,9 @@ class _SupplierStatementScreenState extends State<SupplierStatementScreen> {
   }
 
   void _load() {
-    _future = AppScope.of(context).repository.supplierStatement(
-      widget.supplier.id,
-      from: _from,
-      to: _to,
-    );
+    _future = AppScope.of(
+      context,
+    ).repository.supplierStatement(widget.supplier.id, from: _from, to: _to);
   }
 
   void _reload() => setState(_load);
@@ -1155,11 +1171,7 @@ class _SupplierStatementScreenState extends State<SupplierStatementScreen> {
                 if (entries.isEmpty)
                   EmptyState(
                     icon: Icons.receipt_long_outlined,
-                    title: tr(
-                      context,
-                      'No transactions',
-                      'Chưa có giao dịch',
-                    ),
+                    title: tr(context, 'No transactions', 'Chưa có giao dịch'),
                     message: tr(
                       context,
                       'Purchases and payments will appear here.',
@@ -1220,10 +1232,10 @@ class _SupplierStatementScreenState extends State<SupplierStatementScreen> {
                     );
                   }),
               ],
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

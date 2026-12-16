@@ -60,6 +60,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     _reload();
     await _future;
   }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(tr(context, 'Reports', 'Báo cáo'))),
@@ -85,159 +86,160 @@ class _ReportsScreenState extends State<ReportsScreen> {
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: PageIntro(
-                      title: tr(
-                        context,
-                        'Business report',
-                        'Báo cáo kinh doanh',
-                      ),
-                      subtitle: tr(
-                        context,
-                        'A compact financial pulse',
-                        'Tổng quan tài chính nhanh',
+                Row(
+                  children: [
+                    Expanded(
+                      child: PageIntro(
+                        title: tr(
+                          context,
+                          'Business report',
+                          'Báo cáo kinh doanh',
+                        ),
+                        subtitle: tr(
+                          context,
+                          'A compact financial pulse',
+                          'Tổng quan tài chính nhanh',
+                        ),
                       ),
                     ),
-                  ),
-                  DropdownButton<String>(
-                    value: _period,
-                    items: [
-                      DropdownMenuItem(
-                        value: 'week',
-                        child: Text(tr(context, 'Week', 'Tuần')),
+                    DropdownButton<String>(
+                      value: _period,
+                      items: [
+                        DropdownMenuItem(
+                          value: 'week',
+                          child: Text(tr(context, 'Week', 'Tuần')),
+                        ),
+                        DropdownMenuItem(
+                          value: 'month',
+                          child: Text(tr(context, 'Month', 'Tháng')),
+                        ),
+                        DropdownMenuItem(
+                          value: 'year',
+                          child: Text(tr(context, 'Year', 'Năm')),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        _period = v!;
+                        _reload();
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 1.3,
+                  children: [
+                    MetricCard(
+                      label: tr(context, 'Revenue', 'Doanh thu'),
+                      value: money(d.periodSales, d.currency),
+                      icon: Icons.trending_up,
+                    ),
+                    MetricCard(
+                      label: tr(context, 'Gross profit', 'Lợi nhuận gộp'),
+                      value: money(d.periodSales - d.periodCogs, d.currency),
+                      icon: Icons.show_chart,
+                    ),
+                    MetricCard(
+                      label: tr(
+                        context,
+                        'Operating expense',
+                        'Chi phí hoạt động',
                       ),
-                      DropdownMenuItem(
-                        value: 'month',
-                        child: Text(tr(context, 'Month', 'Tháng')),
+                      value: money(d.periodExpenses, d.currency),
+                      icon: Icons.payments_outlined,
+                      accent: TenvoraColors.amber,
+                    ),
+                    MetricCard(
+                      label: tr(context, 'Net profit', 'Lợi nhuận ròng'),
+                      value: money(d.periodNetProfit, d.currency),
+                      icon: Icons.insights,
+                      accent:
+                          d.periodNetProfit < 0 ? TenvoraColors.danger : null,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  tr(context, 'Performance', 'Hiệu quả'),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 10),
+                PaperCard(
+                  child: Column(
+                    children: [
+                      _Bar(
+                        tr(context, 'Sales', 'Doanh thu'),
+                        d.periodSales,
+                        max,
+                        Theme.of(context).colorScheme.primary,
+                        d.currency,
                       ),
-                      DropdownMenuItem(
-                        value: 'year',
-                        child: Text(tr(context, 'Year', 'Năm')),
+                      _Bar(
+                        tr(context, 'Cost of goods', 'Giá vốn'),
+                        d.periodCogs,
+                        max,
+                        TenvoraColors.amber,
+                        d.currency,
+                      ),
+                      _Bar(
+                        tr(context, 'Expenses', 'Chi phí'),
+                        d.periodExpenses,
+                        max,
+                        TenvoraColors.danger,
+                        d.currency,
                       ),
                     ],
-                    onChanged: (v) {
-                      _period = v!;
-                      _reload();
-                    },
                   ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 1.3,
-                children: [
-                  MetricCard(
-                    label: tr(context, 'Revenue', 'Doanh thu'),
-                    value: money(d.periodSales, d.currency),
-                    icon: Icons.trending_up,
-                  ),
-                  MetricCard(
-                    label: tr(context, 'Gross profit', 'Lợi nhuận gộp'),
-                    value: money(d.periodSales - d.periodCogs, d.currency),
-                    icon: Icons.show_chart,
-                  ),
-                  MetricCard(
-                    label: tr(
-                      context,
-                      'Operating expense',
-                      'Chi phí hoạt động',
-                    ),
-                    value: money(d.periodExpenses, d.currency),
-                    icon: Icons.payments_outlined,
-                    accent: TenvoraColors.amber,
-                  ),
-                  MetricCard(
-                    label: tr(context, 'Net profit', 'Lợi nhuận ròng'),
-                    value: money(d.periodNetProfit, d.currency),
-                    icon: Icons.insights,
-                    accent: d.periodNetProfit < 0 ? TenvoraColors.danger : null,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 22),
-              Text(
-                tr(context, 'Performance', 'Hiệu quả'),
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 10),
-              PaperCard(
-                child: Column(
-                  children: [
-                    _Bar(
-                      tr(context, 'Sales', 'Doanh thu'),
-                      d.periodSales,
-                      max,
-                      Theme.of(context).colorScheme.primary,
-                      d.currency,
-                    ),
-                    _Bar(
-                      tr(context, 'Cost of goods', 'Giá vốn'),
-                      d.periodCogs,
-                      max,
-                      TenvoraColors.amber,
-                      d.currency,
-                    ),
-                    _Bar(
-                      tr(context, 'Expenses', 'Chi phí'),
-                      d.periodExpenses,
-                      max,
-                      TenvoraColors.danger,
-                      d.currency,
-                    ),
-                  ],
                 ),
-              ),
-              const SizedBox(height: 16),
-              PaperCard(
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            tr(
-                              context,
-                              'Customer receivables',
-                              'Phải thu khách hàng',
+                const SizedBox(height: 16),
+                PaperCard(
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              tr(
+                                context,
+                                'Customer receivables',
+                                'Phải thu khách hàng',
+                              ),
                             ),
                           ),
-                        ),
-                        Text(
-                          money(d.outstandingCustomers, d.currency),
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ],
-                    ),
-                    const Divider(),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            tr(
-                              context,
-                              'Supplier payables',
-                              'Phải trả nhà cung cấp',
+                          Text(
+                            money(d.outstandingCustomers, d.currency),
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ],
+                      ),
+                      const Divider(),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              tr(
+                                context,
+                                'Supplier payables',
+                                'Phải trả nhà cung cấp',
+                              ),
                             ),
                           ),
-                        ),
-                        Text(
-                          money(d.outstandingSuppliers, d.currency),
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ],
-                    ),
-                  ],
+                          Text(
+                            money(d.outstandingSuppliers, d.currency),
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           );
         },
       ),

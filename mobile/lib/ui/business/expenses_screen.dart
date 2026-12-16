@@ -64,6 +64,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     _reload();
     await _future;
   }
+
   Future<void> _edit([Expense? e]) async {
     if (await showModalBottomSheet<bool>(
           context: context,
@@ -151,90 +152,91 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                   child: ListView.separated(
                     physics: const AlwaysScrollableScrollPhysics(),
                     itemCount: items.length + (result.totalPages > 1 ? 1 : 0),
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (_, i) {
-                    if (i == items.length) {
-                      return CompactPager(
-                        page: result.page,
-                        totalPages: result.totalPages,
-                        onChanged: (value) {
-                          _page = value;
-                          _reload();
-                        },
-                      );
-                    }
-                    final e = items[i];
-                    return PaperCard(
-                      onTap:
-                          AppScope.of(context).user!.canManage
-                              ? () => _edit(e)
-                              : e.receiptImageDataUrl == null
-                              ? null
-                              : () => showModalBottomSheet<void>(
-                                context: context,
-                                useSafeArea: true,
-                                builder:
-                                    (_) => Padding(
-                                      padding: const EdgeInsets.all(20),
-                                      child: ReceiptPhoto(
-                                        value: e.receiptImageDataUrl,
-                                        languageCode:
-                                            AppScope.of(context).languageCode,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      if (i == items.length) {
+                        return CompactPager(
+                          page: result.page,
+                          totalPages: result.totalPages,
+                          onChanged: (value) {
+                            _page = value;
+                            _reload();
+                          },
+                        );
+                      }
+                      final e = items[i];
+                      return PaperCard(
+                        onTap:
+                            AppScope.of(context).user!.canManage
+                                ? () => _edit(e)
+                                : e.receiptImageDataUrl == null
+                                ? null
+                                : () => showModalBottomSheet<void>(
+                                  context: context,
+                                  useSafeArea: true,
+                                  builder:
+                                      (_) => Padding(
+                                        padding: const EdgeInsets.all(20),
+                                        child: ReceiptPhoto(
+                                          value: e.receiptImageDataUrl,
+                                          languageCode:
+                                              AppScope.of(context).languageCode,
+                                        ),
                                       ),
-                                    ),
+                                ),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              child: Icon(
+                                e.receiptImageDataUrl == null
+                                    ? Icons.receipt_outlined
+                                    : Icons.image_outlined,
+                                size: 20,
                               ),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            child: Icon(
-                              e.receiptImageDataUrl == null
-                                  ? Icons.receipt_outlined
-                                  : Icons.image_outlined,
-                              size: 20,
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    tr(context, e.category, e.category),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    e.description?.isNotEmpty == true
+                                        ? e.description!
+                                        : compactDate(e.expenseDate),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Text(
-                                  tr(context, e.category, e.category),
+                                  money(e.amount, e.currency),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
                                 Text(
-                                  e.description?.isNotEmpty == true
-                                      ? e.description!
-                                      : compactDate(e.expenseDate),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                  compactDate(e.expenseDate),
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ],
                             ),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                money(e.amount, e.currency),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              Text(
-                                compactDate(e.expenseDate),
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                 );
               },
             ),

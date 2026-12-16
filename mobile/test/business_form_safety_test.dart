@@ -47,6 +47,22 @@ class FormRepository extends TenvoraRepository {
   }) async =>
       PagedResult(items: [product], totalCount: 1, page: 1, totalPages: 1);
   @override
+  Future<Json> supplierDetail(String id) async => {
+    'supplier': {
+      'id': supplier.id,
+      'name': supplier.name,
+      'address': supplier.address,
+      'notes': supplier.notes,
+      'status': supplier.status,
+      'currency': supplier.currency,
+      'totalPurchases': 0,
+      'totalPaid': 0,
+      'outstandingBalance': 0,
+      'purchaseCount': 0,
+    },
+    'purchases': const [],
+  };
+  @override
   Future<Supplier> updateSupplier(String id, Json input) {
     writes++;
     submitted = input;
@@ -101,6 +117,10 @@ void main() {
           find.text(isSupplier ? 'Fixture supplier' : 'Fixture product'),
         );
         await tester.pumpAndSettle();
+        if (isSupplier) {
+          await tester.tap(find.byIcon(Icons.edit_outlined));
+          await tester.pumpAndSettle();
+        }
         final save = find.text(isSupplier ? 'Save supplier' : 'Save product');
         await tester.ensureVisible(save);
         await tester.tap(save);
