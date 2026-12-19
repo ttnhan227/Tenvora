@@ -821,7 +821,8 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
     private static DateTime NextUpdatedAt(DateTime current)
     {
         var now = DateTime.UtcNow;
-        return now > current ? now : current.AddMilliseconds(10);
+        var minNext = Utc(current).AddMilliseconds(10);
+        return now >= minNext ? now : minNext;
     }
 
     private static DateTime Utc(DateTime value) => value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
