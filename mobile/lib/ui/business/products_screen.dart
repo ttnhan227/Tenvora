@@ -443,6 +443,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     body: PagePadding(
       child: Column(
         children: [
+          OfflineCacheBanner(onRetry: _reload),
           TextField(
             controller: _search,
             onSubmitted: (_) => _search.searchNow(),

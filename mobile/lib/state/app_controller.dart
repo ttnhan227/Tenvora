@@ -34,6 +34,7 @@ class AppController extends ChangeNotifier {
   _googleAuthenticationSubscription;
 
   bool get isAuthenticated => user != null;
+  bool get isOfflineCache => repository.isOfflineCache.value;
 
   Future<void> initialize() async {
     initializing = true;
@@ -75,9 +76,11 @@ class AppController extends ChangeNotifier {
       if (sessionStore.accessToken != null) {
         try {
           user = await repository.profile();
+          repository.setCacheTenant(user?.tenantId);
         } on ApiFailure catch (error) {
           if (error.statusCode == 401 || error.statusCode == 403) {
             await sessionStore.clear();
+            await repository.clearReadCache();
           } else {
             lastError = error.message;
             startupFailed = true;
@@ -104,6 +107,7 @@ class AppController extends ChangeNotifier {
         refresh: session.refreshToken,
       );
       user = session.user;
+      repository.setCacheTenant(user?.tenantId);
       return true;
     } catch (error) {
       lastError = readableError(error);
@@ -135,6 +139,7 @@ class AppController extends ChangeNotifier {
         refresh: session.refreshToken,
       );
       user = session.user;
+      repository.setCacheTenant(user?.tenantId);
       return true;
     } catch (error) {
       lastError = readableError(error);
@@ -203,6 +208,7 @@ class AppController extends ChangeNotifier {
         refresh: session.refreshToken,
       );
       user = session.user;
+      repository.setCacheTenant(user?.tenantId);
       return true;
     } catch (error) {
       lastError = readableError(error);
@@ -215,17 +221,21 @@ class AppController extends ChangeNotifier {
 
   Future<void> refreshProfile() async {
     user = await repository.profile();
+    repository.setCacheTenant(user?.tenantId);
     notifyListeners();
   }
 
   Future<void> updateProfile(UserProfile profile) async {
     user = profile;
+    repository.setCacheTenant(user?.tenantId);
     notifyListeners();
   }
 
   Future<void> logout() async {
     final refresh = sessionStore.refreshToken;
     await sessionStore.clear();
+    await repository.clearReadCache();
+    repository.setCacheTenant(null);
     startupFailed = false;
     lastError = null;
     user = null;
@@ -241,6 +251,8 @@ class AppController extends ChangeNotifier {
     await repository.deleteAccount(email);
     try {
       await sessionStore.clear();
+      await repository.clearReadCache();
+      repository.setCacheTenant(null);
     } finally {
       // The server has erased the account even if the device vault is unavailable.
       user = null;

@@ -116,6 +116,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          OfflineCacheBanner(onRetry: _reload),
           TextField(
             controller: _search,
             textInputAction: TextInputAction.search,

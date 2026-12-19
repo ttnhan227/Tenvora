@@ -522,6 +522,9 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Report summary copied": "Berichtszusammenfassung kopiert",
     "CSV report copied": "CSV-Bericht kopiert",
     "Tenvora Store": "Tenvora-Geschäft",
+    "Offline — showing last saved data":
+        "Offline — letzte gespeicherte Daten werden angezeigt",
+    "Retry": "Erneut versuchen",
   },
   "en": {
     "Before using AI": "Before using AI",
@@ -1039,6 +1042,8 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Report summary copied": "Report summary copied",
     "CSV report copied": "CSV report copied",
     "Tenvora Store": "Tenvora Store",
+    "Offline — showing last saved data": "Offline — showing last saved data",
+    "Retry": "Retry",
   },
   "es": {
     "Before using AI": "Antes de usar la IA",
@@ -1558,6 +1563,9 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Report summary copied": "Resumen del informe copiado",
     "CSV report copied": "Informe CSV copiado",
     "Tenvora Store": "Tienda Tenvora",
+    "Offline — showing last saved data":
+        "Sin conexión — mostrando últimos datos guardados",
+    "Retry": "Reintentar",
   },
   "fr": {
     "Before using AI": "Avant d’utiliser l’IA",
@@ -2081,6 +2089,9 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Report summary copied": "Résumé du rapport copié",
     "CSV report copied": "Rapport CSV copié",
     "Tenvora Store": "Boutique Tenvora",
+    "Offline — showing last saved data":
+        "Hors ligne — affichage des dernières données enregistrées",
+    "Retry": "Réessayer",
   },
   "id": {
     "Before using AI": "Sebelum menggunakan AI",
@@ -2599,6 +2610,9 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Report summary copied": "Ringkasan laporan disalin",
     "CSV report copied": "Laporan CSV disalin",
     "Tenvora Store": "Toko Tenvora",
+    "Offline — showing last saved data":
+        "Luring — menampilkan data terakhir yang tersimpan",
+    "Retry": "Coba lagi",
   },
   "pt-BR": {
     "Before using AI": "Antes de usar a IA",
@@ -3118,6 +3132,9 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Report summary copied": "Resumo do relatório copiado",
     "CSV report copied": "Relatório CSV copiado",
     "Tenvora Store": "Loja Tenvora",
+    "Offline — showing last saved data":
+        "Offline — exibindo os últimos dados salvos",
+    "Retry": "Tentar novamente",
   },
   "vi": {
     "Before using AI": "Trước khi dùng AI",
@@ -3632,5 +3649,8 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Report summary copied": "Đã sao chép tóm tắt báo cáo",
     "CSV report copied": "Đã sao chép báo cáo CSV",
     "Tenvora Store": "Cửa hàng Tenvora",
+    "Offline — showing last saved data":
+        "Đang ngoại tuyến — hiển thị dữ liệu gần nhất",
+    "Retry": "Thử lại",
   },
 };

@@ -28,6 +28,7 @@ export interface BusinessCustomer {
   salesCount: number;
   createdAt: string;
   isWalkIn?: boolean;
+  updatedAt?: string;
 }
 
 export interface Product {
@@ -46,6 +47,7 @@ export interface Product {
   notes?: string;
   imageDataUrl?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface RecordDeletionResult {
@@ -366,6 +368,7 @@ export interface CustomerInput {
   notes?: string;
   status?: "Active" | "Archived";
   isWalkIn?: boolean;
+  expectedUpdatedAtUtc?: string;
 }
 
 export interface ProductInput {
@@ -382,6 +385,7 @@ export interface ProductInput {
   imageDataUrl?: string;
   removeImage?: boolean;
   isActive?: boolean;
+  expectedUpdatedAtUtc?: string;
 }
 
 export interface SaleInput {
@@ -675,7 +679,7 @@ export const businessService = {
     return response.data.data;
   },
 
-  async updateSupplier(id: string, input: { name: string; phone?: string; email?: string; address?: string; notes?: string; status?: string; paymentTermsDays?: number }): Promise<Supplier> {
+  async updateSupplier(id: string, input: { name: string; phone?: string; email?: string; address?: string; notes?: string; status?: string; paymentTermsDays?: number; expectedUpdatedAtUtc?: string }): Promise<Supplier> {
     const response = await apiClient.put(`/suppliers/${id}`, { ...input, status: input.status ?? "Active" });
     return response.data.data;
   },

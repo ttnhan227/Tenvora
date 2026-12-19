@@ -24,11 +24,7 @@ public sealed partial class BusinessService
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(c => c.Status == status);
 
         var currency = await Currency(tenantId);
-        var customers = await query.Include(c => c.Sales).ThenInclude(s => s.Payments)
-            .OrderBy(c => c.Name)
-            .ToListAsync();
-
-        IEnumerable<BusinessCustomerDto> filtered = customers.Select(c => MapCustomer(c, currency));
+        IEnumerable<BusinessCustomerDto> filtered = await ProjectCustomersAsync(tenantId, query, currency);
         if (hasBalance == true) filtered = filtered.Where(c => c.OutstandingBalance > 0);
         else if (hasBalance == false) filtered = filtered.Where(c => c.OutstandingBalance <= 0);
         if (string.Equals(sort, "balance_desc", StringComparison.OrdinalIgnoreCase))
@@ -239,11 +235,7 @@ public sealed partial class BusinessService
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(s => s.Status == status);
 
         var currency = await Currency(tenantId);
-        var suppliers = await query.Include(s => s.Purchases).ThenInclude(p => p.Payments)
-            .OrderBy(s => s.Name)
-            .ToListAsync();
-
-        IEnumerable<SupplierDto> filtered = suppliers.Select(s => MapSupplier(s, currency));
+        IEnumerable<SupplierDto> filtered = await ProjectSuppliersAsync(tenantId, query, currency);
         if (hasBalance == true) filtered = filtered.Where(s => s.OutstandingBalance > 0);
         else if (hasBalance == false) filtered = filtered.Where(s => s.OutstandingBalance <= 0);
         if (string.Equals(sort, "balance_desc", StringComparison.OrdinalIgnoreCase))

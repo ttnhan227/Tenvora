@@ -17,7 +17,8 @@ public record BusinessCustomerDto(
     decimal OutstandingBalance,
     int SalesCount,
     DateTime CreatedAt,
-    bool IsWalkIn = false
+    bool IsWalkIn = false,
+    DateTime? UpdatedAt = null
 );
 
 public record BusinessCustomerDetailDto(
@@ -41,7 +42,8 @@ public record UpdateBusinessCustomerRequest(
     [OptionalEmailAddress, MaxLength(200)] string? Email,
     [MaxLength(300)] string? Address,
     [MaxLength(1000)] string? Notes,
-    [RegularExpression("Active|Archived")] string Status = "Active"
+    [RegularExpression("Active|Archived")] string Status = "Active",
+    DateTime? ExpectedUpdatedAtUtc = null
 );
 
 public record ProductDto(
@@ -59,7 +61,8 @@ public record ProductDto(
     DateTime CreatedAt,
     bool TrackInventory = false,
     string? ImageDataUrl = null,
-    string? Category = null
+    string? Category = null,
+    DateTime? UpdatedAt = null
 );
 
 public record RecordDeletionResultDto(
@@ -96,7 +99,8 @@ public record UpdateProductRequest(
     bool? TrackInventory = null,
     string? ImageDataUrl = null,
     bool RemoveImage = false,
-    [MaxLength(80)] string? Category = null
+    [MaxLength(80)] string? Category = null,
+    DateTime? ExpectedUpdatedAtUtc = null
 );
 
 public record CreateSaleItemRequest(Guid ProductId, decimal Quantity, decimal? UnitPrice = null);
@@ -280,7 +284,7 @@ public record SaleSummaryDto(
 
 public record SupplierDto(Guid Id, string Name, string? Phone, string? Email, string? Address, string? Notes,
     string Status, string Currency, decimal TotalPurchases, decimal TotalPaid, decimal OutstandingBalance,
-    int PurchaseCount, DateTime CreatedAt, int? PaymentTermsDays = null);
+    int PurchaseCount, DateTime CreatedAt, int? PaymentTermsDays = null, DateTime? UpdatedAt = null);
 
 public record SupplierDetailDto(SupplierDto Supplier, List<PurchaseDto> Purchases, List<PurchasePaymentDto> Payments);
 
@@ -290,7 +294,7 @@ public record CreateSupplierRequest([Required, MaxLength(200)] string Name, [Max
 
 public record UpdateSupplierRequest([Required, MaxLength(200)] string Name, [MaxLength(50)] string? Phone = null,
     [OptionalEmailAddress, MaxLength(200)] string? Email = null, [MaxLength(300)] string? Address = null, [MaxLength(1000)] string? Notes = null,
-    [RegularExpression("Active|Archived")] string Status = "Active", int? PaymentTermsDays = null);
+    [RegularExpression("Active|Archived")] string Status = "Active", int? PaymentTermsDays = null, DateTime? ExpectedUpdatedAtUtc = null);
 
 public record CreatePurchaseItemRequest([MaxLength(200)] string Description, [MaxLength(40)] string Unit,
     decimal Quantity, decimal UnitCost, Guid? ProductId = null);

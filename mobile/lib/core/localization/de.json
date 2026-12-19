@@ -460,5 +460,7 @@
   "Copy CSV": "CSV kopieren",
   "Report summary copied": "Berichtszusammenfassung kopiert",
   "CSV report copied": "CSV-Bericht kopiert",
-  "Tenvora Store": "Tenvora-Geschäft"
+  "Tenvora Store": "Tenvora-Geschäft",
+  "Offline — showing last saved data": "Offline — letzte gespeicherte Daten werden angezeigt",
+  "Retry": "Erneut versuchen"
 }

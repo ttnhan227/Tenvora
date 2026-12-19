@@ -1,6 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
-import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,8 +15,74 @@ class TenvoraRepository {
 
   final ApiClient _api;
   final ValueNotifier<int> changes = ValueNotifier(0);
+  final ValueNotifier<bool> isOfflineCache = ValueNotifier(false);
   void _changed() => changes.value++;
   static const _uuid = Uuid();
+  static const _readCachePrefix = 'tenvora_read_cache_v1_';
+  String? _cacheTenantId;
+
+  void setCacheTenant(String? tenantId) {
+    final normalized = tenantId?.trim();
+    if (_cacheTenantId != null &&
+        normalized != null &&
+        normalized.isNotEmpty &&
+        _cacheTenantId != normalized) {
+      unawaited(clearReadCache());
+    }
+    _cacheTenantId =
+        (normalized != null && normalized.isNotEmpty) ? normalized : null;
+  }
+
+  String get _cacheScope =>
+      (_cacheTenantId != null && _cacheTenantId!.isNotEmpty)
+          ? _cacheTenantId!
+          : _api.sessionScope;
+
+  String _cacheKey(String bucket) => '$_readCachePrefix${_cacheScope}_$bucket';
+
+  bool _isNetworkError(Object error) {
+    if (error is SocketException || error is TimeoutException) return true;
+    if (error is ApiFailure && error.statusCode == null) return true;
+    return false;
+  }
+
+  Future<void> _writeReadCache(String bucket, Object payload) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_cacheKey(bucket), jsonEncode(payload));
+    } catch (_) {
+      // Best-effort local read cache must never block a live response.
+    }
+  }
+
+  Future<Json?> _readCache(String bucket) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cacheKey(bucket));
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      return decoded is Map ? Json.from(decoded) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearReadCache({String? tenantId}) async {
+    isOfflineCache.value = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final prefix =
+          (tenantId != null && tenantId.trim().isNotEmpty)
+              ? '$_readCachePrefix${tenantId.trim()}_'
+              : _readCachePrefix;
+      final keys = prefs.getKeys().where((k) => k.startsWith(prefix)).toList();
+      for (final key in keys) {
+        await prefs.remove(key);
+      }
+    } catch (_) {
+      // Ignore storage errors during cleanup.
+    }
+  }
 
   final Map<String, String> _pendingWrites = {};
   Future<SharedPreferences>? _pendingStore;
@@ -173,16 +242,34 @@ class TenvoraRepository {
     String period = 'today',
     DateTime? from,
     DateTime? to,
-  }) async => Dashboard.fromJson(
-    await _api.get(
-      '/business-dashboard',
-      query: {
-        'period': (from != null || to != null) ? 'custom' : period,
-        if (from != null) 'from': from.toUtc().toIso8601String(),
-        if (to != null) 'to': to.toUtc().toIso8601String(),
-      },
-    ),
-  );
+  }) async {
+    final cacheable = from == null && to == null;
+    final bucket = 'dashboard_$period';
+    try {
+      final body = await _api.get(
+        '/business-dashboard',
+        query: {
+          'period': (from != null || to != null) ? 'custom' : period,
+          if (from != null) 'from': from.toUtc().toIso8601String(),
+          if (to != null) 'to': to.toUtc().toIso8601String(),
+        },
+      );
+      isOfflineCache.value = false;
+      if (cacheable) {
+        await _writeReadCache(bucket, body);
+      }
+      return Dashboard.fromJson(body);
+    } catch (error) {
+      if (cacheable && _isNetworkError(error)) {
+        final cached = await _readCache(bucket);
+        if (cached != null) {
+          isOfflineCache.value = true;
+          return Dashboard.fromJson(cached);
+        }
+      }
+      rethrow;
+    }
+  }
 
   Future<PagedResult<Customer>> customers({
     String search = '',
@@ -191,18 +278,14 @@ class TenvoraRepository {
     bool? hasBalance,
     String? sort,
   }) async {
-    final body = await _api.get(
-      '/customers',
-      query: {
-        'search': search.isEmpty ? null : search,
-        'status': status,
-        'page': page,
-        'pageSize': 20,
-        if (hasBalance != null) 'hasBalance': hasBalance,
-        if (sort != null && sort.isNotEmpty) 'sort': sort,
-      },
-    );
-    return PagedResult(
+    final cacheable =
+        search.trim().isEmpty &&
+        page == 1 &&
+        status == 'Active' &&
+        hasBalance == null &&
+        (sort == null || sort.isEmpty);
+    const bucket = 'customers_default';
+    PagedResult<Customer> parse(Json body) => PagedResult(
       items: _items(body, 'items').map(Customer.fromJson).toList(),
       totalCount: jsonInt(body['totalCount']),
       page: jsonInt(body['page']),
@@ -212,6 +295,33 @@ class TenvoraRepository {
               ? jsonDouble(body['totalOutstanding'])
               : null,
     );
+    try {
+      final body = await _api.get(
+        '/customers',
+        query: {
+          'search': search.isEmpty ? null : search,
+          'status': status,
+          'page': page,
+          'pageSize': 20,
+          if (hasBalance != null) 'hasBalance': hasBalance,
+          if (sort != null && sort.isNotEmpty) 'sort': sort,
+        },
+      );
+      isOfflineCache.value = false;
+      if (cacheable) {
+        await _writeReadCache(bucket, body);
+      }
+      return parse(body);
+    } catch (error) {
+      if (cacheable && _isNetworkError(error)) {
+        final cached = await _readCache(bucket);
+        if (cached != null) {
+          isOfflineCache.value = true;
+          return parse(cached);
+        }
+      }
+      rethrow;
+    }
   }
 
   Future<List<Customer>> allCustomers() async =>
@@ -256,23 +366,46 @@ class TenvoraRepository {
     String? stock,
     String? category,
   }) async {
-    final body = await _api.get(
-      '/products',
-      query: {
-        'search': search.isEmpty ? null : search,
-        'active': active,
-        'stock': stock,
-        if (category != null && category.isNotEmpty) 'category': category,
-        'page': page,
-        'pageSize': 20,
-      },
-    );
-    return PagedResult(
+    final cacheable =
+        search.trim().isEmpty &&
+        page == 1 &&
+        active == true &&
+        (stock == null || stock.isEmpty) &&
+        (category == null || category.isEmpty);
+    const bucket = 'products_default';
+    PagedResult<Product> parse(Json body) => PagedResult(
       items: _items(body, 'items').map(Product.fromJson).toList(),
       totalCount: jsonInt(body['totalCount']),
       page: jsonInt(body['page']),
       totalPages: jsonInt(body['totalPages']),
     );
+    try {
+      final body = await _api.get(
+        '/products',
+        query: {
+          'search': search.isEmpty ? null : search,
+          'active': active,
+          'stock': stock,
+          if (category != null && category.isNotEmpty) 'category': category,
+          'page': page,
+          'pageSize': 20,
+        },
+      );
+      isOfflineCache.value = false;
+      if (cacheable) {
+        await _writeReadCache(bucket, body);
+      }
+      return parse(body);
+    } catch (error) {
+      if (cacheable && _isNetworkError(error)) {
+        final cached = await _readCache(bucket);
+        if (cached != null) {
+          isOfflineCache.value = true;
+          return parse(cached);
+        }
+      }
+      rethrow;
+    }
   }
 
   Future<List<String>> productCategories() async {

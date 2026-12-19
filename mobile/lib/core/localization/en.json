@@ -460,5 +460,7 @@
   "Copy CSV": "Copy CSV",
   "Report summary copied": "Report summary copied",
   "CSV report copied": "CSV report copied",
-  "Tenvora Store": "Tenvora Store"
+  "Tenvora Store": "Tenvora Store",
+  "Offline — showing last saved data": "Offline — showing last saved data",
+  "Retry": "Retry"
 }

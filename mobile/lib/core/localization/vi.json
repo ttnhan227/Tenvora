@@ -460,5 +460,7 @@
   "Copy CSV": "Sao chép CSV",
   "Report summary copied": "Đã sao chép tóm tắt báo cáo",
   "CSV report copied": "Đã sao chép báo cáo CSV",
-  "Tenvora Store": "Cửa hàng Tenvora"
+  "Tenvora Store": "Cửa hàng Tenvora",
+  "Offline — showing last saved data": "Đang ngoại tuyến — hiển thị dữ liệu gần nhất",
+  "Retry": "Thử lại"
 }

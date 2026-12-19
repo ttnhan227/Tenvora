@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/tenvora_theme.dart';
 import '../../core/utils/formatters.dart';
+import '../../state/app_controller.dart';
 
 class TenvoraMark extends StatelessWidget {
   const TenvoraMark({super.key, this.size = 40});
@@ -282,6 +283,64 @@ class ErrorState extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class OfflineCacheBanner extends StatelessWidget {
+  const OfflineCacheBanner({super.key, required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final listenable = AppScope.of(context).repository.isOfflineCache;
+    return ValueListenableBuilder<bool>(
+      valueListenable: listenable,
+      builder: (context, offline, _) {
+        if (!offline) return const SizedBox.shrink();
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: TenvoraColors.amber.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: TenvoraColors.amber.withValues(alpha: 0.45),
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.cloud_off_outlined,
+                size: 18,
+                color: TenvoraColors.amber,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tr(
+                    context,
+                    'Offline — showing last saved data',
+                    'Đang ngoại tuyến — hiển thị dữ liệu gần nhất',
+                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              TextButton(
+                onPressed: onRetry,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: Text(tr(context, 'Retry', 'Thử lại')),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

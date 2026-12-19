@@ -145,6 +145,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(e => e.IsWalkIn).HasDefaultValue(false);
             entity.HasIndex(e => new { e.TenantId, e.Email });
             entity.HasIndex(e => new { e.TenantId, e.Status });
+            if (Database.IsNpgsql())
+            {
+                entity.Property<uint>("xmin").IsRowVersion();
+            }
             entity.ToTable(t => t.HasCheckConstraint("CK_Customers_Status", "\"Status\" IN ('Active','Archived')"));
         });
 
@@ -169,6 +173,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasIndex(e => new { e.TenantId, e.Sku }).IsUnique();
             entity.HasIndex(e => new { e.TenantId, e.IsActive });
             entity.HasIndex(e => new { e.TenantId, e.Category });
+            if (Database.IsNpgsql())
+            {
+                entity.Property<uint>("xmin").IsRowVersion();
+            }
             entity.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_Products_DefaultPrice_NonNegative", "\"DefaultPrice\" >= 0");
@@ -307,6 +315,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
             entity.HasIndex(e => new { e.TenantId, e.Name });
             entity.HasIndex(e => new { e.TenantId, e.Status });
+            if (Database.IsNpgsql())
+            {
+                entity.Property<uint>("xmin").IsRowVersion();
+            }
             entity.ToTable(t => t.HasCheckConstraint("CK_Suppliers_Status", "\"Status\" IN ('Active','Archived')"));
         });
 

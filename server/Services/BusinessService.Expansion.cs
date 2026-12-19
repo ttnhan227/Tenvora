@@ -10,6 +10,41 @@ namespace Tenvora.Api.Services;
 
 public sealed partial class BusinessService
 {
+    private async Task<List<SupplierDto>> ProjectSuppliersAsync(
+        Guid tenantId, IQueryable<Supplier> query, string currency)
+    {
+        var suppliers = await query.OrderBy(s => s.Name).ToListAsync();
+        if (suppliers.Count == 0) return [];
+
+        var supplierIds = suppliers.Select(s => s.Id).ToList();
+        var purchaseStats = await db.Purchases.AsNoTracking()
+            .Where(p => p.TenantId == tenantId && p.Status == PurchaseStatuses.Posted && supplierIds.Contains(p.SupplierId))
+            .GroupBy(p => p.SupplierId)
+            .Select(g => new
+            {
+                SupplierId = g.Key,
+                TotalPurchases = g.Sum(p => p.TotalAmount),
+                PurchaseCount = g.Count()
+            })
+            .ToDictionaryAsync(x => x.SupplierId);
+
+        var paymentStats = await db.PurchasePayments.AsNoTracking()
+            .Where(p => p.TenantId == tenantId && !p.IsReversed && p.Purchase != null && p.Purchase.Status == PurchaseStatuses.Posted && supplierIds.Contains(p.SupplierId))
+            .GroupBy(p => p.SupplierId)
+            .Select(g => new { SupplierId = g.Key, TotalPaid = g.Sum(p => p.Amount) })
+            .ToDictionaryAsync(x => x.SupplierId, x => x.TotalPaid);
+
+        return suppliers.Select(s =>
+        {
+            var total = purchaseStats.TryGetValue(s.Id, out var ps) ? Money(ps.TotalPurchases) : 0m;
+            var count = ps?.PurchaseCount ?? 0;
+            var paid = paymentStats.TryGetValue(s.Id, out var pay) ? Money(pay) : 0m;
+            return new SupplierDto(
+                s.Id, s.Name, s.Phone, s.Email, s.Address, s.Notes,
+                s.Status, currency, total, paid, Money(total - paid), count, s.CreatedAt, s.PaymentTermsDays, s.UpdatedAt);
+        }).ToList();
+    }
+
     public async Task<ApiResult<List<SupplierDto>>> GetSuppliersAsync(
         Guid tenantId, string? search, string? status, bool? hasBalance = null, string? sort = null)
     {
@@ -23,8 +58,7 @@ public sealed partial class BusinessService
         }
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(s => s.Status == status);
         var currency = await Currency(tenantId);
-        var rows = await query.Include(s => s.Purchases).ThenInclude(p => p.Payments).OrderBy(s => s.Name).ToListAsync();
-        IEnumerable<SupplierDto> mapped = rows.Select(s => MapSupplier(s, currency));
+        IEnumerable<SupplierDto> mapped = await ProjectSuppliersAsync(tenantId, query, currency);
         if (hasBalance == true) mapped = mapped.Where(s => s.OutstandingBalance > 0);
         else if (hasBalance == false) mapped = mapped.Where(s => s.OutstandingBalance <= 0);
         if (string.Equals(sort, "balance_desc", StringComparison.OrdinalIgnoreCase))
@@ -135,12 +169,21 @@ public sealed partial class BusinessService
         var supplier = await db.Suppliers.Include(s => s.Purchases).ThenInclude(p => p.Payments)
             .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Id == supplierId);
         if (supplier == null) return ApiResult<SupplierDto>.NotFound(L("error.supplier_not_found"));
+        if (IsStaleVersion(supplier.UpdatedAt, request.ExpectedUpdatedAtUtc))
+            return ApiResult<SupplierDto>.Conflict(L("error.concurrency_conflict"), "concurrency_conflict");
         if (string.IsNullOrWhiteSpace(request.Name)) return ApiResult<SupplierDto>.Validation(L("error.supplier_name_required"), "supplier_name_required");
         if (request.Status is not ("Active" or "Archived")) return ApiResult<SupplierDto>.Validation(L("error.status_invalid"), "status_invalid");
         supplier.Name = request.Name.Trim(); supplier.Phone = Clean(request.Phone);
         supplier.Email = Clean(request.Email)?.ToLowerInvariant(); supplier.Address = Clean(request.Address);
-        supplier.Notes = Clean(request.Notes); supplier.Status = request.Status; supplier.PaymentTermsDays = request.PaymentTermsDays; supplier.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync();
+        supplier.Notes = Clean(request.Notes); supplier.Status = request.Status; supplier.PaymentTermsDays = request.PaymentTermsDays; supplier.UpdatedAt = NextUpdatedAt(supplier.UpdatedAt);
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return ApiResult<SupplierDto>.Conflict(L("error.concurrency_conflict"), "concurrency_conflict");
+        }
         return ApiResult<SupplierDto>.Ok(MapSupplier(supplier, await Currency(tenantId)));
     }
 
@@ -543,45 +586,162 @@ public sealed partial class BusinessService
         }
 
         var currency = await Currency(tenantId);
-        var sales = await db.Sales.AsNoTracking().Where(s => s.TenantId == tenantId && s.Status == SaleStatuses.Posted)
-            .Include(s => s.Customer).Include(s => s.Items).Include(s => s.Payments).ToListAsync();
-        var purchases = await db.Purchases.AsNoTracking().Where(p => p.TenantId == tenantId && p.Status == PurchaseStatuses.Posted)
-            .Include(p => p.Supplier).Include(p => p.Payments).ToListAsync();
-        var expenses = await db.BusinessExpenses.AsNoTracking().Where(e => e.TenantId == tenantId).ToListAsync();
 
-        var customers = sales.GroupBy(s => s.CustomerId).Select(g => new { Customer = g.First().Customer!, Sales = g.ToList() })
-            .Select(x => MapDashboardCustomer(x.Customer, x.Sales, currency)).Where(c => c.OutstandingBalance > 0)
-            .OrderByDescending(c => c.OutstandingBalance).Take(5).ToList();
-        var suppliers = purchases.GroupBy(p => p.SupplierId).Select(g => new { Supplier = g.First().Supplier!, Purchases = g.ToList() })
-            .Select(x => MapDashboardSupplier(x.Supplier, x.Purchases, currency)).Where(s => s.OutstandingBalance > 0)
-            .OrderByDescending(s => s.OutstandingBalance).Take(5).ToList();
+        var postedSales = db.Sales.AsNoTracking().Where(s => s.TenantId == tenantId && s.Status == SaleStatuses.Posted);
+        var activeSalePayments = db.BusinessPayments.AsNoTracking().Where(p => p.TenantId == tenantId && !p.IsReversed && p.Sale != null && p.Sale.Status == SaleStatuses.Posted);
+        var postedPurchases = db.Purchases.AsNoTracking().Where(p => p.TenantId == tenantId && p.Status == PurchaseStatuses.Posted);
+        var activePurchasePayments = db.PurchasePayments.AsNoTracking().Where(p => p.TenantId == tenantId && !p.IsReversed && p.Purchase != null && p.Purchase.Status == PurchaseStatuses.Posted);
+        var tenantExpenses = db.BusinessExpenses.AsNoTracking().Where(e => e.TenantId == tenantId);
 
-        var activityQuery = sales.Select(s => new BusinessActivityDto("Sale", s.Id, s.Customer?.Name ?? "Customer", s.SaleNumber, s.TotalAmount, s.SoldAt))
-            .Concat(sales.SelectMany(s => s.Payments.Where(p => !p.IsReversed).Select(p => new BusinessActivityDto("Customer payment", p.Id, s.Customer?.Name ?? "Customer", s.SaleNumber, p.Amount, p.PaidAt))))
-            .Concat(purchases.Select(p => new BusinessActivityDto("Purchase", p.Id, p.Supplier?.Name ?? "Supplier", p.PurchaseNumber, p.TotalAmount, p.PurchasedAt)))
-            .Concat(purchases.SelectMany(p => p.Payments.Where(x => !x.IsReversed).Select(x => new BusinessActivityDto("Supplier payment", x.Id, p.Supplier?.Name ?? "Supplier", p.PurchaseNumber, x.Amount, x.PaidAt))))
-            .Concat(expenses.Select(e => new BusinessActivityDto("Expense", e.Id, e.Category, e.Description ?? "Expense", e.Amount, e.ExpenseDate)));
-        if (isCustomRange)
-            activityQuery = activityQuery.Where(a => a.OccurredAt >= periodStart && a.OccurredAt < periodEnd);
-        var activity = activityQuery.OrderByDescending(a => a.OccurredAt).Take(10).ToList();
+        var todaySalesAmount = Money(await postedSales
+            .Where(s => s.SoldAt >= todayStart && s.SoldAt < todayEnd)
+            .SumAsync(s => (decimal?)(s.TotalAmount > s.ReturnedAmount ? s.TotalAmount - s.ReturnedAmount : 0m)) ?? 0m);
+        var todayPaymentsAmount = Money(await activeSalePayments
+            .Where(p => p.PaidAt >= todayStart && p.PaidAt < todayEnd)
+            .SumAsync(p => (decimal?)p.Amount) ?? 0m);
+        var todayPurchasesAmount = Money(await postedPurchases
+            .Where(p => p.PurchasedAt >= todayStart && p.PurchasedAt < todayEnd)
+            .SumAsync(p => (decimal?)p.TotalAmount) ?? 0m);
+        var todaySupplierPaymentsAmount = Money(await activePurchasePayments
+            .Where(p => p.PaidAt >= todayStart && p.PaidAt < todayEnd)
+            .SumAsync(p => (decimal?)p.Amount) ?? 0m);
+        var todayExpensesAmount = Money(await tenantExpenses
+            .Where(e => e.ExpenseDate >= todayStart && e.ExpenseDate < todayEnd)
+            .SumAsync(e => (decimal?)e.Amount) ?? 0m);
 
-        var todaySalesAmount = Money(sales.Where(s => s.SoldAt >= todayStart && s.SoldAt < todayEnd).Sum(s => s.TotalAmount));
-        var todayPaymentsAmount = Money(sales.SelectMany(s => s.Payments).Where(p => !p.IsReversed && p.PaidAt >= todayStart && p.PaidAt < todayEnd).Sum(p => p.Amount));
-        var todayPurchasesAmount = Money(purchases.Where(p => p.PurchasedAt >= todayStart && p.PurchasedAt < todayEnd).Sum(p => p.TotalAmount));
-        var todaySupplierPaymentsAmount = Money(purchases.SelectMany(p => p.Payments).Where(p => !p.IsReversed && p.PaidAt >= todayStart && p.PaidAt < todayEnd).Sum(p => p.Amount));
-        var todayExpensesAmount = Money(expenses.Where(e => e.ExpenseDate >= todayStart && e.ExpenseDate < todayEnd).Sum(e => e.Amount));
-
-        var periodSalesList = sales.Where(s => s.SoldAt >= periodStart && s.SoldAt < periodEnd).ToList();
-        var periodSalesAmount = Money(periodSalesList.Sum(s => s.TotalAmount));
-        var periodCogsAmount = Money(periodSalesList.SelectMany(s => s.Items).Where(i => i.UnitCost.HasValue).Sum(i => i.Quantity * i.UnitCost!.Value));
-        var periodPaymentsAmount = Money(sales.SelectMany(s => s.Payments).Where(p => !p.IsReversed && p.PaidAt >= periodStart && p.PaidAt < periodEnd).Sum(p => p.Amount));
-        var periodPurchasesAmount = Money(purchases.Where(p => p.PurchasedAt >= periodStart && p.PurchasedAt < periodEnd).Sum(p => p.TotalAmount));
-        var periodSupplierPaymentsAmount = Money(purchases.SelectMany(p => p.Payments).Where(p => !p.IsReversed && p.PaidAt >= periodStart && p.PaidAt < periodEnd).Sum(p => p.Amount));
-        var periodExpensesAmount = Money(expenses.Where(e => e.ExpenseDate >= periodStart && e.ExpenseDate < periodEnd).Sum(e => e.Amount));
+        var periodSalesAmount = Money(await postedSales
+            .Where(s => s.SoldAt >= periodStart && s.SoldAt < periodEnd)
+            .SumAsync(s => (decimal?)(s.TotalAmount > s.ReturnedAmount ? s.TotalAmount - s.ReturnedAmount : 0m)) ?? 0m);
+        var periodCogsAmount = Money(await db.SaleItems.AsNoTracking()
+            .Where(i => i.TenantId == tenantId && i.Sale != null && i.Sale.Status == SaleStatuses.Posted && i.Sale.SoldAt >= periodStart && i.Sale.SoldAt < periodEnd && i.UnitCost != null)
+            .SumAsync(i => (decimal?)(i.Quantity * i.UnitCost!.Value)) ?? 0m);
+        var periodPaymentsAmount = Money(await activeSalePayments
+            .Where(p => p.PaidAt >= periodStart && p.PaidAt < periodEnd)
+            .SumAsync(p => (decimal?)p.Amount) ?? 0m);
+        var periodPurchasesAmount = Money(await postedPurchases
+            .Where(p => p.PurchasedAt >= periodStart && p.PurchasedAt < periodEnd)
+            .SumAsync(p => (decimal?)p.TotalAmount) ?? 0m);
+        var periodSupplierPaymentsAmount = Money(await activePurchasePayments
+            .Where(p => p.PaidAt >= periodStart && p.PaidAt < periodEnd)
+            .SumAsync(p => (decimal?)p.Amount) ?? 0m);
+        var periodExpensesAmount = Money(await tenantExpenses
+            .Where(e => e.ExpenseDate >= periodStart && e.ExpenseDate < periodEnd)
+            .SumAsync(e => (decimal?)e.Amount) ?? 0m);
         var periodNetProfit = Money(periodSalesAmount - periodCogsAmount - periodExpensesAmount);
 
-        var totalOutstandingCustomers = Money(sales.Sum(s => s.TotalAmount - s.Payments.Where(p => !p.IsReversed).Sum(p => p.Amount)));
-        var totalOutstandingSuppliers = Money(purchases.Sum(p => p.TotalAmount - p.Payments.Where(x => !x.IsReversed).Sum(x => x.Amount)));
+        var salesByCustomer = await postedSales
+            .GroupBy(s => s.CustomerId)
+            .Select(g => new
+            {
+                CustomerId = g.Key,
+                TotalSales = g.Sum(s => s.TotalAmount > s.ReturnedAmount ? s.TotalAmount - s.ReturnedAmount : 0m),
+                SalesCount = g.Count()
+            })
+            .ToListAsync();
+        var paymentsByCustomer = await activeSalePayments
+            .GroupBy(p => p.CustomerId)
+            .Select(g => new { CustomerId = g.Key, TotalPaid = g.Sum(p => p.Amount) })
+            .ToDictionaryAsync(x => x.CustomerId, x => x.TotalPaid);
+
+        var customerBalances = salesByCustomer.Select(x =>
+        {
+            var total = Money(x.TotalSales);
+            var paid = paymentsByCustomer.TryGetValue(x.CustomerId, out var p) ? Money(p) : 0m;
+            var outstanding = Money(Math.Max(0m, total - paid));
+            return (x.CustomerId, Total: total, Paid: paid, Outstanding: outstanding, x.SalesCount);
+        }).ToList();
+
+        var totalOutstandingCustomers = Money(customerBalances.Sum(x => x.Outstanding));
+        var topCustomerBalances = customerBalances.Where(x => x.Outstanding > 0).OrderByDescending(x => x.Outstanding).Take(5).ToList();
+        var topCustomerIds = topCustomerBalances.Select(x => x.CustomerId).ToList();
+        var topCustomerEntities = topCustomerIds.Count == 0
+            ? new Dictionary<Guid, Customer>()
+            : await db.Customers.AsNoTracking().Where(c => c.TenantId == tenantId && topCustomerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id);
+        var customers = topCustomerBalances
+            .Where(x => topCustomerEntities.ContainsKey(x.CustomerId))
+            .Select(x =>
+            {
+                var c = topCustomerEntities[x.CustomerId];
+                return new BusinessCustomerDto(
+                    c.Id, c.Name, c.Phone, c.Email, c.Address, c.Notes,
+                    c.Status, currency, x.Total, x.Paid, x.Outstanding, x.SalesCount, c.CreatedAt, c.IsWalkIn, c.UpdatedAt);
+            })
+            .ToList();
+
+        var purchasesBySupplier = await postedPurchases
+            .GroupBy(p => p.SupplierId)
+            .Select(g => new
+            {
+                SupplierId = g.Key,
+                TotalPurchases = g.Sum(p => p.TotalAmount),
+                PurchaseCount = g.Count()
+            })
+            .ToListAsync();
+        var paymentsBySupplier = await activePurchasePayments
+            .GroupBy(p => p.SupplierId)
+            .Select(g => new { SupplierId = g.Key, TotalPaid = g.Sum(p => p.Amount) })
+            .ToDictionaryAsync(x => x.SupplierId, x => x.TotalPaid);
+
+        var supplierBalances = purchasesBySupplier.Select(x =>
+        {
+            var total = Money(x.TotalPurchases);
+            var paid = paymentsBySupplier.TryGetValue(x.SupplierId, out var p) ? Money(p) : 0m;
+            var outstanding = Money(total - paid);
+            return (x.SupplierId, Total: total, Paid: paid, Outstanding: outstanding, x.PurchaseCount);
+        }).ToList();
+
+        var totalOutstandingSuppliers = Money(supplierBalances.Sum(x => x.Outstanding));
+        var topSupplierBalances = supplierBalances.Where(x => x.Outstanding > 0).OrderByDescending(x => x.Outstanding).Take(5).ToList();
+        var topSupplierIds = topSupplierBalances.Select(x => x.SupplierId).ToList();
+        var topSupplierEntities = topSupplierIds.Count == 0
+            ? new Dictionary<Guid, Supplier>()
+            : await db.Suppliers.AsNoTracking().Where(s => s.TenantId == tenantId && topSupplierIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id);
+        var suppliers = topSupplierBalances
+            .Where(x => topSupplierEntities.ContainsKey(x.SupplierId))
+            .Select(x =>
+            {
+                var s = topSupplierEntities[x.SupplierId];
+                return new SupplierDto(
+                    s.Id, s.Name, s.Phone, s.Email, s.Address, s.Notes,
+                    s.Status, currency, x.Total, x.Paid, x.Outstanding, x.PurchaseCount, s.CreatedAt, s.PaymentTermsDays, s.UpdatedAt);
+            })
+            .ToList();
+
+        var recentSalesQuery = isCustomRange ? postedSales.Where(s => s.SoldAt >= periodStart && s.SoldAt < periodEnd) : postedSales;
+        var recentSalePaymentsQuery = isCustomRange ? activeSalePayments.Where(p => p.PaidAt >= periodStart && p.PaidAt < periodEnd) : activeSalePayments;
+        var recentPurchasesQuery = isCustomRange ? postedPurchases.Where(p => p.PurchasedAt >= periodStart && p.PurchasedAt < periodEnd) : postedPurchases;
+        var recentPurchasePaymentsQuery = isCustomRange ? activePurchasePayments.Where(p => p.PaidAt >= periodStart && p.PaidAt < periodEnd) : activePurchasePayments;
+        var recentExpensesQuery = isCustomRange ? tenantExpenses.Where(e => e.ExpenseDate >= periodStart && e.ExpenseDate < periodEnd) : tenantExpenses;
+
+        var recentSalesActivity = await recentSalesQuery
+            .OrderByDescending(s => s.SoldAt).Take(10)
+            .Select(s => new BusinessActivityDto("Sale", s.Id, s.Customer != null ? s.Customer.Name : "Customer", s.SaleNumber, s.TotalAmount, s.SoldAt))
+            .ToListAsync();
+        var recentSalePaymentsActivity = await recentSalePaymentsQuery
+            .OrderByDescending(p => p.PaidAt).Take(10)
+            .Select(p => new BusinessActivityDto("Customer payment", p.Id, p.Customer != null ? p.Customer.Name : "Customer", p.Sale != null ? p.Sale.SaleNumber : "", p.Amount, p.PaidAt))
+            .ToListAsync();
+        var recentPurchasesActivity = await recentPurchasesQuery
+            .OrderByDescending(p => p.PurchasedAt).Take(10)
+            .Select(p => new BusinessActivityDto("Purchase", p.Id, p.Supplier != null ? p.Supplier.Name : "Supplier", p.PurchaseNumber, p.TotalAmount, p.PurchasedAt))
+            .ToListAsync();
+        var recentPurchasePaymentsActivity = await recentPurchasePaymentsQuery
+            .OrderByDescending(p => p.PaidAt).Take(10)
+            .Select(p => new BusinessActivityDto("Supplier payment", p.Id, p.Supplier != null ? p.Supplier.Name : "Supplier", p.Purchase != null ? p.Purchase.PurchaseNumber : "", p.Amount, p.PaidAt))
+            .ToListAsync();
+        var recentExpensesActivity = await recentExpensesQuery
+            .OrderByDescending(e => e.ExpenseDate).Take(10)
+            .Select(e => new BusinessActivityDto("Expense", e.Id, e.Category, e.Description ?? "Expense", e.Amount, e.ExpenseDate))
+            .ToListAsync();
+
+        var activity = recentSalesActivity
+            .Concat(recentSalePaymentsActivity)
+            .Concat(recentPurchasesActivity)
+            .Concat(recentPurchasePaymentsActivity)
+            .Concat(recentExpensesActivity)
+            .OrderByDescending(a => a.OccurredAt)
+            .Take(10)
+            .ToList();
 
         return ApiResult<BusinessDashboardDto>.Ok(new(
             currency,
@@ -614,9 +774,7 @@ public sealed partial class BusinessService
     }
     private static SupplierDto MapSupplier(Supplier s, string currency) => MapDashboardSupplier(s, s.Purchases.Where(p => p.Status == PurchaseStatuses.Posted).ToList(), currency);
     private static SupplierDto MapDashboardSupplier(Supplier s, List<Purchase> purchases, string currency)
-    { var total = Money(purchases.Sum(p => p.TotalAmount)); var paid = Money(purchases.SelectMany(p => p.Payments.Where(p => !p.IsReversed)).Sum(p => p.Amount)); return new(s.Id, s.Name, s.Phone, s.Email, s.Address, s.Notes, s.Status, currency, total, paid, Money(total - paid), purchases.Count, s.CreatedAt, s.PaymentTermsDays); }
-    private static BusinessCustomerDto MapDashboardCustomer(Customer c, List<Sale> sales, string currency)
-    { var total = Money(sales.Sum(s => s.TotalAmount)); var paid = Money(sales.SelectMany(s => s.Payments.Where(p => !p.IsReversed)).Sum(p => p.Amount)); return new(c.Id, c.Name, c.Phone, c.Email, c.Address, c.Notes, c.Status, currency, total, paid, Money(total - paid), sales.Count, c.CreatedAt); }
+    { var total = Money(purchases.Sum(p => p.TotalAmount)); var paid = Money(purchases.SelectMany(p => p.Payments.Where(p => !p.IsReversed)).Sum(p => p.Amount)); return new(s.Id, s.Name, s.Phone, s.Email, s.Address, s.Notes, s.Status, currency, total, paid, Money(total - paid), purchases.Count, s.CreatedAt, s.PaymentTermsDays, s.UpdatedAt); }
     private static PurchaseDto MapPurchase(Purchase p)
     { var paid = Money(p.Payments.Where(x => !x.IsReversed).Sum(x => x.Amount)); var balance = p.Status == PurchaseStatuses.Voided ? 0m : Money(p.TotalAmount - paid); return new(p.Id, p.PurchaseNumber, p.SupplierId, p.Supplier?.Name ?? "Supplier", p.Currency, p.TotalAmount, paid, balance, p.Status == PurchaseStatuses.Voided ? PurchaseStatuses.Voided : balance == 0 ? "Paid" : paid > 0 ? "Partially paid" : "Unpaid", p.Status, p.Notes, p.PurchasedAt, p.CreatedAt, p.Items.Select(i => new PurchaseItemDto(i.Id, i.ProductId, i.Description, i.Unit, i.Quantity, i.UnitCost, i.LineTotal)).ToList(), p.Payments.OrderByDescending(x => x.PaidAt).Select(x => new PurchasePaymentDto(x.Id, x.PurchaseId, p.PurchaseNumber, x.SupplierId, x.Amount, x.Currency, x.Method, x.Reference, x.Notes, x.PaidAt, x.IsReversed, x.ReversedAt, x.ReversalReason, x.PaymentBatchId)).ToList(), p.InvoiceImageDataUrl, p.DueDate, p.ReplacesPurchaseId, p.ReplacedByPurchaseId); }
     private static BusinessExpenseDto MapExpense(BusinessExpense e) => new(e.Id, e.Category, e.Amount, e.Currency, e.Description, e.ExpenseDate, e.CreatedAt, e.ReceiptImageDataUrl);

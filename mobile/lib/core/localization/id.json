@@ -460,5 +460,7 @@
   "Copy CSV": "Salin CSV",
   "Report summary copied": "Ringkasan laporan disalin",
   "CSV report copied": "Laporan CSV disalin",
-  "Tenvora Store": "Toko Tenvora"
+  "Tenvora Store": "Toko Tenvora",
+  "Offline — showing last saved data": "Luring — menampilkan data terakhir yang tersimpan",
+  "Retry": "Coba lagi"
 }

@@ -90,6 +90,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           final data = snapshot.data!;
           return ListView(
             children: [
+              OfflineCacheBanner(onRetry: () => setState(_load)),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final greeting = Column(

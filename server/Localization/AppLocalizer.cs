@@ -484,7 +484,8 @@ public class AppLocalizer : IAppLocalizer
             ["execution.create_product"] = "Producto creado: {0}.",
             ["agent.confirmed_and_executed"] = "Confirmado y ejecutado: {0}",
             ["agent.action_cancelled"] = "Operación cancelada.",
-            ["error.invalid_date_range"] = "La fecha de inicio debe ser anterior o igual a la fecha de fin."
+            ["error.invalid_date_range"] = "La fecha de inicio debe ser anterior o igual a la fecha de fin.",
+            ["error.concurrency_conflict"] = "Este registro fue actualizado en otra sesión. Recarga e inténtalo de nuevo."
         },
 
         ["fr"] = new(StringComparer.OrdinalIgnoreCase)
@@ -503,7 +504,8 @@ public class AppLocalizer : IAppLocalizer
             ["execution.create_product"] = "Produit créé : {0}.",
             ["agent.confirmed_and_executed"] = "Confirmé et exécuté : {0}",
             ["agent.action_cancelled"] = "Opération annulée.",
-            ["error.invalid_date_range"] = "La date de début doit être antérieure ou égale à la date de fin."
+            ["error.invalid_date_range"] = "La date de début doit être antérieure ou égale à la date de fin.",
+            ["error.concurrency_conflict"] = "Cet enregistrement a été modifié dans une autre session. Actualisez et réessayez."
         },
 
         ["de"] = new(StringComparer.OrdinalIgnoreCase)
@@ -522,7 +524,8 @@ public class AppLocalizer : IAppLocalizer
             ["execution.create_product"] = "Produkt erstellt: {0}.",
             ["agent.confirmed_and_executed"] = "Bestätigt und ausgeführt: {0}",
             ["agent.action_cancelled"] = "Vorgang abgebrochen.",
-            ["error.invalid_date_range"] = "Das Startdatum muss vor oder am Enddatum liegen."
+            ["error.invalid_date_range"] = "Das Startdatum muss vor oder am Enddatum liegen.",
+            ["error.concurrency_conflict"] = "Dieser Datensatz wurde in einer anderen Sitzung aktualisiert. Bitte neu laden und erneut versuchen."
         },
 
         ["pt-BR"] = new(StringComparer.OrdinalIgnoreCase)
@@ -541,7 +544,8 @@ public class AppLocalizer : IAppLocalizer
             ["execution.create_product"] = "Produto criado: {0}.",
             ["agent.confirmed_and_executed"] = "Confirmado e executado: {0}",
             ["agent.action_cancelled"] = "Ação cancelada.",
-            ["error.invalid_date_range"] = "A data inicial deve ser anterior ou igual à data final."
+            ["error.invalid_date_range"] = "A data inicial deve ser anterior ou igual à data final.",
+            ["error.concurrency_conflict"] = "Este registro foi atualizado em outra sessão. Atualize e tente novamente."
         },
 
         ["id"] = new(StringComparer.OrdinalIgnoreCase)
@@ -560,7 +564,8 @@ public class AppLocalizer : IAppLocalizer
             ["execution.create_product"] = "Produk dibuat: {0}.",
             ["agent.confirmed_and_executed"] = "Dikonfirmasi dan dijalankan: {0}",
             ["agent.action_cancelled"] = "Tindakan dibatalkan.",
-            ["error.invalid_date_range"] = "Tanggal mulai harus sebelum atau sama dengan tanggal akhir."
+            ["error.invalid_date_range"] = "Tanggal mulai harus sebelum atau sama dengan tanggal akhir.",
+            ["error.concurrency_conflict"] = "Catatan ini baru saja diperbarui dari sesi lain. Muat ulang lalu coba lagi."
         }
     };
 

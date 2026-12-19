@@ -297,7 +297,7 @@ public sealed class AiActionService(
         CancellationToken ct = default)
     {
         using var activity = TenvoraTelemetry.ActivitySource.StartActivity("tenvora.ai.undo");
-        if (string.Equals(userRole, "Viewer", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(userRole, "ReadOnly", StringComparison.OrdinalIgnoreCase))
         {
             activity?.SetTag("ai.action.status", "failed");
             return ApiResult<AiActionExecutionResponse>.Fail(

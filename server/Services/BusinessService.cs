@@ -15,6 +15,42 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
     private readonly IAppLocalizer _localizer = localizer ?? new AppLocalizer();
 
     private string L(string key, params object[] args) => _localizer.GetString(key, args);
+    private async Task<List<BusinessCustomerDto>> ProjectCustomersAsync(
+        Guid tenantId, IQueryable<Customer> query, string currency)
+    {
+        var customers = await query.OrderBy(c => c.Name).ToListAsync();
+        if (customers.Count == 0) return [];
+
+        var customerIds = customers.Select(c => c.Id).ToList();
+        var saleStats = await db.Sales.AsNoTracking()
+            .Where(s => s.TenantId == tenantId && s.Status == SaleStatuses.Posted && customerIds.Contains(s.CustomerId))
+            .GroupBy(s => s.CustomerId)
+            .Select(g => new
+            {
+                CustomerId = g.Key,
+                TotalSales = g.Sum(s => s.TotalAmount > s.ReturnedAmount ? s.TotalAmount - s.ReturnedAmount : 0m),
+                SalesCount = g.Count()
+            })
+            .ToDictionaryAsync(x => x.CustomerId);
+
+        var paymentStats = await db.BusinessPayments.AsNoTracking()
+            .Where(p => p.TenantId == tenantId && !p.IsReversed && p.Sale != null && p.Sale.Status == SaleStatuses.Posted && customerIds.Contains(p.CustomerId))
+            .GroupBy(p => p.CustomerId)
+            .Select(g => new { CustomerId = g.Key, TotalPaid = g.Sum(p => p.Amount) })
+            .ToDictionaryAsync(x => x.CustomerId, x => x.TotalPaid);
+
+        return customers.Select(c =>
+        {
+            var total = saleStats.TryGetValue(c.Id, out var s) ? Money(s.TotalSales) : 0m;
+            var salesCount = s?.SalesCount ?? 0;
+            var paid = paymentStats.TryGetValue(c.Id, out var p) ? Money(p) : 0m;
+            var outstanding = Money(Math.Max(0m, total - paid));
+            return new BusinessCustomerDto(
+                c.Id, c.Name, c.Phone, c.Email, c.Address, c.Notes,
+                c.Status, currency, total, paid, outstanding, salesCount, c.CreatedAt, c.IsWalkIn, c.UpdatedAt);
+        }).ToList();
+    }
+
     public async Task<ApiResult<List<BusinessCustomerDto>>> GetCustomersAsync(
         Guid tenantId, string? search, string? status, bool? hasBalance = null, string? sort = null)
     {
@@ -29,9 +65,7 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(c => c.Status == status);
 
         var currency = await Currency(tenantId);
-        var customers = await query.Include(c => c.Sales).ThenInclude(s => s.Payments)
-            .OrderBy(c => c.Name).ToListAsync();
-        IEnumerable<BusinessCustomerDto> mapped = customers.Select(c => MapCustomer(c, currency));
+        IEnumerable<BusinessCustomerDto> mapped = await ProjectCustomersAsync(tenantId, query, currency);
         if (hasBalance == true) mapped = mapped.Where(c => c.OutstandingBalance > 0);
         else if (hasBalance == false) mapped = mapped.Where(c => c.OutstandingBalance <= 0);
         if (string.Equals(sort, "balance_desc", StringComparison.OrdinalIgnoreCase))
@@ -72,6 +106,8 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
         var customer = await db.Customers.Include(c => c.Sales).ThenInclude(s => s.Payments)
             .FirstOrDefaultAsync(c => c.TenantId == tenantId && c.Id == customerId);
         if (customer == null) return ApiResult<BusinessCustomerDto>.NotFound(L("error.customer_not_found"));
+        if (IsStaleVersion(customer.UpdatedAt, request.ExpectedUpdatedAtUtc))
+            return ApiResult<BusinessCustomerDto>.Conflict(L("error.concurrency_conflict"), "concurrency_conflict");
         var name = request.Name.Trim();
         if (name.Length == 0) return ApiResult<BusinessCustomerDto>.Validation(L("error.customer_name_required"), "customer_name_required");
         if (request.Status is not ("Active" or "Archived")) return ApiResult<BusinessCustomerDto>.Validation(L("error.status_invalid"), "status_invalid");
@@ -81,8 +117,15 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
         customer.Address = Clean(request.Address);
         customer.Notes = Clean(request.Notes);
         customer.Status = request.Status;
-        customer.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync();
+        customer.UpdatedAt = NextUpdatedAt(customer.UpdatedAt);
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return ApiResult<BusinessCustomerDto>.Conflict(L("error.concurrency_conflict"), "concurrency_conflict");
+        }
         return ApiResult<BusinessCustomerDto>.Ok(MapCustomer(customer, await Currency(tenantId)));
     }
 
@@ -195,6 +238,8 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
     {
         var product = await db.Products.FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Id == productId);
         if (product == null) return ApiResult<ProductDto>.NotFound(L("error.product_not_found"));
+        if (IsStaleVersion(product.UpdatedAt, request.ExpectedUpdatedAtUtc))
+            return ApiResult<ProductDto>.Conflict(L("error.concurrency_conflict"), "concurrency_conflict");
         var validation = ValidateProduct(request.Name, request.Unit, request.DefaultPrice, product.Currency);
         if (validation != null) return ApiResult<ProductDto>.Validation(validation);
         if (request.CostPrice.HasValue && (request.CostPrice.Value < 0 || !HasValidMonetaryScale(request.CostPrice.Value, product.Currency)))
@@ -220,8 +265,15 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
         product.Notes = Clean(request.Notes);
         if (request.RemoveImage) product.ImageDataUrl = null;
         else if (image != null) product.ImageDataUrl = image;
-        product.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync();
+        product.UpdatedAt = NextUpdatedAt(product.UpdatedAt);
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return ApiResult<ProductDto>.Conflict(L("error.concurrency_conflict"), "concurrency_conflict");
+        }
         return ApiResult<ProductDto>.Ok(MapProduct(product));
     }
 
@@ -708,11 +760,11 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
         var total = Money(sales.Sum(s => Math.Max(0m, s.TotalAmount - s.ReturnedAmount)));
         var paid = Money(sales.SelectMany(s => s.Payments).Where(p => !p.IsReversed).Sum(p => p.Amount));
         return new(customer.Id, customer.Name, customer.Phone, customer.Email, customer.Address, customer.Notes,
-            customer.Status, currency, total, paid, Money(Math.Max(0m, total - paid)), sales.Count, customer.CreatedAt, customer.IsWalkIn);
+            customer.Status, currency, total, paid, Money(Math.Max(0m, total - paid)), sales.Count, customer.CreatedAt, customer.IsWalkIn, customer.UpdatedAt);
     }
 
     private static ProductDto MapProduct(Product p) =>
-        new(p.Id, p.Name, p.Sku, p.Unit, p.DefaultPrice, p.CostPrice, p.StockQuantity, p.MinStockLevel, p.Currency, p.IsActive, p.Notes, p.CreatedAt, p.TrackInventory, p.ImageDataUrl, p.Category);
+        new(p.Id, p.Name, p.Sku, p.Unit, p.DefaultPrice, p.CostPrice, p.StockQuantity, p.MinStockLevel, p.Currency, p.IsActive, p.Notes, p.CreatedAt, p.TrackInventory, p.ImageDataUrl, p.Category, p.UpdatedAt);
 
     private static SaleReturnDto MapSaleReturn(SaleReturn ret) => new(
         ret.Id,
@@ -760,6 +812,18 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
         : null;
     private static string NormalizeMethod(string? method) => string.IsNullOrWhiteSpace(method) ? "Other" : method.Trim();
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    private static bool IsStaleVersion(DateTime currentUpdatedAt, DateTime? expectedUpdatedAtUtc)
+    {
+        if (!expectedUpdatedAtUtc.HasValue) return false;
+        return (Utc(currentUpdatedAt) - Utc(expectedUpdatedAtUtc.Value)).Duration() > TimeSpan.FromMilliseconds(1);
+    }
+
+    private static DateTime NextUpdatedAt(DateTime current)
+    {
+        var now = DateTime.UtcNow;
+        return now > current ? now : current.AddMilliseconds(10);
+    }
+
     private static DateTime Utc(DateTime value) => value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
     private static decimal Money(decimal value) => decimal.Round(value, 4, MidpointRounding.AwayFromZero);
     internal static bool IsZeroDecimalCurrency(string? currency) =>
