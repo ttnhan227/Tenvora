@@ -447,5 +447,18 @@
   "1-30 days": "1-30 jours",
   "31-60 days": "31-60 jours",
   "61-90 days": "61-90 jours",
-  "Over 90 days": "Plus de 90 jours"
+  "Over 90 days": "Plus de 90 jours",
+  "All categories": "Toutes les catégories",
+  "Category (optional)": "Catégorie (facultatif)",
+  "e.g. Beverages, Dry Goods": "ex. Boissons, Épicerie",
+  "This week": "Cette semaine",
+  "This month": "Ce mois-ci",
+  "This year": "Cette année",
+  "All time": "Tout l'historique",
+  "Custom": "Personnalisé",
+  "Copy report": "Copier le rapport",
+  "Copy CSV": "Copier le CSV",
+  "Report summary copied": "Résumé du rapport copié",
+  "CSV report copied": "Rapport CSV copié",
+  "Tenvora Store": "Boutique Tenvora"
 }

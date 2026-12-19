@@ -154,6 +154,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasAlternateKey(e => new { e.TenantId, e.Id });
             entity.Property(e => e.Name).HasMaxLength(200).IsRequired();
             entity.Property(e => e.Sku).HasMaxLength(100);
+            entity.Property(e => e.Category).HasMaxLength(80);
             entity.Property(e => e.Unit).HasMaxLength(40).IsRequired();
             entity.Property(e => e.DefaultPrice).HasPrecision(18, 4);
             entity.Property(e => e.CostPrice).HasPrecision(18, 4).HasDefaultValue(0m);
@@ -167,6 +168,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasIndex(e => new { e.TenantId, e.Name });
             entity.HasIndex(e => new { e.TenantId, e.Sku }).IsUnique();
             entity.HasIndex(e => new { e.TenantId, e.IsActive });
+            entity.HasIndex(e => new { e.TenantId, e.Category });
             entity.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_Products_DefaultPrice_NonNegative", "\"DefaultPrice\" >= 0");

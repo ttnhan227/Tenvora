@@ -14,6 +14,7 @@ export const queryKeys = {
   products: ["products"] as const,
   productsPaged: ["products-paged"] as const,
   productsSummary: ["products-kpi-summary"] as const,
+  productCategories: ["product-categories"] as const,
   productMovements: (id: string) => ["product-movements", id] as const,
   sales: ["sales"] as const,
   salesPaged: ["sales-paged"] as const,

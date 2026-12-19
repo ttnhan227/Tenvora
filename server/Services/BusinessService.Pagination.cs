@@ -45,7 +45,7 @@ public sealed partial class BusinessService
     }
 
     public async Task<ApiResult<PagedResult<ProductDto>>> GetProductsPagedAsync(
-        Guid tenantId, string? search, bool? active, int page, int pageSize, string? stock = null)
+        Guid tenantId, string? search, bool? active, int page, int pageSize, string? stock = null, string? category = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -54,10 +54,13 @@ public sealed partial class BusinessService
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
-            query = query.Where(p => p.Name.ToLower().Contains(term) || (p.Sku != null && p.Sku.ToLower().Contains(term)));
+            query = query.Where(p => p.Name.ToLower().Contains(term)
+                || (p.Sku != null && p.Sku.ToLower().Contains(term))
+                || (p.Category != null && p.Category.ToLower().Contains(term)));
         }
         if (active.HasValue) query = query.Where(p => p.IsActive == active.Value);
         query = ApplyStockFilter(query, stock);
+        query = ApplyCategoryFilter(query, category);
 
         var totalCount = await query.CountAsync();
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
@@ -73,21 +76,44 @@ public sealed partial class BusinessService
     }
 
     public async Task<ApiResult<PagedResult<SaleSummaryDto>>> GetSalesPagedAsync(
-        Guid tenantId, string? search, Guid? customerId, DateTime? from, DateTime? to, int page, int pageSize)
+        Guid tenantId, string? search, Guid? customerId, DateTime? from, DateTime? to, int page, int pageSize, string? status = null, string? paymentStatus = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
         var query = db.Sales.AsNoTracking().Where(s => s.TenantId == tenantId);
         if (customerId.HasValue) query = query.Where(s => s.CustomerId == customerId.Value);
-        if (from.HasValue) query = query.Where(s => s.SoldAt >= Utc(from.Value));
+        if (from.HasValue) query = query.Where(s => s.SoldAt >= Utc(from.Value.Date));
         if (to.HasValue) query = query.Where(s => s.SoldAt < Utc(to.Value.Date.AddDays(1)));
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalizedStatus = status.Trim().ToLower();
+            query = query.Where(s => s.Status.ToLower() == normalizedStatus);
+        }
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
             query = query.Where(s => s.SaleNumber.ToLower().Contains(term) ||
                 (s.Customer != null && s.Customer.Name.ToLower().Contains(term)) ||
                 s.Items.Any(i => i.ProductName.ToLower().Contains(term)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(paymentStatus))
+        {
+            var allSales = await query
+                .Include(s => s.Customer)
+                .Include(s => s.Items)
+                .Include(s => s.Payments)
+                .Include(s => s.Returns)
+                .OrderByDescending(s => s.SoldAt)
+                .ThenByDescending(s => s.CreatedAt)
+                .ToListAsync();
+            var filtered = allSales.Select(MapSale).Where(s => MatchesPaymentStatus(s.PaymentStatus, paymentStatus)).ToList();
+            var filteredCount = filtered.Count;
+            var filteredPages = (int)Math.Ceiling(filteredCount / (double)pageSize);
+            var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+            return ApiResult<PagedResult<SaleSummaryDto>>.Ok(
+                new PagedResult<SaleSummaryDto>(paged, filteredCount, page, pageSize, filteredPages));
         }
 
         var totalCount = await query.CountAsync();
@@ -97,6 +123,7 @@ public sealed partial class BusinessService
             .Include(s => s.Customer)
             .Include(s => s.Items)
             .Include(s => s.Payments)
+            .Include(s => s.Returns)
             .OrderByDescending(s => s.SoldAt)
             .ThenByDescending(s => s.CreatedAt)
             .Skip((page - 1) * pageSize)
@@ -109,21 +136,42 @@ public sealed partial class BusinessService
     }
 
     public async Task<ApiResult<PagedResult<PurchaseDto>>> GetPurchasesPagedAsync(
-        Guid tenantId, string? search, Guid? supplierId, DateTime? from, DateTime? to, int page, int pageSize)
+        Guid tenantId, string? search, Guid? supplierId, DateTime? from, DateTime? to, int page, int pageSize, string? status = null, string? paymentStatus = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
         var query = db.Purchases.AsNoTracking().Where(p => p.TenantId == tenantId);
         if (supplierId.HasValue) query = query.Where(p => p.SupplierId == supplierId);
-        if (from.HasValue) query = query.Where(p => p.PurchasedAt >= Utc(from.Value));
+        if (from.HasValue) query = query.Where(p => p.PurchasedAt >= Utc(from.Value.Date));
         if (to.HasValue) query = query.Where(p => p.PurchasedAt < Utc(to.Value.Date.AddDays(1)));
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalizedStatus = status.Trim().ToLower();
+            query = query.Where(p => p.Status.ToLower() == normalizedStatus);
+        }
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
             query = query.Where(p => p.PurchaseNumber.ToLower().Contains(term) ||
                 (p.Supplier != null && p.Supplier.Name.ToLower().Contains(term)) ||
                 p.Items.Any(i => i.Description.ToLower().Contains(term)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(paymentStatus))
+        {
+            var allPurchases = await query
+                .Include(p => p.Supplier)
+                .Include(p => p.Items)
+                .Include(p => p.Payments)
+                .OrderByDescending(p => p.PurchasedAt)
+                .ToListAsync();
+            var filtered = allPurchases.Select(MapPurchase).Where(p => MatchesPaymentStatus(p.PaymentStatus, paymentStatus)).ToList();
+            var filteredCount = filtered.Count;
+            var filteredPages = (int)Math.Ceiling(filteredCount / (double)pageSize);
+            var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+            return ApiResult<PagedResult<PurchaseDto>>.Ok(
+                new PagedResult<PurchaseDto>(paged, filteredCount, page, pageSize, filteredPages));
         }
 
         var totalCount = await query.CountAsync();

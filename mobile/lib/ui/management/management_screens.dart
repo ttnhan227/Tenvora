@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:csv/csv.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/localization/languages.dart';
 import '../../core/theme/tenvora_theme.dart';
@@ -26,13 +27,26 @@ class _ReportsScreenState extends State<ReportsScreen> {
   TenvoraRepository? _observedRepository;
   bool _initialized = false;
   String _period = 'month';
+  DateTime _fromDate = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  DateTime _toDate = DateTime.now();
 
   void _recordsChanged() {
     if (mounted) _reload();
   }
 
   Future<(Dashboard, DebtAgingReport?)> _load(TenvoraRepository repo) async {
-    final dash = await repo.dashboard(_period);
+    final dash =
+        _period == 'custom'
+            ? await repo.dashboard(
+              period: 'custom',
+              from: DateTime.utc(
+                _fromDate.year,
+                _fromDate.month,
+                _fromDate.day,
+              ),
+              to: DateTime.utc(_toDate.year, _toDate.month, _toDate.day),
+            )
+            : await repo.dashboard(period: _period);
     DebtAgingReport? aging;
     try {
       aging = await repo.debtAging();
@@ -40,6 +54,104 @@ class _ReportsScreenState extends State<ReportsScreen> {
       aging = null;
     }
     return (dash, aging);
+  }
+
+  String _formatShortDate(DateTime date) {
+    final d = date.day.toString().padLeft(2, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    return '$d/$m/${date.year}';
+  }
+
+  String _periodLabel(BuildContext context) => switch (_period) {
+    'today' => tr(context, 'Today', 'Hôm nay'),
+    'week' => tr(context, 'This week', 'Tuần này'),
+    'month' => tr(context, 'This month', 'Tháng này'),
+    'year' => tr(context, 'This year', 'Năm nay'),
+    'all' => tr(context, 'All time', 'Tất cả'),
+    'custom' => '${_formatShortDate(_fromDate)} - ${_formatShortDate(_toDate)}',
+    _ => _period,
+  };
+
+  Future<void> _pickDate({required bool isFrom}) async {
+    final initial = isFrom ? _fromDate : _toDate;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2020, 1, 1),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _period = 'custom';
+      if (isFrom) {
+        _fromDate = picked;
+        if (_fromDate.isAfter(_toDate)) {
+          _toDate = picked;
+        }
+      } else {
+        _toDate = picked;
+        if (_toDate.isBefore(_fromDate)) {
+          _fromDate = picked;
+        }
+      }
+      _future = _load(AppScope.of(context).repository);
+    });
+  }
+
+  Future<void> _copySummary(BuildContext context, Dashboard d) async {
+    final company =
+        AppScope.of(context).user?.companyName ??
+        tr(context, 'Tenvora Store', 'Cửa hàng Tenvora');
+    final periodText = _periodLabel(context);
+    final grossProfit = d.periodSales - d.periodCogs;
+    final lines = [
+      '$company — ${tr(context, 'Business report', 'Báo cáo kinh doanh')} ($periodText)',
+      '${tr(context, 'Revenue', 'Doanh thu')}: ${money(d.periodSales, d.currency)}',
+      '${tr(context, 'Cost of goods', 'Giá vốn')}: ${money(d.periodCogs, d.currency)}',
+      '${tr(context, 'Gross profit', 'Lợi nhuận gộp')}: ${money(grossProfit, d.currency)}',
+      '${tr(context, 'Operating expense', 'Chi phí hoạt động')}: ${money(d.periodExpenses, d.currency)}',
+      '${tr(context, 'Net profit', 'Lợi nhuận ròng')}: ${money(d.periodNetProfit, d.currency)}',
+      '${tr(context, 'Customer receivables', 'Phải thu khách hàng')}: ${money(d.outstandingCustomers, d.currency)}',
+      '${tr(context, 'Supplier payables', 'Phải trả nhà cung cấp')}: ${money(d.outstandingSuppliers, d.currency)}',
+    ];
+    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
+    if (context.mounted) {
+      showMessage(
+        context,
+        tr(context, 'Report summary copied', 'Đã sao chép tóm tắt báo cáo'),
+      );
+    }
+  }
+
+  String _csvCell(Object value) {
+    final text = '$value';
+    if (text.contains(',') || text.contains('"') || text.contains('\n')) {
+      return '"${text.replaceAll('"', '""')}"';
+    }
+    return text;
+  }
+
+  Future<void> _copyCsv(BuildContext context, Dashboard d) async {
+    final periodText = _periodLabel(context);
+    final grossProfit = d.periodSales - d.periodCogs;
+    final rows = [
+      ['Metric', 'Period', 'Currency', 'Amount'],
+      ['Revenue', periodText, d.currency, d.periodSales],
+      ['Cost of goods', periodText, d.currency, d.periodCogs],
+      ['Gross profit', periodText, d.currency, grossProfit],
+      ['Operating expense', periodText, d.currency, d.periodExpenses],
+      ['Net profit', periodText, d.currency, d.periodNetProfit],
+      ['Customer receivables', periodText, d.currency, d.outstandingCustomers],
+      ['Supplier payables', periodText, d.currency, d.outstandingSuppliers],
+    ];
+    final csvText = rows.map((row) => row.map(_csvCell).join(',')).join('\n');
+    await Clipboard.setData(ClipboardData(text: csvText));
+    if (context.mounted) {
+      showMessage(
+        context,
+        tr(context, 'CSV report copied', 'Đã sao chép báo cáo CSV'),
+      );
+    }
   }
 
   @override
@@ -97,42 +209,92 @@ class _ReportsScreenState extends State<ReportsScreen> {
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
+                PageIntro(
+                  title: tr(context, 'Business report', 'Báo cáo kinh doanh'),
+                  subtitle: tr(
+                    context,
+                    'A compact financial pulse',
+                    'Tổng quan tài chính nhanh',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final (code, en, vi) in const [
+                        ('today', 'Today', 'Hôm nay'),
+                        ('week', 'This week', 'Tuần này'),
+                        ('month', 'This month', 'Tháng này'),
+                        ('year', 'This year', 'Năm nay'),
+                        ('all', 'All time', 'Tất cả'),
+                        ('custom', 'Custom', 'Tùy chọn ngày'),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(tr(context, en, vi)),
+                            selected: _period == code,
+                            onSelected: (_) {
+                              _period = code;
+                              _reload();
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (_period == 'custom') ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _pickDate(isFrom: true),
+                          icon: const Icon(Icons.calendar_today, size: 16),
+                          label: Text(
+                            '${tr(context, 'From', 'Từ ngày')}: ${_formatShortDate(_fromDate)}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _pickDate(isFrom: false),
+                          icon: const Icon(Icons.event, size: 16),
+                          label: Text(
+                            '${tr(context, 'To', 'Đến ngày')}: ${_formatShortDate(_toDate)}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
-                      child: PageIntro(
-                        title: tr(
-                          context,
-                          'Business report',
-                          'Báo cáo kinh doanh',
-                        ),
-                        subtitle: tr(
-                          context,
-                          'A compact financial pulse',
-                          'Tổng quan tài chính nhanh',
+                      child: OutlinedButton.icon(
+                        onPressed: () => _copySummary(context, d),
+                        icon: const Icon(Icons.copy_outlined, size: 18),
+                        label: Text(
+                          tr(context, 'Copy report', 'Sao chép báo cáo'),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ),
-                    DropdownButton<String>(
-                      value: _period,
-                      items: [
-                        DropdownMenuItem(
-                          value: 'week',
-                          child: Text(tr(context, 'Week', 'Tuần')),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _copyCsv(context, d),
+                        icon: const Icon(Icons.table_chart_outlined, size: 18),
+                        label: Text(
+                          tr(context, 'Copy CSV', 'Sao chép CSV'),
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        DropdownMenuItem(
-                          value: 'month',
-                          child: Text(tr(context, 'Month', 'Tháng')),
-                        ),
-                        DropdownMenuItem(
-                          value: 'year',
-                          child: Text(tr(context, 'Year', 'Năm')),
-                        ),
-                      ],
-                      onChanged: (v) {
-                        _period = v!;
-                        _reload();
-                      },
+                      ),
                     ),
                   ],
                 ),

@@ -12,13 +12,14 @@ public sealed class SalesController(IBusinessService service) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get([FromQuery] string? search, [FromQuery] Guid? customerId,
-        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? page = null, [FromQuery] int? pageSize = null)
+        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? page = null, [FromQuery] int? pageSize = null,
+        [FromQuery] string? status = null, [FromQuery] string? paymentStatus = null)
     {
         if (page.HasValue)
         {
-            return (await service.GetSalesPagedAsync(User.GetTenantId(), search, customerId, from, to, page.Value, pageSize ?? 20)).ToActionResult();
+            return (await service.GetSalesPagedAsync(User.GetTenantId(), search, customerId, from, to, page.Value, pageSize ?? 20, status, paymentStatus)).ToActionResult();
         }
-        return (await service.GetSalesAsync(User.GetTenantId(), search, customerId, from, to)).ToActionResult();
+        return (await service.GetSalesAsync(User.GetTenantId(), search, customerId, from, to, status, paymentStatus)).ToActionResult();
     }
 
     [HttpGet("{id:guid}")]

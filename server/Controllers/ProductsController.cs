@@ -12,13 +12,13 @@ public sealed class ProductsController(IBusinessService service) : ControllerBas
 {
     [HttpGet]
     public async Task<IActionResult> Get([FromQuery] string? search, [FromQuery] bool? active = true,
-        [FromQuery] int? page = null, [FromQuery] int? pageSize = null, [FromQuery] string? stock = null)
+        [FromQuery] int? page = null, [FromQuery] int? pageSize = null, [FromQuery] string? stock = null, [FromQuery] string? category = null)
     {
         if (page.HasValue)
         {
-            return (await service.GetProductsPagedAsync(User.GetTenantId(), search, active, page.Value, pageSize ?? 20, stock)).ToActionResult();
+            return (await service.GetProductsPagedAsync(User.GetTenantId(), search, active, page.Value, pageSize ?? 20, stock, category)).ToActionResult();
         }
-        return (await service.GetProductsAsync(User.GetTenantId(), search, active, stock)).ToActionResult();
+        return (await service.GetProductsAsync(User.GetTenantId(), search, active, stock, category)).ToActionResult();
     }
 
     [HttpGet("{id:guid}")]
@@ -40,6 +40,10 @@ public sealed class ProductsController(IBusinessService service) : ControllerBas
     [HttpGet("units")]
     public async Task<IActionResult> GetUnits() =>
         (await service.GetDistinctProductUnitsAsync(User.GetTenantId())).ToActionResult();
+
+    [HttpGet("categories")]
+    public async Task<IActionResult> GetCategories() =>
+        (await service.GetDistinctProductCategoriesAsync(User.GetTenantId())).ToActionResult();
 
     [HttpGet("adjustments")]
     public async Task<IActionResult> GetAdjustments([FromQuery] Guid? productId) =>

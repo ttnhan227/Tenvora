@@ -447,5 +447,18 @@
   "1-30 days": "1-30 ngày",
   "31-60 days": "31-60 ngày",
   "61-90 days": "61-90 ngày",
-  "Over 90 days": "Trên 90 ngày"
+  "Over 90 days": "Trên 90 ngày",
+  "All categories": "Tất cả danh mục",
+  "Category (optional)": "Danh mục (không bắt buộc)",
+  "e.g. Beverages, Dry Goods": "Ví dụ: Đồ uống, Thực phẩm khô",
+  "This week": "Tuần này",
+  "This month": "Tháng này",
+  "This year": "Năm nay",
+  "All time": "Tất cả",
+  "Custom": "Tùy chọn ngày",
+  "Copy report": "Sao chép báo cáo",
+  "Copy CSV": "Sao chép CSV",
+  "Report summary copied": "Đã sao chép tóm tắt báo cáo",
+  "CSV report copied": "Đã sao chép báo cáo CSV",
+  "Tenvora Store": "Cửa hàng Tenvora"
 }

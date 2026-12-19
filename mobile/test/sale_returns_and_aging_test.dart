@@ -61,20 +61,23 @@ class _ReturnsAndAgingRepository extends TenvoraRepository {
   }
 
   @override
-  Future<Dashboard> dashboard([String period = 'month']) async =>
-      Dashboard.fromJson({
-        'currency': 'VND',
-        'periodSales': 1000000,
-        'periodCogs': 400000,
-        'periodExpenses': 100000,
-        'periodPurchases': 500000,
-        'periodNetProfit': 500000,
-        'outstandingCustomers': 600000,
-        'outstandingSuppliers': 0,
-        'unpaidCustomers': [],
-        'lowStockProducts': [],
-        'recentActivity': [],
-      });
+  Future<Dashboard> dashboard({
+    String period = 'month',
+    DateTime? from,
+    DateTime? to,
+  }) async => Dashboard.fromJson({
+    'currency': 'VND',
+    'periodSales': 1000000,
+    'periodCogs': 400000,
+    'periodExpenses': 100000,
+    'periodPurchases': 500000,
+    'periodNetProfit': 500000,
+    'outstandingCustomers': 600000,
+    'outstandingSuppliers': 0,
+    'unpaidCustomers': [],
+    'lowStockProducts': [],
+    'recentActivity': [],
+  });
 
   @override
   Future<DebtAgingReport> debtAging() async => DebtAgingReport.fromJson({

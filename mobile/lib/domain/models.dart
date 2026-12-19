@@ -175,6 +175,7 @@ class Product {
     required this.isActive,
     required this.trackInventory,
     this.sku,
+    this.category,
     this.minStockLevel,
     this.notes,
     this.imageDataUrl,
@@ -184,6 +185,7 @@ class Product {
     id: '${json['id'] ?? ''}',
     name: '${json['name'] ?? ''}',
     sku: jsonString(json['sku']),
+    category: jsonString(json['category']),
     unit: '${json['unit'] ?? 'item'}',
     defaultPrice: jsonDouble(json['defaultPrice']),
     costPrice: jsonDouble(json['costPrice']),
@@ -202,6 +204,7 @@ class Product {
   final String id;
   final String name;
   final String? sku;
+  final String? category;
   final String unit;
   final double defaultPrice;
   final double costPrice;

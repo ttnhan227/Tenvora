@@ -223,6 +223,7 @@ public class AppLocalizer : IAppLocalizer
             ["error.settings_admin_only"] = "Only workspace administrators can change workspace settings.",
             ["error.bank_account_name_too_long"] = "Bank account holder name must be 120 characters or fewer.",
             ["error.receipt_footer_too_long"] = "Receipt footer must be 300 characters or fewer.",
+            ["error.invalid_date_range"] = "Start date must be on or before end date.",
 
             // Agent chat responses
             ["agent.new_conversation"] = "New conversation",
@@ -458,6 +459,7 @@ public class AppLocalizer : IAppLocalizer
             ["agent.action_cancelled"] = "Đã hủy thao tác.",
             ["agent.action_undone"] = "Thao tác đã được hoàn tác và dữ liệu đã được phục hồi.",
             ["error.action_already_undone"] = "Thao tác này đã được hoàn tác trước đó.",
+            ["error.invalid_date_range"] = "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.",
             ["error.undo_window_expired"] = "Đã hết thời hạn hoàn tác 15 phút cho thao tác này.",
             ["agent.action_failed"] = "Không thể thực hiện: {0}",
             ["agent.prepared_action"] = "Tôi đã chuẩn bị thao tác: **{0}**.\n\nVui lòng kiểm tra chi tiết trên thẻ bên dưới rồi xác nhận để hoàn tất.",
@@ -481,7 +483,8 @@ public class AppLocalizer : IAppLocalizer
             ["execution.create_customer"] = "Cliente creado: {0}.",
             ["execution.create_product"] = "Producto creado: {0}.",
             ["agent.confirmed_and_executed"] = "Confirmado y ejecutado: {0}",
-            ["agent.action_cancelled"] = "Operación cancelada."
+            ["agent.action_cancelled"] = "Operación cancelada.",
+            ["error.invalid_date_range"] = "La fecha de inicio debe ser anterior o igual a la fecha de fin."
         },
 
         ["fr"] = new(StringComparer.OrdinalIgnoreCase)
@@ -499,7 +502,8 @@ public class AppLocalizer : IAppLocalizer
             ["execution.create_customer"] = "Client créé : {0}.",
             ["execution.create_product"] = "Produit créé : {0}.",
             ["agent.confirmed_and_executed"] = "Confirmé et exécuté : {0}",
-            ["agent.action_cancelled"] = "Opération annulée."
+            ["agent.action_cancelled"] = "Opération annulée.",
+            ["error.invalid_date_range"] = "La date de début doit être antérieure ou égale à la date de fin."
         },
 
         ["de"] = new(StringComparer.OrdinalIgnoreCase)
@@ -517,7 +521,8 @@ public class AppLocalizer : IAppLocalizer
             ["execution.create_customer"] = "Kunde erstellt: {0}.",
             ["execution.create_product"] = "Produkt erstellt: {0}.",
             ["agent.confirmed_and_executed"] = "Bestätigt und ausgeführt: {0}",
-            ["agent.action_cancelled"] = "Vorgang abgebrochen."
+            ["agent.action_cancelled"] = "Vorgang abgebrochen.",
+            ["error.invalid_date_range"] = "Das Startdatum muss vor oder am Enddatum liegen."
         },
 
         ["pt-BR"] = new(StringComparer.OrdinalIgnoreCase)
@@ -535,7 +540,8 @@ public class AppLocalizer : IAppLocalizer
             ["execution.create_customer"] = "Cliente criado: {0}.",
             ["execution.create_product"] = "Produto criado: {0}.",
             ["agent.confirmed_and_executed"] = "Confirmado e executado: {0}",
-            ["agent.action_cancelled"] = "Ação cancelada."
+            ["agent.action_cancelled"] = "Ação cancelada.",
+            ["error.invalid_date_range"] = "A data inicial deve ser anterior ou igual à data final."
         },
 
         ["id"] = new(StringComparer.OrdinalIgnoreCase)
@@ -553,7 +559,8 @@ public class AppLocalizer : IAppLocalizer
             ["execution.create_customer"] = "Pelanggan dibuat: {0}.",
             ["execution.create_product"] = "Produk dibuat: {0}.",
             ["agent.confirmed_and_executed"] = "Dikonfirmasi dan dijalankan: {0}",
-            ["agent.action_cancelled"] = "Tindakan dibatalkan."
+            ["agent.action_cancelled"] = "Tindakan dibatalkan.",
+            ["error.invalid_date_range"] = "Tanggal mulai harus sebelum atau sama dengan tanggal akhir."
         }
     };
 

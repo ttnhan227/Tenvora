@@ -447,5 +447,18 @@
   "1-30 days": "1-30 hari",
   "31-60 days": "31-60 hari",
   "61-90 days": "61-90 hari",
-  "Over 90 days": "Lebih dari 90 hari"
+  "Over 90 days": "Lebih dari 90 hari",
+  "All categories": "Semua kategori",
+  "Category (optional)": "Kategori (opsional)",
+  "e.g. Beverages, Dry Goods": "mis. Minuman, Bahan pokok",
+  "This week": "Minggu ini",
+  "This month": "Bulan ini",
+  "This year": "Tahun ini",
+  "All time": "Semua waktu",
+  "Custom": "Khusus",
+  "Copy report": "Salin laporan",
+  "Copy CSV": "Salin CSV",
+  "Report summary copied": "Ringkasan laporan disalin",
+  "CSV report copied": "Laporan CSV disalin",
+  "Tenvora Store": "Toko Tenvora"
 }

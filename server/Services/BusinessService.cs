@@ -120,16 +120,36 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
         return query;
     }
 
-    public async Task<ApiResult<List<ProductDto>>> GetProductsAsync(Guid tenantId, string? search, bool? active, string? stock = null)
+    private static IQueryable<Product> ApplyCategoryFilter(IQueryable<Product> query, string? category)
+    {
+        if (string.IsNullOrWhiteSpace(category)) return query;
+        var cat = category.Trim().ToLower();
+        return query.Where(p => p.Category != null && p.Category.ToLower() == cat);
+    }
+
+    private static bool MatchesPaymentStatus(string actualStatus, string? filter)
+    {
+        if (string.IsNullOrWhiteSpace(filter)) return true;
+        var normalized = filter.Trim().ToLowerInvariant().Replace("_", " ").Replace("-", " ");
+        var actual = actualStatus.Trim().ToLowerInvariant();
+        if (normalized == "partial" || normalized == "partially paid")
+            return actual == "partially paid";
+        return actual == normalized;
+    }
+
+    public async Task<ApiResult<List<ProductDto>>> GetProductsAsync(Guid tenantId, string? search, bool? active, string? stock = null, string? category = null)
     {
         var query = db.Products.AsNoTracking().Where(p => p.TenantId == tenantId);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
-            query = query.Where(p => p.Name.ToLower().Contains(term) || (p.Sku != null && p.Sku.ToLower().Contains(term)));
+            query = query.Where(p => p.Name.ToLower().Contains(term)
+                || (p.Sku != null && p.Sku.ToLower().Contains(term))
+                || (p.Category != null && p.Category.ToLower().Contains(term)));
         }
         if (active.HasValue) query = query.Where(p => p.IsActive == active.Value);
         query = ApplyStockFilter(query, stock);
+        query = ApplyCategoryFilter(query, category);
         var products = await query.OrderBy(p => p.Name).ToListAsync();
         return ApiResult<List<ProductDto>>.Ok(products.Select(MapProduct).ToList());
     }
@@ -159,7 +179,7 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
         var trackInventory = request.TrackInventory || request.StockQuantity > 0 || request.MinStockLevel.HasValue;
         var product = new Product
         {
-            Id = Guid.NewGuid(), TenantId = tenantId, Name = request.Name.Trim(), Sku = sku, Unit = request.Unit.Trim(),
+            Id = Guid.NewGuid(), TenantId = tenantId, Name = request.Name.Trim(), Sku = sku, Category = Clean(request.Category), Unit = request.Unit.Trim(),
             DefaultPrice = RoundMoney(request.DefaultPrice, currency), CostPrice = RoundMoney(request.CostPrice, currency),
             StockQuantity = Money(request.StockQuantity), MinStockLevel = request.MinStockLevel.HasValue ? Money(request.MinStockLevel.Value) : null,
             Currency = currency, Notes = Clean(request.Notes), ImageDataUrl = image,
@@ -189,6 +209,7 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
             return ApiResult<ProductDto>.Conflict(L("error.duplicate_sku"), "duplicate_sku");
         product.Name = request.Name.Trim();
         product.Sku = sku;
+        product.Category = Clean(request.Category);
         product.Unit = request.Unit.Trim();
         product.DefaultPrice = RoundMoney(request.DefaultPrice, product.Currency);
         if (request.CostPrice.HasValue) product.CostPrice = RoundMoney(request.CostPrice.Value, product.Currency);
@@ -230,13 +251,18 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
             "Product deleted permanently.");
     }
 
-    public async Task<ApiResult<List<SaleSummaryDto>>> GetSalesAsync(Guid tenantId, string? search, Guid? customerId, DateTime? from, DateTime? to)
+    public async Task<ApiResult<List<SaleSummaryDto>>> GetSalesAsync(Guid tenantId, string? search, Guid? customerId, DateTime? from, DateTime? to, string? status = null, string? paymentStatus = null)
     {
         var query = db.Sales.AsNoTracking().Where(s => s.TenantId == tenantId)
-            .Include(s => s.Customer).Include(s => s.Items).Include(s => s.Payments).AsQueryable();
+            .Include(s => s.Customer).Include(s => s.Items).Include(s => s.Payments).Include(s => s.Returns).AsQueryable();
         if (customerId.HasValue) query = query.Where(s => s.CustomerId == customerId.Value);
-        if (from.HasValue) query = query.Where(s => s.SoldAt >= Utc(from.Value));
+        if (from.HasValue) query = query.Where(s => s.SoldAt >= Utc(from.Value.Date));
         if (to.HasValue) query = query.Where(s => s.SoldAt < Utc(to.Value.Date.AddDays(1)));
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalizedStatus = status.Trim().ToLower();
+            query = query.Where(s => s.Status.ToLower() == normalizedStatus);
+        }
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
@@ -245,7 +271,10 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
                 s.Items.Any(i => i.ProductName.ToLower().Contains(term)));
         }
         var sales = await query.OrderByDescending(s => s.SoldAt).ThenByDescending(s => s.CreatedAt).ToListAsync();
-        return ApiResult<List<SaleSummaryDto>>.Ok(sales.Select(MapSale).ToList());
+        var mapped = sales.Select(MapSale);
+        if (!string.IsNullOrWhiteSpace(paymentStatus))
+            mapped = mapped.Where(s => MatchesPaymentStatus(s.PaymentStatus, paymentStatus));
+        return ApiResult<List<SaleSummaryDto>>.Ok(mapped.ToList());
     }
 
     public async Task<ApiResult<SaleSummaryDto>> GetSaleAsync(Guid tenantId, Guid saleId)
@@ -683,7 +712,7 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
     }
 
     private static ProductDto MapProduct(Product p) =>
-        new(p.Id, p.Name, p.Sku, p.Unit, p.DefaultPrice, p.CostPrice, p.StockQuantity, p.MinStockLevel, p.Currency, p.IsActive, p.Notes, p.CreatedAt, p.TrackInventory, p.ImageDataUrl);
+        new(p.Id, p.Name, p.Sku, p.Unit, p.DefaultPrice, p.CostPrice, p.StockQuantity, p.MinStockLevel, p.Currency, p.IsActive, p.Notes, p.CreatedAt, p.TrackInventory, p.ImageDataUrl, p.Category);
 
     private static SaleReturnDto MapSaleReturn(SaleReturn ret) => new(
         ret.Id,

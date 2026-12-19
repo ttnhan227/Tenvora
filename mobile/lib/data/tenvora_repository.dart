@@ -169,10 +169,20 @@ class TenvoraRepository {
     );
   }
 
-  Future<Dashboard> dashboard([String period = 'today']) async =>
-      Dashboard.fromJson(
-        await _api.get('/business-dashboard', query: {'period': period}),
-      );
+  Future<Dashboard> dashboard({
+    String period = 'today',
+    DateTime? from,
+    DateTime? to,
+  }) async => Dashboard.fromJson(
+    await _api.get(
+      '/business-dashboard',
+      query: {
+        'period': (from != null || to != null) ? 'custom' : period,
+        if (from != null) 'from': from.toUtc().toIso8601String(),
+        if (to != null) 'to': to.toUtc().toIso8601String(),
+      },
+    ),
+  );
 
   Future<PagedResult<Customer>> customers({
     String search = '',
@@ -244,6 +254,7 @@ class TenvoraRepository {
     int page = 1,
     bool? active = true,
     String? stock,
+    String? category,
   }) async {
     final body = await _api.get(
       '/products',
@@ -251,6 +262,7 @@ class TenvoraRepository {
         'search': search.isEmpty ? null : search,
         'active': active,
         'stock': stock,
+        if (category != null && category.isNotEmpty) 'category': category,
         'page': page,
         'pageSize': 20,
       },
@@ -261,6 +273,15 @@ class TenvoraRepository {
       page: jsonInt(body['page']),
       totalPages: jsonInt(body['totalPages']),
     );
+  }
+
+  Future<List<String>> productCategories() async {
+    final body = await _api.get('/products/categories');
+    final raw = body['value'];
+    if (raw is List) {
+      return raw.map((e) => '$e'.trim()).where((e) => e.isNotEmpty).toList();
+    }
+    return const <String>[];
   }
 
   Future<List<Product>> allProducts() async =>

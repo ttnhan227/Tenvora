@@ -13,6 +13,8 @@ import { QueryErrorState } from "@/components/business/QueryErrorState";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { EmptyState, LoadingState } from "@/components/business/BusinessUI";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { businessMoney, businessService } from "@/services/businessService";
@@ -26,24 +28,56 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-type ReportPeriodKey = "month" | "last_month" | "quarter" | "year" | "all";
+type ReportPeriodKey = "today" | "week" | "month" | "last_month" | "quarter" | "year" | "all" | "custom";
+
+function toDateInputValue(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
 export default function ReportsPage() {
   const { user } = useAuth();
   const { isVietnamese, t } = useLanguage();
   const [selectedPeriod, setSelectedPeriod] = useState<ReportPeriodKey>("month");
+  const [customFrom, setCustomFrom] = useState<string>(() => {
+    const now = new Date();
+    return toDateInputValue(new Date(now.getFullYear(), now.getMonth(), 1));
+  });
+  const [customTo, setCustomTo] = useState<string>(() => toDateInputValue(new Date()));
+
+  const isInvalidCustomRange =
+    selectedPeriod === "custom" && Boolean(customFrom && customTo && customFrom > customTo);
 
   // Calculate Date Boundaries
   const dateRange = useMemo(() => {
     const now = new Date();
     const year = now.getFullYear();
     const month = now.getMonth();
+    const localeCode = isVietnamese ? "vi-VN" : "en-US";
+
+    if (selectedPeriod === "today") {
+      const from = new Date(Date.UTC(year, month, now.getDate()));
+      const to = new Date(Date.UTC(year, month, now.getDate(), 23, 59, 59));
+      const rangeLabel = from.toLocaleDateString(localeCode);
+      return { from: from.toISOString(), to: to.toISOString(), backendPeriod: "today", label: t("reports.presetToday"), rangeLabel };
+    }
+
+    if (selectedPeriod === "week") {
+      const dayOfWeek = now.getDay();
+      const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+      const from = new Date(Date.UTC(year, month, now.getDate() - diffToMonday));
+      const to = new Date(Date.UTC(year, month, now.getDate(), 23, 59, 59));
+      const rangeLabel = `${from.toLocaleDateString(localeCode)} – ${to.toLocaleDateString(localeCode)}`;
+      return { from: from.toISOString(), to: to.toISOString(), backendPeriod: "week", label: t("reports.presetWeek"), rangeLabel };
+    }
 
     if (selectedPeriod === "month") {
       const from = new Date(Date.UTC(year, month, 1));
       const to = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59));
       const label = isVietnamese ? `Tháng ${(month + 1).toString().padStart(2, "0")}/${year}` : `${now.toLocaleString("en-US", { month: "long" })} ${year}`;
-      const rangeLabel = `${from.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")} – ${to.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")}`;
+      const rangeLabel = `${from.toLocaleDateString(localeCode)} – ${to.toLocaleDateString(localeCode)}`;
       return { from: from.toISOString(), to: to.toISOString(), backendPeriod: "month", label, rangeLabel };
     }
 
@@ -55,7 +89,7 @@ export default function ReportsPage() {
       const label = isVietnamese
         ? `Tháng ${(lastMonth + 1).toString().padStart(2, "0")}/${lastMonthYear} (Tháng trước)`
         : `${new Date(lastMonthYear, lastMonth, 1).toLocaleString("en-US", { month: "long" })} ${lastMonthYear} (Last month)`;
-      const rangeLabel = `${from.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")} – ${to.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")}`;
+      const rangeLabel = `${from.toLocaleDateString(localeCode)} – ${to.toLocaleDateString(localeCode)}`;
       return { from: from.toISOString(), to: to.toISOString(), backendPeriod: "custom", label, rangeLabel };
     }
 
@@ -64,7 +98,7 @@ export default function ReportsPage() {
       const from = new Date(Date.UTC(year, q * 3, 1));
       const to = new Date(Date.UTC(year, (q + 1) * 3, 0, 23, 59, 59));
       const label = isVietnamese ? `Quý ${q + 1}/${year}` : `Q${q + 1} ${year}`;
-      const rangeLabel = `${from.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")} – ${to.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")}`;
+      const rangeLabel = `${from.toLocaleDateString(localeCode)} – ${to.toLocaleDateString(localeCode)}`;
       return { from: from.toISOString(), to: to.toISOString(), backendPeriod: "custom", label, rangeLabel };
     }
 
@@ -72,8 +106,28 @@ export default function ReportsPage() {
       const from = new Date(Date.UTC(year, 0, 1));
       const to = new Date(Date.UTC(year, 11, 31, 23, 59, 59));
       const label = isVietnamese ? `Năm ${year}` : `Year ${year}`;
-      const rangeLabel = `${from.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")} – ${to.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")}`;
+      const rangeLabel = `${from.toLocaleDateString(localeCode)} – ${to.toLocaleDateString(localeCode)}`;
       return { from: from.toISOString(), to: to.toISOString(), backendPeriod: "year", label, rangeLabel };
+    }
+
+    if (selectedPeriod === "custom") {
+      const fromDate = customFrom ? new Date(`${customFrom}T00:00:00.000Z`) : undefined;
+      const toDate = customTo ? new Date(`${customTo}T23:59:59.000Z`) : undefined;
+      const rangeLabel =
+        fromDate && toDate
+          ? `${fromDate.toLocaleDateString(localeCode)} – ${toDate.toLocaleDateString(localeCode)}`
+          : fromDate
+          ? `${fromDate.toLocaleDateString(localeCode)} – …`
+          : toDate
+          ? `… – ${toDate.toLocaleDateString(localeCode)}`
+          : t("reports.customRangeLabel");
+      return {
+        from: fromDate?.toISOString(),
+        to: toDate?.toISOString(),
+        backendPeriod: "custom",
+        label: t("reports.customRangeLabel"),
+        rangeLabel,
+      };
     }
 
     return {
@@ -83,27 +137,31 @@ export default function ReportsPage() {
       label: isVietnamese ? "Toàn bộ lịch sử (Tổng thể)" : "All Time (Overall)",
       rangeLabel: isVietnamese ? "Tất cả các giao dịch từ trước đến nay" : "Full business history",
     };
-  }, [selectedPeriod, isVietnamese]);
+  }, [selectedPeriod, customFrom, customTo, isVietnamese, t]);
 
   // Data queries
   const dashboardQuery = useQuery({
     queryKey: ["reports-dashboard", selectedPeriod, dateRange.from, dateRange.to],
     queryFn: () => businessService.getDashboard(dateRange.backendPeriod, dateRange.from, dateRange.to),
+    enabled: !isInvalidCustomRange,
   });
 
   const salesQuery = useQuery({
     queryKey: ["reports-sales", selectedPeriod, dateRange.from, dateRange.to],
     queryFn: () => businessService.getSales("", undefined, dateRange.from, dateRange.to),
+    enabled: !isInvalidCustomRange,
   });
 
   const expensesQuery = useQuery({
     queryKey: ["reports-expenses", selectedPeriod, dateRange.from, dateRange.to],
     queryFn: () => businessService.getBusinessExpenses("", "", dateRange.from, dateRange.to),
+    enabled: !isInvalidCustomRange,
   });
 
   const purchasesQuery = useQuery({
     queryKey: ["reports-purchases", selectedPeriod, dateRange.from, dateRange.to],
     queryFn: () => businessService.getPurchases("", undefined, dateRange.from, dateRange.to),
+    enabled: !isInvalidCustomRange,
   });
 
   const debtAgingQuery = useQuery({
@@ -221,7 +279,7 @@ export default function ReportsPage() {
               <Button
                 variant="outline"
                 onClick={handleExportCsv}
-                disabled={isLoading || !!failedQuery}
+                disabled={isLoading || !!failedQuery || isInvalidCustomRange}
                 className="gap-1.5"
               >
                 <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
@@ -230,7 +288,7 @@ export default function ReportsPage() {
               <Button
                 variant="outline"
                 onClick={handleDownloadHtml}
-                disabled={isLoading || !!failedQuery}
+                disabled={isLoading || !!failedQuery || isInvalidCustomRange}
                 className="gap-1.5"
               >
                 <Download className="h-4 w-4 text-primary" />
@@ -238,7 +296,7 @@ export default function ReportsPage() {
               </Button>
               <Button
                 onClick={handlePrint}
-                disabled={isLoading || !!failedQuery}
+                disabled={isLoading || !!failedQuery || isInvalidCustomRange}
                 className="gap-1.5 font-bold"
               >
                 <Printer className="h-4 w-4" />
@@ -246,36 +304,75 @@ export default function ReportsPage() {
               </Button>
             </div>
           </div>
-          <div className="relative flex flex-col gap-3 border-t bg-muted/20 px-5 py-4 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
-              <Calendar className="h-4 w-4 text-primary" />
-              <span>{isVietnamese ? "Chọn kỳ báo cáo" : "Select reporting period"}</span>
+          <div className="relative space-y-3 border-t bg-muted/20 px-5 py-4 sm:px-8">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
+                <Calendar className="h-4 w-4 text-primary" />
+                <span>{isVietnamese ? "Chọn kỳ báo cáo" : "Select reporting period"}</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { key: "today", label: t("reports.presetToday") },
+                    { key: "week", label: t("reports.presetWeek") },
+                    { key: "month", label: t("reports.presetMonth") },
+                    { key: "last_month", label: t("reports.presetLastMonth") },
+                    { key: "quarter", label: t("reports.presetQuarter") },
+                    { key: "year", label: t("reports.presetYear") },
+                    { key: "all", label: t("reports.presetAll") },
+                    { key: "custom", label: t("reports.presetCustom") },
+                  ] as const
+                ).map((p) => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => setSelectedPeriod(p.key)}
+                    className={cn(
+                      "rounded-full border px-3.5 py-2 text-xs font-semibold transition-all",
+                      selectedPeriod === p.key
+                        ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                        : "border-transparent bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground"
+                    )}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  { key: "month", vi: "Tháng này", en: "This Month" },
-                  { key: "last_month", vi: "Tháng trước", en: "Last Month" },
-                  { key: "quarter", vi: "Quý này", en: "This Quarter" },
-                  { key: "year", vi: "Năm nay", en: "This Year" },
-                  { key: "all", vi: "Tất cả", en: "All Time" },
-                ] as const
-              ).map((p) => (
-                <button
-                  key={p.key}
-                  type="button"
-                  onClick={() => setSelectedPeriod(p.key)}
-                  className={cn(
-                    "rounded-full border px-3.5 py-2 text-xs font-semibold transition-all",
-                    selectedPeriod === p.key
-                      ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                      : "border-transparent bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground"
-                  )}
-                >
-                  {isVietnamese ? p.vi : p.en}
-                </button>
-              ))}
-            </div>
+
+            {selectedPeriod === "custom" && (
+              <div className="flex flex-col gap-3 border-t border-dashed pt-3 sm:flex-row sm:items-end">
+                <div className="space-y-1">
+                  <Label htmlFor="report-from-date" className="text-xs text-muted-foreground">
+                    {t("statement.fromDate")}
+                  </Label>
+                  <Input
+                    id="report-from-date"
+                    type="date"
+                    value={customFrom}
+                    onChange={(e) => setCustomFrom(e.target.value)}
+                    className="h-10 w-full sm:w-44 bg-card"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="report-to-date" className="text-xs text-muted-foreground">
+                    {t("statement.toDate")}
+                  </Label>
+                  <Input
+                    id="report-to-date"
+                    type="date"
+                    value={customTo}
+                    onChange={(e) => setCustomTo(e.target.value)}
+                    className="h-10 w-full sm:w-44 bg-card"
+                  />
+                </div>
+                {isInvalidCustomRange && (
+                  <p role="alert" className="text-xs font-semibold text-destructive pb-2">
+                    {t("reports.invalidDateRange")}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </section>
 

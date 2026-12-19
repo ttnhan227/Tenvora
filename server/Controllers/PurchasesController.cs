@@ -12,13 +12,14 @@ public sealed class PurchasesController(IBusinessService service) : ControllerBa
 {
     [HttpGet]
     public async Task<IActionResult> Get([FromQuery] string? search, [FromQuery] Guid? supplierId,
-        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? page = null, [FromQuery] int? pageSize = null)
+        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] int? page = null, [FromQuery] int? pageSize = null,
+        [FromQuery] string? status = null, [FromQuery] string? paymentStatus = null)
     {
         if (page.HasValue)
         {
-            return (await service.GetPurchasesPagedAsync(User.GetTenantId(), search, supplierId, from, to, page.Value, pageSize ?? 20)).ToActionResult();
+            return (await service.GetPurchasesPagedAsync(User.GetTenantId(), search, supplierId, from, to, page.Value, pageSize ?? 20, status, paymentStatus)).ToActionResult();
         }
-        return (await service.GetPurchasesAsync(User.GetTenantId(), search, supplierId, from, to)).ToActionResult();
+        return (await service.GetPurchasesAsync(User.GetTenantId(), search, supplierId, from, to, status, paymentStatus)).ToActionResult();
     }
 
     [HttpGet("{id:guid}")]

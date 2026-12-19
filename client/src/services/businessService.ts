@@ -34,6 +34,7 @@ export interface Product {
   id: string;
   name: string;
   sku?: string;
+  category?: string | null;
   unit: string;
   defaultPrice: number;
   costPrice: number;
@@ -370,6 +371,7 @@ export interface CustomerInput {
 export interface ProductInput {
   name: string;
   sku?: string;
+  category?: string;
   unit: string;
   defaultPrice: number;
   costPrice?: number;
@@ -506,9 +508,9 @@ export const businessService = {
     return response.data.data;
   },
 
-  async getProducts(search = "", active?: boolean, stock?: string): Promise<Product[]> {
+  async getProducts(search = "", active?: boolean, stock?: string, category?: string): Promise<Product[]> {
     const response = await apiClient.get("/products", {
-      params: { search: search || undefined, active, stock: stock || undefined },
+      params: { search: search || undefined, active, stock: stock || undefined, category: category || undefined },
     });
     return response.data.data;
   },
@@ -519,10 +521,16 @@ export const businessService = {
     page = 1,
     pageSize = 20,
     stock?: string,
+    category?: string,
   ): Promise<PagedResult<Product>> {
     const response = await apiClient.get("/products", {
-      params: { search: search || undefined, active, page, pageSize, stock: stock || undefined },
+      params: { search: search || undefined, active, page, pageSize, stock: stock || undefined, category: category || undefined },
     });
+    return response.data.data;
+  },
+
+  async getProductCategories(): Promise<string[]> {
+    const response = await apiClient.get("/products/categories");
     return response.data.data;
   },
 
@@ -565,13 +573,17 @@ export const businessService = {
     return response.data.data;
   },
 
-  async getSales(search = "", customerId?: string, from?: string, to?: string): Promise<Sale[]> {
-    const response = await apiClient.get("/sales", { params: { search: search || undefined, customerId, from, to } });
+  async getSales(search = "", customerId?: string, from?: string, to?: string, status?: string, paymentStatus?: string): Promise<Sale[]> {
+    const response = await apiClient.get("/sales", {
+      params: { search: search || undefined, customerId, from, to, status: status || undefined, paymentStatus: paymentStatus || undefined },
+    });
     return response.data.data;
   },
 
-  async getSalesPaged(search = "", customerId?: string, from?: string, to?: string, page = 1, pageSize = 20): Promise<PagedResult<Sale>> {
-    const response = await apiClient.get("/sales", { params: { search: search || undefined, customerId, from, to, page, pageSize } });
+  async getSalesPaged(search = "", customerId?: string, from?: string, to?: string, page = 1, pageSize = 20, status?: string, paymentStatus?: string): Promise<PagedResult<Sale>> {
+    const response = await apiClient.get("/sales", {
+      params: { search: search || undefined, customerId, from, to, page, pageSize, status: status || undefined, paymentStatus: paymentStatus || undefined },
+    });
     return response.data.data;
   },
 
@@ -683,13 +695,17 @@ export const businessService = {
     return response.data.data;
   },
 
-  async getPurchases(search = "", supplierId?: string, from?: string, to?: string): Promise<Purchase[]> {
-    const response = await apiClient.get("/purchases", { params: { search: search || undefined, supplierId, from, to } });
+  async getPurchases(search = "", supplierId?: string, from?: string, to?: string, status?: string, paymentStatus?: string): Promise<Purchase[]> {
+    const response = await apiClient.get("/purchases", {
+      params: { search: search || undefined, supplierId, from, to, status: status || undefined, paymentStatus: paymentStatus || undefined },
+    });
     return response.data.data;
   },
 
-  async getPurchasesPaged(search = "", supplierId?: string, from?: string, to?: string, page = 1, pageSize = 20): Promise<PagedResult<Purchase>> {
-    const response = await apiClient.get("/purchases", { params: { search: search || undefined, supplierId, from, to, page, pageSize } });
+  async getPurchasesPaged(search = "", supplierId?: string, from?: string, to?: string, page = 1, pageSize = 20, status?: string, paymentStatus?: string): Promise<PagedResult<Purchase>> {
+    const response = await apiClient.get("/purchases", {
+      params: { search: search || undefined, supplierId, from, to, page, pageSize, status: status || undefined, paymentStatus: paymentStatus || undefined },
+    });
     return response.data.data;
   },
 

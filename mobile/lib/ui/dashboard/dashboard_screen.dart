@@ -52,7 +52,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   bool _initialized = false;
   void _load() {
-    _future = AppScope.of(context).repository.dashboard(_period);
+    _future = AppScope.of(context).repository.dashboard(period: _period);
   }
 
   Future<void> _refresh() async {

@@ -34,6 +34,7 @@ class _StocktakeRepository extends TenvoraRepository {
     int page = 1,
     bool? active = true,
     String? stock,
+    String? category,
   }) async {
     lastStockFilter = stock;
     return PagedResult(

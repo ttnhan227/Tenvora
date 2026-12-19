@@ -14,6 +14,9 @@ public sealed class Product
     [MaxLength(100)]
     public string? Sku { get; set; }
 
+    [MaxLength(80)]
+    public string? Category { get; set; }
+
     [MaxLength(40)]
     public string Unit { get; set; } = "item";
 

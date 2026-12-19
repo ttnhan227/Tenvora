@@ -58,7 +58,8 @@ public record ProductDto(
     string? Notes,
     DateTime CreatedAt,
     bool TrackInventory = false,
-    string? ImageDataUrl = null
+    string? ImageDataUrl = null,
+    string? Category = null
 );
 
 public record RecordDeletionResultDto(
@@ -78,7 +79,8 @@ public record CreateProductRequest(
     decimal StockQuantity = 0m,
     decimal? MinStockLevel = null,
     bool TrackInventory = false,
-    string? ImageDataUrl = null
+    string? ImageDataUrl = null,
+    [MaxLength(80)] string? Category = null
 );
 
 public record UpdateProductRequest(
@@ -93,7 +95,8 @@ public record UpdateProductRequest(
     decimal? MinStockLevel = null,
     bool? TrackInventory = null,
     string? ImageDataUrl = null,
-    bool RemoveImage = false
+    bool RemoveImage = false,
+    [MaxLength(80)] string? Category = null
 );
 
 public record CreateSaleItemRequest(Guid ProductId, decimal Quantity, decimal? UnitPrice = null);

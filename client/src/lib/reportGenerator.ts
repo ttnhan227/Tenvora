@@ -6,7 +6,7 @@ export interface BusinessReportData {
   businessType?: string;
   phone?: string;
   currency: string;
-  period: "month" | "last_month" | "quarter" | "year" | "all" | "custom";
+  period: "today" | "week" | "month" | "last_month" | "quarter" | "year" | "all" | "custom";
   periodLabel: string;
   dateRangeLabel?: string;
   generatedAt?: string;

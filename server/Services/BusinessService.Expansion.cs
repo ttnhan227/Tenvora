@@ -169,13 +169,18 @@ public sealed partial class BusinessService
             "Supplier deleted permanently.");
     }
 
-    public async Task<ApiResult<List<PurchaseDto>>> GetPurchasesAsync(Guid tenantId, string? search, Guid? supplierId, DateTime? from, DateTime? to)
+    public async Task<ApiResult<List<PurchaseDto>>> GetPurchasesAsync(Guid tenantId, string? search, Guid? supplierId, DateTime? from, DateTime? to, string? status = null, string? paymentStatus = null)
     {
         var query = db.Purchases.AsNoTracking().Where(p => p.TenantId == tenantId)
             .Include(p => p.Supplier).Include(p => p.Items).Include(p => p.Payments).AsQueryable();
         if (supplierId.HasValue) query = query.Where(p => p.SupplierId == supplierId);
-        if (from.HasValue) query = query.Where(p => p.PurchasedAt >= Utc(from.Value));
+        if (from.HasValue) query = query.Where(p => p.PurchasedAt >= Utc(from.Value.Date));
         if (to.HasValue) query = query.Where(p => p.PurchasedAt < Utc(to.Value.Date.AddDays(1)));
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalizedStatus = status.Trim().ToLower();
+            query = query.Where(p => p.Status.ToLower() == normalizedStatus);
+        }
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
@@ -183,7 +188,10 @@ public sealed partial class BusinessService
                 (p.Supplier != null && p.Supplier.Name.ToLower().Contains(term)) ||
                 p.Items.Any(i => i.Description.ToLower().Contains(term)));
         }
-        return ApiResult<List<PurchaseDto>>.Ok((await query.OrderByDescending(p => p.PurchasedAt).ToListAsync()).Select(MapPurchase).ToList());
+        var mapped = (await query.OrderByDescending(p => p.PurchasedAt).ToListAsync()).Select(MapPurchase);
+        if (!string.IsNullOrWhiteSpace(paymentStatus))
+            mapped = mapped.Where(p => MatchesPaymentStatus(p.PaymentStatus, paymentStatus));
+        return ApiResult<List<PurchaseDto>>.Ok(mapped.ToList());
     }
 
     public async Task<ApiResult<PurchaseDto>> GetPurchaseAsync(Guid tenantId, Guid purchaseId)
@@ -491,10 +499,16 @@ public sealed partial class BusinessService
 
         DateTime periodStart;
         DateTime periodEnd = todayEnd;
+        var isCustomRange = from.HasValue || to.HasValue;
 
-        if (from.HasValue)
+        if (from.HasValue && to.HasValue && Utc(from.Value).Date > Utc(to.Value).Date)
         {
-            periodStart = Utc(from.Value);
+            return ApiResult<BusinessDashboardDto>.Validation(L("error.invalid_date_range"), "invalid_date_range");
+        }
+
+        if (isCustomRange)
+        {
+            periodStart = from.HasValue ? Utc(from.Value.Date) : DateTime.MinValue;
             periodEnd = to.HasValue ? Utc(to.Value.Date.AddDays(1)) : todayEnd;
             normalizedPeriod = "custom";
         }
@@ -542,12 +556,14 @@ public sealed partial class BusinessService
             .Select(x => MapDashboardSupplier(x.Supplier, x.Purchases, currency)).Where(s => s.OutstandingBalance > 0)
             .OrderByDescending(s => s.OutstandingBalance).Take(5).ToList();
 
-        var activity = sales.Select(s => new BusinessActivityDto("Sale", s.Id, s.Customer?.Name ?? "Customer", s.SaleNumber, s.TotalAmount, s.SoldAt))
+        var activityQuery = sales.Select(s => new BusinessActivityDto("Sale", s.Id, s.Customer?.Name ?? "Customer", s.SaleNumber, s.TotalAmount, s.SoldAt))
             .Concat(sales.SelectMany(s => s.Payments.Where(p => !p.IsReversed).Select(p => new BusinessActivityDto("Customer payment", p.Id, s.Customer?.Name ?? "Customer", s.SaleNumber, p.Amount, p.PaidAt))))
             .Concat(purchases.Select(p => new BusinessActivityDto("Purchase", p.Id, p.Supplier?.Name ?? "Supplier", p.PurchaseNumber, p.TotalAmount, p.PurchasedAt)))
             .Concat(purchases.SelectMany(p => p.Payments.Where(x => !x.IsReversed).Select(x => new BusinessActivityDto("Supplier payment", x.Id, p.Supplier?.Name ?? "Supplier", p.PurchaseNumber, x.Amount, x.PaidAt))))
-            .Concat(expenses.Select(e => new BusinessActivityDto("Expense", e.Id, e.Category, e.Description ?? "Expense", e.Amount, e.ExpenseDate)))
-            .OrderByDescending(a => a.OccurredAt).Take(10).ToList();
+            .Concat(expenses.Select(e => new BusinessActivityDto("Expense", e.Id, e.Category, e.Description ?? "Expense", e.Amount, e.ExpenseDate)));
+        if (isCustomRange)
+            activityQuery = activityQuery.Where(a => a.OccurredAt >= periodStart && a.OccurredAt < periodEnd);
+        var activity = activityQuery.OrderByDescending(a => a.OccurredAt).Take(10).ToList();
 
         var todaySalesAmount = Money(sales.Where(s => s.SoldAt >= todayStart && s.SoldAt < todayEnd).Sum(s => s.TotalAmount));
         var todayPaymentsAmount = Money(sales.SelectMany(s => s.Payments).Where(p => !p.IsReversed && p.PaidAt >= todayStart && p.PaidAt < todayEnd).Sum(p => p.Amount));
@@ -628,6 +644,24 @@ public sealed partial class BusinessService
         foreach (var p in commonPresets) merged.Add(p);
 
         return ApiResult<List<string>>.Ok(merged.OrderBy(u => u).ToList());
+    }
+
+    public async Task<ApiResult<List<string>>> GetDistinctProductCategoriesAsync(Guid tenantId)
+    {
+        var raw = await db.Products.AsNoTracking()
+            .Where(p => p.TenantId == tenantId && p.Category != null && p.Category != "")
+            .Select(p => p.Category!)
+            .ToListAsync();
+
+        var distinct = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in raw)
+        {
+            var trimmed = item.Trim();
+            if (!string.IsNullOrWhiteSpace(trimmed))
+                distinct.Add(trimmed);
+        }
+
+        return ApiResult<List<string>>.Ok(distinct.OrderBy(c => c, StringComparer.OrdinalIgnoreCase).ToList());
     }
 
     public async Task<ApiResult<List<DashboardAttentionItemDto>>> GetDashboardAttentionItemsAsync(Guid tenantId)

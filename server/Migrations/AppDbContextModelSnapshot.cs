@@ -295,6 +295,10 @@ namespace Tenvora.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Category")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
                     b.Property<decimal>("CostPrice")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(18, 4)
@@ -361,6 +365,8 @@ namespace Tenvora.Api.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Category");
 
                     b.HasIndex("TenantId", "IsActive");
 

@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/tenvora_theme.dart';
 import '../../core/utils/formatters.dart';
+import '../../data/tenvora_repository.dart';
 import '../../domain/models.dart';
 import '../../state/app_controller.dart';
 import '../widgets/common.dart';
@@ -373,6 +374,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
   int _page = 1;
   String _status = 'Active';
   String? _stockFilter;
+  String? _categoryFilter;
+  List<String> _categories = const [];
   @override
   void dispose() {
     _search.dispose();
@@ -389,12 +392,26 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   void _load() {
-    _future = AppScope.of(context).repository.products(
+    final repo = AppScope.of(context).repository;
+    _future = repo.products(
       search: _search.text,
       page: _page,
       active: _status == 'All' ? null : _status == 'Active',
       stock: _stockFilter,
+      category: _categoryFilter,
     );
+    _loadCategories(repo);
+  }
+
+  Future<void> _loadCategories(TenvoraRepository repo) async {
+    try {
+      final list = await repo.productCategories();
+      if (mounted) {
+        setState(() => _categories = list);
+      }
+    } catch (_) {
+      // Non-blocking: keep existing categories if offline or unmocked.
+    }
   }
 
   void _reload() => setState(_load);
@@ -500,6 +517,45 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ],
             ),
           ),
+          if (_categories.isNotEmpty || _categoryFilter != null) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 40,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      label: Text(
+                        tr(context, 'All categories', 'Tất cả danh mục'),
+                      ),
+                      selected: _categoryFilter == null,
+                      onSelected: (_) {
+                        _categoryFilter = null;
+                        _page = 1;
+                        _reload();
+                      },
+                    ),
+                  ),
+                  for (final cat in _categories)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: FilterChip(
+                        label: Text(cat),
+                        selected:
+                            _categoryFilter?.toLowerCase() == cat.toLowerCase(),
+                        onSelected: (selected) {
+                          _categoryFilter = selected ? cat : null;
+                          _page = 1;
+                          _reload();
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Expanded(
             child: FutureBuilder<PagedResult<Product>>(
@@ -636,6 +692,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                       ),
                                       Text(
                                         [
+                                          if (p.category?.isNotEmpty ?? false)
+                                            p.category!,
                                           if (p.sku?.isNotEmpty ?? false)
                                             p.sku!,
                                           p.unit,
@@ -738,6 +796,7 @@ class _ProductFormState extends State<_ProductForm> with ActionGuard {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.product?.name);
   late final _sku = TextEditingController(text: widget.product?.sku);
+  late final _category = TextEditingController(text: widget.product?.category);
   late final _unit = TextEditingController(
     text: widget.product?.unit ?? 'item',
   );
@@ -771,6 +830,7 @@ class _ProductFormState extends State<_ProductForm> with ActionGuard {
   void dispose() {
     _name.dispose();
     _sku.dispose();
+    _category.dispose();
     _unit.dispose();
     _price.dispose();
     _cost.dispose();
@@ -835,6 +895,8 @@ class _ProductFormState extends State<_ProductForm> with ActionGuard {
       final input = {
         'name': _name.text.trim(),
         'sku': _sku.text.trim(),
+        'category':
+            _category.text.trim().isEmpty ? null : _category.text.trim(),
         'unit': _unit.text.trim(),
         'defaultPrice': numberOf(_price.text, currency: currency),
         'costPrice': numberOf(_cost.text, currency: currency),
@@ -940,6 +1002,24 @@ class _ProductFormState extends State<_ProductForm> with ActionGuard {
                         (v?.trim().isEmpty ?? true)
                             ? tr(context, 'Required', 'Bắt buộc')
                             : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _category,
+                maxLength: 80,
+                decoration: InputDecoration(
+                  labelText: tr(
+                    context,
+                    'Category (optional)',
+                    'Danh mục (không bắt buộc)',
+                  ),
+                  hintText: tr(
+                    context,
+                    'e.g. Beverages, Dry Goods',
+                    'Ví dụ: Đồ uống, Thực phẩm khô',
+                  ),
+                  counterText: '',
+                ),
               ),
               const SizedBox(height: 12),
               Row(

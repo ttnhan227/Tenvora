@@ -14,23 +14,26 @@ class DashboardTestRepository extends TenvoraRepository {
   DashboardTestRepository(SessionStore store) : super(ApiClient(store));
 
   @override
-  Future<Dashboard> dashboard([String period = 'today']) async =>
-      const Dashboard(
-        currency: 'USD',
-        period: 'today',
-        periodSales: 123456,
-        periodCogs: 0,
-        periodPayments: 0,
-        periodPurchases: 0,
-        periodSupplierPayments: 0,
-        periodExpenses: 0,
-        periodNetProfit: 123456,
-        outstandingCustomers: 123456,
-        outstandingSuppliers: 123456,
-        unpaidCustomers: [],
-        unpaidSuppliers: [],
-        recentActivity: [],
-      );
+  Future<Dashboard> dashboard({
+    String period = 'today',
+    DateTime? from,
+    DateTime? to,
+  }) async => const Dashboard(
+    currency: 'USD',
+    period: 'today',
+    periodSales: 123456,
+    periodCogs: 0,
+    periodPayments: 0,
+    periodPurchases: 0,
+    periodSupplierPayments: 0,
+    periodExpenses: 0,
+    periodNetProfit: 123456,
+    outstandingCustomers: 123456,
+    outstandingSuppliers: 123456,
+    unpaidCustomers: [],
+    unpaidSuppliers: [],
+    recentActivity: [],
+  );
 
   @override
   Future<PagedResult<Sale>> sales({String search = '', int page = 1}) async =>

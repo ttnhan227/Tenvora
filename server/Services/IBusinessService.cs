@@ -14,8 +14,8 @@ public interface IBusinessService
     Task<ApiResult<BusinessCustomerDto>> UpdateCustomerAsync(Guid tenantId, Guid customerId, UpdateBusinessCustomerRequest request);
     Task<ApiResult<RecordDeletionResultDto>> DeleteCustomerAsync(Guid tenantId, Guid customerId);
 
-    Task<ApiResult<List<ProductDto>>> GetProductsAsync(Guid tenantId, string? search, bool? active, string? stock = null);
-    Task<ApiResult<PagedResult<ProductDto>>> GetProductsPagedAsync(Guid tenantId, string? search, bool? active, int page, int pageSize, string? stock = null);
+    Task<ApiResult<List<ProductDto>>> GetProductsAsync(Guid tenantId, string? search, bool? active, string? stock = null, string? category = null);
+    Task<ApiResult<PagedResult<ProductDto>>> GetProductsPagedAsync(Guid tenantId, string? search, bool? active, int page, int pageSize, string? stock = null, string? category = null);
     Task<ApiResult<ProductDto>> GetProductAsync(Guid tenantId, Guid productId);
     Task<ApiResult<ProductDto>> CreateProductAsync(Guid tenantId, CreateProductRequest request);
     Task<ApiResult<ProductDto>> UpdateProductAsync(Guid tenantId, Guid productId, UpdateProductRequest request);
@@ -25,8 +25,8 @@ public interface IBusinessService
     Task<ApiResult<List<StockAdjustmentDto>>> GetStockAdjustmentsAsync(Guid tenantId, Guid? productId);
     Task<ApiResult<List<ProductStockMovementDto>>> GetProductMovementsAsync(Guid tenantId, Guid productId);
 
-    Task<ApiResult<List<SaleSummaryDto>>> GetSalesAsync(Guid tenantId, string? search, Guid? customerId, DateTime? from, DateTime? to);
-    Task<ApiResult<PagedResult<SaleSummaryDto>>> GetSalesPagedAsync(Guid tenantId, string? search, Guid? customerId, DateTime? from, DateTime? to, int page, int pageSize);
+    Task<ApiResult<List<SaleSummaryDto>>> GetSalesAsync(Guid tenantId, string? search, Guid? customerId, DateTime? from, DateTime? to, string? status = null, string? paymentStatus = null);
+    Task<ApiResult<PagedResult<SaleSummaryDto>>> GetSalesPagedAsync(Guid tenantId, string? search, Guid? customerId, DateTime? from, DateTime? to, int page, int pageSize, string? status = null, string? paymentStatus = null);
     Task<ApiResult<SaleSummaryDto>> GetSaleAsync(Guid tenantId, Guid saleId);
     Task<ApiResult<SaleSummaryDto>> CreateSaleAsync(Guid tenantId, string idempotencyKey, CreateSaleRequest request);
     Task<ApiResult<SaleSummaryDto>> RecordPaymentAsync(Guid tenantId, Guid saleId, string idempotencyKey, RecordBusinessPaymentRequest request);
@@ -47,8 +47,8 @@ public interface IBusinessService
     Task<ApiResult<SupplierDto>> UpdateSupplierAsync(Guid tenantId, Guid supplierId, UpdateSupplierRequest request);
     Task<ApiResult<RecordDeletionResultDto>> DeleteSupplierAsync(Guid tenantId, Guid supplierId);
 
-    Task<ApiResult<List<PurchaseDto>>> GetPurchasesAsync(Guid tenantId, string? search, Guid? supplierId, DateTime? from, DateTime? to);
-    Task<ApiResult<PagedResult<PurchaseDto>>> GetPurchasesPagedAsync(Guid tenantId, string? search, Guid? supplierId, DateTime? from, DateTime? to, int page, int pageSize);
+    Task<ApiResult<List<PurchaseDto>>> GetPurchasesAsync(Guid tenantId, string? search, Guid? supplierId, DateTime? from, DateTime? to, string? status = null, string? paymentStatus = null);
+    Task<ApiResult<PagedResult<PurchaseDto>>> GetPurchasesPagedAsync(Guid tenantId, string? search, Guid? supplierId, DateTime? from, DateTime? to, int page, int pageSize, string? status = null, string? paymentStatus = null);
     Task<ApiResult<PurchaseDto>> GetPurchaseAsync(Guid tenantId, Guid purchaseId);
     Task<ApiResult<PurchaseDto>> CreatePurchaseAsync(Guid tenantId, string idempotencyKey, CreatePurchaseRequest request);
     Task<ApiResult<PurchaseDto>> RecordPurchasePaymentAsync(Guid tenantId, Guid purchaseId, string idempotencyKey, RecordPurchasePaymentRequest request);
@@ -57,6 +57,7 @@ public interface IBusinessService
     Task<ApiResult<PurchaseDto>> CorrectPurchaseAsync(Guid tenantId, Guid purchaseId, Guid? userId, string idempotencyKey, CorrectPurchaseRequest request);
     Task<ApiResult<SupplierAccountPaymentResultDto>> RecordSupplierAccountPaymentAsync(Guid tenantId, Guid supplierId, string idempotencyKey, RecordSupplierAccountPaymentRequest request);
     Task<ApiResult<List<string>>> GetDistinctProductUnitsAsync(Guid tenantId);
+    Task<ApiResult<List<string>>> GetDistinctProductCategoriesAsync(Guid tenantId);
     Task<ApiResult<List<DashboardAttentionItemDto>>> GetDashboardAttentionItemsAsync(Guid tenantId);
     Task<ApiResult<List<DashboardInsightDto>>> GetDashboardInsightsAsync(Guid tenantId);
 

@@ -28,6 +28,7 @@ import { apiError, businessMoney, businessService, Product, ProductInput } from 
 const createEmptyProduct = (defaultUnit: string): ProductInput => ({
   name: "",
   sku: "",
+  category: "",
   unit: defaultUnit,
   defaultPrice: 0,
   costPrice: 0,
@@ -48,11 +49,13 @@ export default function ProductsPage() {
   const [params, setSearchParams] = useSearchParams();
   const returnTo = params.get("returnTo");
   const initialStock = params.get("stock");
+  const initialCategory = params.get("category") ?? "";
   const [search, setSearch] = useState(params.get("search") ?? "");
   const [statusFilter, setStatusFilter] = useState<"active" | "archived" | "all">("active");
   const [stockFilter, setStockFilter] = useState<"all" | "low_stock" | "out_of_stock">(
     initialStock === "low_stock" || initialStock === "out_of_stock" ? initialStock : "all",
   );
+  const [categoryFilter, setCategoryFilter] = useState(initialCategory);
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -69,6 +72,11 @@ export default function ProductsPage() {
       setStockFilter("all");
       setPage(1);
     }
+    const qCategory = params.get("category");
+    if (qCategory !== null) {
+      setCategoryFilter(qCategory);
+      setPage(1);
+    }
   }, [params]);
   const defaultUnit = t("products.defaultUnit", isVietnamese ? "cái" : "item");
   const [dialogOpen, setDialogOpen] = useState(params.get("create") === "1");
@@ -83,14 +91,25 @@ export default function ProductsPage() {
 
   const activeParam = statusFilter === "all" ? undefined : statusFilter === "active";
   const stockParam = stockFilter === "all" ? undefined : stockFilter;
+  const categoryParam = categoryFilter.trim() || undefined;
 
   const { data: pagedResult, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ["products-paged", search, statusFilter, stockFilter, page],
-    queryFn: () =>
-      stockParam
+    queryKey: [...queryKeys.productsPaged, search, statusFilter, stockFilter, categoryFilter, page],
+    queryFn: () => {
+      if (categoryParam) {
+        return businessService.getProductsPaged(search, activeParam, page, 20, stockParam, categoryParam);
+      }
+      return stockParam
         ? businessService.getProductsPaged(search, activeParam, page, 20, stockParam)
-        : businessService.getProductsPaged(search, activeParam, page, 20),
+        : businessService.getProductsPaged(search, activeParam, page, 20);
+    },
   });
+
+  const { data: categoriesData } = useQuery({
+    queryKey: queryKeys.productCategories,
+    queryFn: () => businessService.getProductCategories(),
+  });
+  const categories = useMemo(() => categoriesData ?? [], [categoriesData]);
 
   const products = useMemo(() => pagedResult?.items ?? [], [pagedResult?.items]);
   const totalCount = pagedResult?.totalCount ?? 0;
@@ -135,6 +154,7 @@ export default function ProductsPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.productsPaged });
       queryClient.invalidateQueries({ queryKey: queryKeys.products });
       queryClient.invalidateQueries({ queryKey: queryKeys.productsSummary });
+      queryClient.invalidateQueries({ queryKey: queryKeys.productCategories });
       setDialogOpen(false);
       toast.success(
         editing
@@ -156,10 +176,10 @@ export default function ProductsPage() {
   const remove = useMutation({
     mutationFn: (product: Product) => businessService.deleteProduct(product.id),
     onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ["products-paged"] });
-      queryClient.invalidateQueries({ queryKey: ["products"] });
-      queryClient.invalidateQueries({ queryKey: ["products-kpi-summary"] });
-      queryClient.invalidateQueries({ queryKey: ["products-paged"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.productsPaged });
+      queryClient.invalidateQueries({ queryKey: queryKeys.products });
+      queryClient.invalidateQueries({ queryKey: queryKeys.productsSummary });
+      queryClient.invalidateQueries({ queryKey: queryKeys.productCategories });
       setDeletingProduct(null);
       toast.success(
         result.deletedPermanently
@@ -186,6 +206,7 @@ export default function ProductsPage() {
     setForm({
       name: product.name,
       sku: product.sku ?? "",
+      category: product.category ?? "",
       unit: product.unit,
       defaultPrice: product.defaultPrice,
       costPrice: product.costPrice ?? 0,
@@ -212,6 +233,7 @@ export default function ProductsPage() {
       [
         { header: isVietnamese ? "Tên hàng hoá" : "Product Name", accessor: (p) => p.name },
         { header: isVietnamese ? "Mã SKU" : "SKU", accessor: (p) => p.sku ?? "" },
+        { header: t("products.category"), accessor: (p) => p.category ?? "" },
         { header: isVietnamese ? "Đơn vị" : "Unit", accessor: (p) => p.unit },
         { header: isVietnamese ? "Giá bán" : "Selling Price", accessor: (p) => p.defaultPrice },
         { header: isVietnamese ? "Giá vốn" : "Cost Price", accessor: (p) => p.costPrice ?? 0 },
@@ -423,6 +445,48 @@ export default function ProductsPage() {
           </div>
         </div>
 
+        {(categories.length > 0 || categoryFilter) && (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("products.category")}>
+            <button
+              type="button"
+              onClick={() => {
+                setCategoryFilter("");
+                setPage(1);
+                const next = new URLSearchParams(params);
+                next.delete("category");
+                setSearchParams(next, { replace: true });
+              }}
+              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
+                !categoryFilter
+                  ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                  : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
+              }`}
+            >
+              {t("products.categoryFilterAll")}
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => {
+                  setCategoryFilter(cat);
+                  setPage(1);
+                  const next = new URLSearchParams(params);
+                  next.set("category", cat);
+                  setSearchParams(next, { replace: true });
+                }}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
+                  categoryFilter.toLowerCase() === cat.toLowerCase()
+                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                    : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        )}
+
         {isLoading ? (
           <LoadingState label={isVietnamese ? "Đang mở danh sách hàng hoá…" : "Opening your product list…"} />
         ) : isError ? (
@@ -476,11 +540,16 @@ export default function ProductsPage() {
                     </div>
                     <div className="p-5">
                     <div className="flex items-start justify-between gap-3">
-                      <div>
+                      <div className="min-w-0">
                         <h2 className="font-bold text-base">{product.name}</h2>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {product.sku || (isVietnamese ? "Chưa có mã hàng" : "No SKU")} · {isVietnamese ? "mỗi" : "per"} {product.unit}
                         </p>
+                        {product.category && (
+                          <span className="mt-1.5 inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                            {product.category}
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center gap-1">
                         {canManageRecords && (
@@ -682,6 +751,28 @@ export default function ProductsPage() {
                   placeholder={isVietnamese ? "kg, gói, chai, giờ…" : "kg, box, hour…"}
                 />
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="product-category">
+                {t("products.category")}{" "}
+                <span className="text-xs font-normal text-muted-foreground">({t("common.optional")})</span>
+              </Label>
+              <Input
+                id="product-category"
+                list="product-category-suggestions"
+                maxLength={80}
+                value={form.category ?? ""}
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+                placeholder={t("products.categoryPlaceholder")}
+              />
+              {categories.length > 0 && (
+                <datalist id="product-category-suggestions">
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat} />
+                  ))}
+                </datalist>
+              )}
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
