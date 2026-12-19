@@ -58,4 +58,15 @@ public sealed class SalesController(IBusinessService service) : ControllerBase
         return (await service.CorrectSaleAsync(
             User.GetTenantId(), id, userId == Guid.Empty ? null : userId, idempotencyKey?.Trim() ?? string.Empty, request)).ToActionResult();
     }
+
+    [HttpPost("{id:guid}/returns"), Authorize(Roles = "TenantAdmin,OperationsManager"), EnableRateLimiting("payments-rate-limit")]
+    public async Task<IActionResult> CreateReturn(
+        Guid id,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
+        [FromBody] CreateSaleReturnRequest request)
+    {
+        var userId = User.GetUserId();
+        return (await service.CreateSaleReturnAsync(
+            User.GetTenantId(), id, userId == Guid.Empty ? null : userId, idempotencyKey?.Trim() ?? string.Empty, request)).ToActionResult();
+    }
 }

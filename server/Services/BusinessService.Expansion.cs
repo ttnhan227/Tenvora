@@ -764,10 +764,10 @@ public sealed partial class BusinessService
             .Select(s => new
             {
                 Sale = s,
-                Balance = Money(s.TotalAmount - s.Payments.Where(p => !p.IsReversed).Sum(p => p.Amount)),
-                AgeDays = (now - s.SoldAt).TotalDays
+                Balance = Money(Math.Max(0m, s.TotalAmount - s.ReturnedAmount - s.Payments.Where(p => !p.IsReversed).Sum(p => p.Amount))),
+                IsOverdue = s.DueDate.HasValue ? s.DueDate.Value < now : (now - s.SoldAt).TotalDays >= 30
             })
-            .Where(x => x.Balance > 0 && x.AgeDays >= 30)
+            .Where(x => x.Balance > 0 && x.IsOverdue)
             .OrderByDescending(x => x.Balance)
             .ToList();
 

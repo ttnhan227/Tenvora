@@ -21,4 +21,5 @@ export const queryKeys = {
   purchasesPaged: ["purchases-paged"] as const,
   expenses: ["expenses"] as const,
   expensesPaged: ["expenses-paged"] as const,
+  debtAging: ["reports-debt-aging"] as const,
 } as const;

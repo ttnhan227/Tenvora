@@ -351,6 +351,12 @@ class TenvoraRepository {
   );
   Future<Sale> correctSale(String id, Json input) async =>
       Sale.fromJson(await _financialPost('/sales/$id/correct', data: input));
+  Future<SaleReturn> createSaleReturn(String saleId, Json input) async =>
+      SaleReturn.fromJson(
+        await _financialPost('/sales/$saleId/returns', data: input),
+      );
+  Future<DebtAgingReport> debtAging() async =>
+      DebtAgingReport.fromJson(await _api.get('/reports/debt-aging'));
   Future<Json> reverseCustomerPaymentBatch(
     String customerId,
     String batchId, {

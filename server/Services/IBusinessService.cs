@@ -33,6 +33,8 @@ public interface IBusinessService
     Task<ApiResult<SaleSummaryDto>> ReverseSalePaymentAsync(Guid tenantId, Guid saleId, Guid paymentId, Guid? userId, ReversePaymentRequest request);
     Task<ApiResult<SaleSummaryDto>> VoidSaleAsync(Guid tenantId, Guid saleId, Guid? userId = null, VoidSaleRequest? request = null);
     Task<ApiResult<SaleSummaryDto>> CorrectSaleAsync(Guid tenantId, Guid saleId, Guid? userId, string idempotencyKey, CorrectSaleRequest request);
+    Task<ApiResult<SaleReturnDto>> CreateSaleReturnAsync(Guid tenantId, Guid saleId, Guid? userId, string idempotencyKey, CreateSaleReturnRequest request);
+    Task<ApiResult<DebtAgingReportDto>> GetDebtAgingReportAsync(Guid tenantId);
 
     Task<ApiResult<CustomerAccountPaymentResultDto>> RecordCustomerAccountPaymentAsync(Guid tenantId, Guid customerId, string idempotencyKey, RecordCustomerAccountPaymentRequest request);
     Task<ApiResult<ReversePaymentBatchResultDto>> ReverseCustomerPaymentBatchAsync(Guid tenantId, Guid customerId, Guid batchId, Guid? userId, ReversePaymentRequest? request = null);

@@ -206,7 +206,9 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
           <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
             <span className="h-2 w-2 rounded-full bg-[hsl(var(--success))]" />
             <span className="truncate">
-              {user?.businessType ? `${getProfileOrDefault(user.businessType).shortLabel} ${t("header.notebook", "sổ tay")}` : t("header.notebook", "Sổ tay kinh doanh")}
+              {user?.businessType
+                ? `${isVietnamese ? t(`profile.${user.businessType}`, getProfileOrDefault(user.businessType).shortLabel) : getProfileOrDefault(user.businessType).shortLabel} · ${t("header.notebook", "Sổ tay")}`
+                : t("header.notebook", "Sổ tay kinh doanh")}
             </span>
           </p>
         </div>
@@ -296,7 +298,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
               className="friendly-focus inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-muted/40 p-0 text-xs text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground xl:h-9 xl:w-auto xl:justify-start xl:px-2.5 xl:py-1.5"
             >
               <Search className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">{t("nav.search_quick", undefined, "Search or jump to...")}</span>
+              <span className="hidden xl:inline">{t("nav.search_quick", "Tìm nhanh…")}</span>
               <kbd className="hidden xl:inline-flex h-4 items-center rounded border bg-background px-1 font-mono text-[10px]">
                 Ctrl K
               </kbd>

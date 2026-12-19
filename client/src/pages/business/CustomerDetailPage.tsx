@@ -1,12 +1,13 @@
 import { FormEvent, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Ban, FileText, Mail, MapPin, MessageCircle, Pencil, Phone, Plus, Printer, ReceiptText, Undo2, WalletCards } from "lucide-react";
+import { ArrowLeft, Ban, FileText, Mail, MapPin, MessageCircle, Pencil, Phone, Plus, Printer, ReceiptText, RotateCcw, Undo2, WalletCards } from "lucide-react";
 import { toast } from "sonner";
 import { QueryErrorState } from "@/components/business/QueryErrorState";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { EmptyState, LoadingState, MoneyCard, StatusPill } from "@/components/business/BusinessUI";
 import { ReceiptModal } from "@/components/business/ReceiptModal";
+import { SaleReturnModal } from "@/components/business/SaleReturnModal";
 import { DebtReminderModal } from "@/components/business/DebtReminderModal";
 import { CustomerStatementModal } from "@/components/business/CustomerStatementModal";
 import { PaymentReversalModal } from "@/components/business/PaymentReversalModal";
@@ -39,6 +40,7 @@ export default function CustomerDetailPage() {
   // Individual sale payment
   const [sale, setSale] = useState<Sale | null>(null);
   const [voidingSale, setVoidingSale] = useState<Sale | null>(null);
+  const [returningSale, setReturningSale] = useState<Sale | null>(null);
   const [amount, setAmount] = useState(0);
   const [method, setMethod] = useState("Cash");
 
@@ -378,6 +380,11 @@ export default function CustomerDetailPage() {
                             {t("correction.correctedBadge")}
                           </span>
                         )}
+                        {(entry.returnedAmount ?? 0) > 0 && (
+                          <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                            {t("returns.returnedBadge", "Returned")}: {businessMoney(entry.returnedAmount ?? 0, entry.currency)}
+                          </span>
+                        )}
                       </div>
                       <p className="mt-3 font-bold">
                         {entry.items.map((item) => `${item.quantity} ${item.unit} ${item.productName}`).join(" · ")}
@@ -402,6 +409,15 @@ export default function CustomerDetailPage() {
                         )}
                         {canManageRecords && entry.status !== "Voided" && (
                           <>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setReturningSale(entry)}
+                              className="gap-1.5"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              {t("returns.action", "Return items")}
+                            </Button>
                             <Button asChild size="sm" variant="outline" className="gap-1.5">
                               <Link to={`/sales?correct=${entry.id}`}>
                                 <Pencil className="h-3.5 w-3.5" />
@@ -749,6 +765,13 @@ export default function CustomerDetailPage() {
           onConfirm={handleReversePayment}
         />
       )}
+
+      {/* Partial Sale Return Modal */}
+      <SaleReturnModal
+        open={!!returningSale}
+        onOpenChange={(open) => !open && setReturningSale(null)}
+        sale={returningSale}
+      />
 
       {/* Void Sale Modal */}
       {voidingSale && (

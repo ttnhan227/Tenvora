@@ -315,6 +315,7 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
             Id = Guid.NewGuid(), TenantId = tenantId, CustomerId = customer.Id,
             SaleNumber = $"SALE-{soldAt:yyyyMMdd}-{next:D4}", Currency = currency, Status = SaleStatuses.Posted,
             Notes = Clean(request.Notes), IdempotencyKey = idempotencyKey, RequestHash = requestHash,
+            DueDate = request.DueDate.HasValue ? Utc(request.DueDate.Value) : null,
             SoldAt = soldAt, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow, Customer = customer
         };
         foreach (var requested in request.Items)
@@ -349,7 +350,13 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
                 UnitPrice = roundedUnitPrice, UnitCost = RoundMoney(product.CostPrice, currency), LineTotal = total, Product = product
             });
         }
-        sale.TotalAmount = RoundMoney(sale.Items.Sum(i => i.LineTotal), currency);
+        var subtotal = RoundMoney(sale.Items.Sum(i => i.LineTotal), currency);
+        if (request.DiscountAmount < 0 || request.DiscountAmount >= subtotal || !HasValidMonetaryScale(request.DiscountAmount, currency))
+            return ApiResult<SaleSummaryDto>.Validation(
+                L(IsZeroDecimalCurrency(currency) ? "error.sale_discount_vnd_invalid" : "error.sale_discount_invalid"),
+                "sale_discount_invalid");
+        sale.DiscountAmount = RoundMoney(request.DiscountAmount, currency);
+        sale.TotalAmount = RoundMoney(subtotal - sale.DiscountAmount, currency);
         if (sale.TotalAmount <= 0) return ApiResult<SaleSummaryDto>.Validation(L("error.sale_total_positive"), "sale_total_positive");
         if (request.PaymentAmount < 0 || request.PaymentAmount > sale.TotalAmount || !HasValidMonetaryScale(request.PaymentAmount, currency))
             return ApiResult<SaleSummaryDto>.Validation(
@@ -524,6 +531,7 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
     {
         var customer = await db.Customers.AsNoTracking()
             .Include(c => c.Sales).ThenInclude(s => s.Payments)
+            .Include(c => c.Sales).ThenInclude(s => s.Returns)
             .FirstOrDefaultAsync(c => c.TenantId == tenantId && c.Id == customerId);
         if (customer == null) return ApiResult<CustomerStatementDto>.NotFound(L("error.customer_not_found"));
 
@@ -545,6 +553,10 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
                 {
                     allEvents.Add((payment.ReversedAt ?? payment.PaidAt, "Payment reversal", $"{sale.SaleNumber} (Reversal)", payment.Amount, 0m, payment.ReversalReason ?? "Payment reversed", true));
                 }
+            }
+            foreach (var ret in sale.Returns)
+            {
+                allEvents.Add((ret.ReturnDate, "Return", ret.ReturnNumber, 0m, ret.TotalReturnAmount, ret.Reason, false));
             }
         }
 
@@ -598,7 +610,8 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
     private async Task<Sale?> FindSale(Guid tenantId, Guid saleId, bool noTracking)
     {
         var query = db.Sales.Where(s => s.TenantId == tenantId && s.Id == saleId)
-            .Include(s => s.Customer).Include(s => s.Items).Include(s => s.Payments).AsQueryable();
+            .Include(s => s.Customer).Include(s => s.Items).Include(s => s.Payments)
+            .Include(s => s.Returns).ThenInclude(r => r.Items).AsQueryable();
         return await (noTracking ? query.AsNoTracking() : query).FirstOrDefaultAsync();
     }
 
@@ -663,28 +676,45 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
     private static BusinessCustomerDto MapCustomer(Customer customer, string currency)
     {
         var sales = customer.Sales.Where(s => s.Status == SaleStatuses.Posted).ToList();
-        var total = Money(sales.Sum(s => s.TotalAmount));
+        var total = Money(sales.Sum(s => Math.Max(0m, s.TotalAmount - s.ReturnedAmount)));
         var paid = Money(sales.SelectMany(s => s.Payments).Where(p => !p.IsReversed).Sum(p => p.Amount));
         return new(customer.Id, customer.Name, customer.Phone, customer.Email, customer.Address, customer.Notes,
-            customer.Status, currency, total, paid, Money(total - paid), sales.Count, customer.CreatedAt, customer.IsWalkIn);
+            customer.Status, currency, total, paid, Money(Math.Max(0m, total - paid)), sales.Count, customer.CreatedAt, customer.IsWalkIn);
     }
 
     private static ProductDto MapProduct(Product p) =>
         new(p.Id, p.Name, p.Sku, p.Unit, p.DefaultPrice, p.CostPrice, p.StockQuantity, p.MinStockLevel, p.Currency, p.IsActive, p.Notes, p.CreatedAt, p.TrackInventory, p.ImageDataUrl);
 
+    private static SaleReturnDto MapSaleReturn(SaleReturn ret) => new(
+        ret.Id,
+        ret.SaleId,
+        ret.CustomerId,
+        ret.ReturnNumber,
+        ret.ReturnDate,
+        ret.TotalReturnAmount,
+        ret.RestockInventory,
+        ret.Reason,
+        ret.CreatedAtUtc,
+        ret.Items.Select(i => new SaleReturnItemDto(
+            i.Id, i.SaleItemId, i.ProductId, i.ProductName, i.Unit, i.Quantity, i.UnitPrice, i.LineTotal)).ToList());
+
     private static SaleSummaryDto MapSale(Sale sale)
     {
         var activePayments = sale.Payments.Where(p => !p.IsReversed).ToList();
         var paid = Money(activePayments.Sum(p => p.Amount));
-        var outstanding = sale.Status == SaleStatuses.Voided ? 0m : Money(sale.TotalAmount - paid);
+        var netTotal = Money(Math.Max(0m, sale.TotalAmount - sale.ReturnedAmount));
+        var outstanding = sale.Status == SaleStatuses.Voided ? 0m : Money(Math.Max(0m, netTotal - paid));
         var paymentStatus = sale.Status == SaleStatuses.Voided ? "Voided" : outstanding == 0 ? "Paid" : paid > 0 ? "Partially paid" : "Unpaid";
+        var returns = sale.Returns.Count > 0
+            ? sale.Returns.OrderByDescending(r => r.ReturnDate).Select(MapSaleReturn).ToList()
+            : null;
         return new(sale.Id, sale.SaleNumber, sale.CustomerId, sale.Customer?.Name ?? "Customer", sale.Currency,
             sale.TotalAmount, paid, outstanding, paymentStatus, sale.Status, sale.Notes, sale.SoldAt, sale.CreatedAt,
             sale.Items.Select(i => new SaleItemDto(i.Id, i.ProductId, i.ProductName, i.Unit, i.Quantity, i.UnitPrice, i.LineTotal, i.UnitCost)).ToList(),
             sale.Payments.OrderByDescending(p => p.PaidAt).Select(p => new BusinessPaymentDto(
                 p.Id, p.SaleId, sale.SaleNumber, p.CustomerId, p.Amount, p.Currency, p.Method, p.Reference, p.Notes, p.PaidAt,
                 p.IsReversed, p.ReversedAt, p.ReversalReason, p.PaymentBatchId)).ToList(),
-            sale.ReplacesSaleId, sale.ReplacedBySaleId);
+            sale.ReplacesSaleId, sale.ReplacedBySaleId, sale.DiscountAmount, sale.DueDate, sale.ReturnedAmount, returns);
     }
 
     private string? ValidateProduct(string name, string unit, decimal price, string currency)

@@ -323,15 +323,24 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
   List<Product> _products = [];
   final List<_DraftLine> _lines = [];
   final _payment = TextEditingController(text: '');
+  final _discount = TextEditingController(text: '');
   final _notes = TextEditingController();
   final _scroll = ScrollController();
+  DateTime? _dueDate;
   _SalePaymentMode _paymentMode = _SalePaymentMode.paid;
   String _method = 'Cash';
   bool _loading = true;
   bool _bootstrapping = false;
   Object? _loadError;
   bool _busy = false;
-  double get total => _lines.fold(0, (sum, line) => sum + line.total);
+  double get subtotal => _lines.fold(0, (sum, line) => sum + line.total);
+  double get discountAmount {
+    final currency = AppScope.of(context).user?.preferredCurrency ?? 'VND';
+    final raw = numberOf(_discount.text, currency: currency);
+    return raw.clamp(0, subtotal).toDouble();
+  }
+
+  double get total => (subtotal - discountAmount).clamp(0, double.infinity);
   bool get _walkInActive => _isWalkIn || (_customer?.isWalkIn ?? false);
 
   @override
@@ -343,6 +352,7 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
   @override
   void dispose() {
     _payment.dispose();
+    _discount.dispose();
     _notes.dispose();
     _scroll.dispose();
     super.dispose();
@@ -421,6 +431,13 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
             if (activePay.isNotEmpty) {
               _method = activePay.first.method;
             }
+            if (editing.discountAmount > 0) {
+              _discount.text = editableMoneyText(
+                editing.discountAmount,
+                editing.currency,
+              );
+            }
+            _dueDate = editing.dueDate;
             _notes.text = editing.notes ?? '';
           } else if (!_isWalkIn) {
             _customer = _customers.isEmpty ? null : _customers.first;
@@ -712,6 +729,17 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
                   },
                 )
                 .toList(),
+        if (discountAmount > 0) 'discountAmount': discountAmount,
+        if (_dueDate != null)
+          'dueDate':
+              DateTime.utc(
+                _dueDate!.year,
+                _dueDate!.month,
+                _dueDate!.day,
+                23,
+                59,
+                59,
+              ).toIso8601String(),
         'paymentAmount': effectivePayment,
         'paymentMethod': _method,
         'notes': _notes.text.trim(),
@@ -992,25 +1020,116 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
                           );
                         }),
                       const SizedBox(height: 10),
-                      PaperCard(
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                tr(context, 'Total', 'Tổng cộng'),
-                                style: Theme.of(context).textTheme.titleLarge,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _discount,
+                              onChanged: (_) => setState(() {}),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              inputFormatters: [
+                                CurrencyInputFormatter(currency: currency),
+                              ],
+                              decoration: InputDecoration(
+                                labelText: tr(context, 'Discount', 'Giảm giá'),
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerRight,
-                                child: Text(
-                                  money(total, currency),
-                                  style: Theme.of(context).textTheme.titleLarge,
-                                ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () async {
+                                final now = DateTime.now();
+                                final picked = await showDatePicker(
+                                  context: context,
+                                  initialDate:
+                                      _dueDate ??
+                                      now.add(const Duration(days: 7)),
+                                  firstDate: DateTime(2020),
+                                  lastDate: DateTime(2100),
+                                );
+                                if (picked != null && mounted) {
+                                  setState(() => _dueDate = picked);
+                                }
+                              },
+                              icon: const Icon(Icons.event_outlined, size: 18),
+                              label: Text(
+                                _dueDate != null
+                                    ? compactDate(_dueDate!)
+                                    : tr(context, 'Due date', 'Hạn thanh toán'),
+                                overflow: TextOverflow.ellipsis,
                               ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      PaperCard(
+                        child: Column(
+                          children: [
+                            if (discountAmount > 0) ...[
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      tr(context, 'Subtotal', 'Tạm tính'),
+                                      style:
+                                          Theme.of(context).textTheme.bodySmall,
+                                    ),
+                                  ),
+                                  Text(
+                                    money(subtotal, currency),
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      tr(context, 'Discount', 'Giảm giá'),
+                                      style:
+                                          Theme.of(context).textTheme.bodySmall,
+                                    ),
+                                  ),
+                                  Text(
+                                    '-${money(discountAmount, currency)}',
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                              const Divider(),
+                            ],
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    tr(context, 'Total', 'Tổng cộng'),
+                                    style:
+                                        Theme.of(context).textTheme.titleLarge,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Text(
+                                      money(total, currency),
+                                      style:
+                                          Theme.of(
+                                            context,
+                                          ).textTheme.titleLarge,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -1277,6 +1396,211 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with ActionGuard {
     }
   }
 
+  Future<void> _returnItems(Sale sale) =>
+      runAction(() => _returnItemsAction(sale));
+
+  Future<void> _returnItemsAction(Sale sale) async {
+    final alreadyReturned = <String, double>{};
+    for (final ret in sale.returns) {
+      for (final item in ret.items) {
+        alreadyReturned[item.saleItemId] =
+            (alreadyReturned[item.saleItemId] ?? 0) + item.quantity;
+      }
+    }
+    final returnableLines =
+        sale.items
+            .map(
+              (line) => (
+                line: line,
+                remaining:
+                    (line.quantity - (alreadyReturned[line.id] ?? 0))
+                        .clamp(0, line.quantity)
+                        .toDouble(),
+              ),
+            )
+            .where((entry) => entry.remaining > 0)
+            .toList();
+    if (returnableLines.isEmpty) {
+      showMessage(
+        context,
+        tr(
+          context,
+          'All items on this sale have already been returned.',
+          'Toàn bộ sản phẩm trong đơn này đã được trả lại.',
+        ),
+        error: true,
+      );
+      return;
+    }
+
+    final controllers = {
+      for (final entry in returnableLines)
+        entry.line.id: TextEditingController(text: '0'),
+    };
+    final reasonController = TextEditingController();
+    var restock = true;
+
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder:
+          (sheetContext) => StatefulBuilder(
+            builder:
+                (sheetContext, setLocal) => SafeArea(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      16,
+                      16,
+                      MediaQuery.viewInsetsOf(sheetContext).bottom + 16,
+                    ),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            '${tr(context, 'Return items', 'Trả hàng')} · ${sale.saleNumber}',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 12),
+                          for (final entry in returnableLines)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          entry.line.productName,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        Text(
+                                          '${tr(context, 'Returnable', 'Có thể trả')}: ${stockQuantity(entry.remaining)} ${entry.line.unit}',
+                                          style:
+                                              Theme.of(
+                                                context,
+                                              ).textTheme.bodySmall,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    width: 84,
+                                    child: TextField(
+                                      controller: controllers[entry.line.id],
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                            decimal: true,
+                                          ),
+                                      textAlign: TextAlign.right,
+                                      decoration: InputDecoration(
+                                        labelText: tr(context, 'Qty', 'SL'),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: restock,
+                            onChanged:
+                                (v) => setLocal(() => restock = v ?? true),
+                            title: Text(
+                              tr(
+                                context,
+                                'Add returned items back to stock',
+                                'Cộng lại vào tồn kho',
+                              ),
+                            ),
+                          ),
+                          TextField(
+                            controller: reasonController,
+                            decoration: InputDecoration(
+                              labelText: tr(context, 'Reason', 'Lý do'),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            onPressed: () => Navigator.pop(sheetContext, true),
+                            icon: const Icon(Icons.assignment_return_outlined),
+                            label: Text(
+                              tr(
+                                context,
+                                'Confirm return',
+                                'Xác nhận trả hàng',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+          ),
+    );
+
+    if (confirmed != true || !mounted) {
+      for (final c in controllers.values) {
+        c.dispose();
+      }
+      reasonController.dispose();
+      return;
+    }
+
+    final payloadItems = <Json>[];
+    for (final entry in returnableLines) {
+      final qty = numberOf(controllers[entry.line.id]!.text);
+      if (qty > 0) {
+        payloadItems.add({
+          'saleItemId': entry.line.id,
+          'quantity': qty.clamp(0, entry.remaining).toDouble(),
+        });
+      }
+    }
+    final reasonText = reasonController.text.trim();
+    for (final c in controllers.values) {
+      c.dispose();
+    }
+    reasonController.dispose();
+
+    if (payloadItems.isEmpty) {
+      showMessage(
+        context,
+        tr(
+          context,
+          'Enter at least one return quantity.',
+          'Vui lòng nhập số lượng trả cho ít nhất một sản phẩm.',
+        ),
+        error: true,
+      );
+      return;
+    }
+
+    try {
+      await AppScope.of(context).repository.createSaleReturn(sale.id, {
+        'items': payloadItems,
+        'restockInventory': restock,
+        if (reasonText.isNotEmpty) 'reason': reasonText,
+      });
+      if (mounted) {
+        showMessage(
+          context,
+          tr(context, 'Return recorded', 'Đã ghi nhận trả hàng'),
+        );
+        _reload();
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, readableError(e), error: true);
+    }
+  }
+
   Future<void> _correct(Sale sale) async {
     final changed = await Navigator.push<bool>(
       context,
@@ -1380,6 +1704,30 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with ActionGuard {
                           ),
                         ),
                       const Divider(),
+                      if (s.discountAmount > 0) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(tr(context, 'Discount', 'Giảm giá')),
+                            ),
+                            Text('-${money(s.discountAmount, s.currency)}'),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                      ],
+                      if (s.returnedAmount > 0) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                tr(context, 'Returned', 'Đã trả hàng'),
+                              ),
+                            ),
+                            Text('-${money(s.returnedAmount, s.currency)}'),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                      ],
                       Row(
                         children: [
                           Text(
@@ -1505,6 +1853,12 @@ class _SaleDetailScreenState extends State<SaleDetailScreen> with ActionGuard {
                 ],
                 if (s.status != 'Voided' &&
                     AppScope.of(context).user!.canManage) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () => _returnItems(s),
+                    icon: const Icon(Icons.assignment_return_outlined),
+                    label: Text(tr(context, 'Return items', 'Trả hàng')),
+                  ),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: () => _correct(s),

@@ -504,9 +504,11 @@ public sealed class EngineeringAuditRegressionTests
         Assert.NotNull(dir);
 
         var rlsMigrationSql = string.Join("\n",
-            Directory.GetFiles(Path.Combine(dir!.FullName, "server", "Migrations"), "*Rls*.cs")
-                .Where(f => !f.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))
-                .Select(File.ReadAllText));
+            Directory.GetFiles(Path.Combine(dir!.FullName, "server", "Migrations"), "*.cs")
+                .Where(f => !f.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase)
+                    && !f.EndsWith("ModelSnapshot.cs", StringComparison.OrdinalIgnoreCase))
+                .Select(File.ReadAllText)
+                .Where(content => content.Contains("ENABLE ROW LEVEL SECURITY", StringComparison.OrdinalIgnoreCase)));
 
         foreach (var table in tenantTables)
         {

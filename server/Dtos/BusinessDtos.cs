@@ -105,7 +105,68 @@ public record CreateSaleRequest(
     [MaxLength(50)] string PaymentMethod = "Other",
     [MaxLength(1000)] string? Notes = null,
     DateTime? SoldAt = null,
-    bool IsWalkIn = false
+    bool IsWalkIn = false,
+    decimal DiscountAmount = 0m,
+    DateTime? DueDate = null
+);
+
+public record CreateSaleReturnItemRequest(Guid SaleItemId, decimal Quantity);
+
+public record CreateSaleReturnRequest(
+    [MinLength(1)] List<CreateSaleReturnItemRequest> Items,
+    bool RestockInventory = true,
+    [MaxLength(500)] string? Reason = null,
+    DateTime? ReturnDate = null
+);
+
+public record SaleReturnItemDto(
+    Guid Id,
+    Guid SaleItemId,
+    Guid ProductId,
+    string ProductName,
+    string Unit,
+    decimal Quantity,
+    decimal UnitPrice,
+    decimal LineTotal
+);
+
+public record SaleReturnDto(
+    Guid Id,
+    Guid SaleId,
+    Guid CustomerId,
+    string ReturnNumber,
+    DateTime ReturnDate,
+    decimal TotalReturnAmount,
+    bool RestockInventory,
+    string? Reason,
+    DateTime CreatedAtUtc,
+    List<SaleReturnItemDto> Items
+);
+
+public record DebtAgingBucketDto(
+    string Key,
+    string Label,
+    decimal Amount,
+    int InvoiceCount
+);
+
+public record DebtAgingCustomerDto(
+    Guid CustomerId,
+    string CustomerName,
+    string? Phone,
+    decimal TotalBalance,
+    decimal OverdueAmount,
+    int MaxDaysOverdue,
+    int OpenInvoiceCount
+);
+
+public record DebtAgingReportDto(
+    string Currency,
+    DateTime AsOfUtc,
+    decimal TotalReceivables,
+    decimal TotalOverdue,
+    List<DebtAgingBucketDto> Buckets,
+    List<DebtAgingCustomerDto> TopOverdueCustomers
 );
 
 public record RecordBusinessPaymentRequest(
@@ -207,7 +268,11 @@ public record SaleSummaryDto(
     List<SaleItemDto> Items,
     List<BusinessPaymentDto> Payments,
     Guid? ReplacesSaleId = null,
-    Guid? ReplacedBySaleId = null
+    Guid? ReplacedBySaleId = null,
+    decimal DiscountAmount = 0m,
+    DateTime? DueDate = null,
+    decimal ReturnedAmount = 0m,
+    List<SaleReturnDto>? Returns = null
 );
 
 public record SupplierDto(Guid Id, string Name, string? Phone, string? Email, string? Address, string? Notes,

@@ -257,6 +257,7 @@ class Payment {
 
 class SaleLine {
   const SaleLine({
+    this.id = '',
     required this.productId,
     required this.productName,
     required this.unit,
@@ -266,6 +267,7 @@ class SaleLine {
   });
 
   factory SaleLine.fromJson(Json json) => SaleLine(
+    id: '${json['id'] ?? ''}',
     productId: '${json['productId'] ?? ''}',
     productName: '${json['productName'] ?? ''}',
     unit: '${json['unit'] ?? ''}',
@@ -274,12 +276,153 @@ class SaleLine {
     lineTotal: jsonDouble(json['lineTotal']),
   );
 
+  final String id;
   final String productId;
   final String productName;
   final String unit;
   final double quantity;
   final double unitPrice;
   final double lineTotal;
+}
+
+class SaleReturnItem {
+  const SaleReturnItem({
+    required this.id,
+    required this.saleItemId,
+    required this.productId,
+    required this.productName,
+    required this.quantity,
+    required this.unitPrice,
+    required this.lineTotal,
+  });
+
+  factory SaleReturnItem.fromJson(Json json) => SaleReturnItem(
+    id: '${json['id'] ?? ''}',
+    saleItemId: '${json['saleItemId'] ?? ''}',
+    productId: '${json['productId'] ?? ''}',
+    productName: '${json['productName'] ?? ''}',
+    quantity: jsonDouble(json['quantity']),
+    unitPrice: jsonDouble(json['unitPrice']),
+    lineTotal: jsonDouble(json['lineTotal']),
+  );
+
+  final String id;
+  final String saleItemId;
+  final String productId;
+  final String productName;
+  final double quantity;
+  final double unitPrice;
+  final double lineTotal;
+}
+
+class SaleReturn {
+  const SaleReturn({
+    required this.id,
+    required this.saleId,
+    required this.customerId,
+    required this.returnNumber,
+    required this.returnDate,
+    required this.totalReturnAmount,
+    required this.restockInventory,
+    required this.items,
+    this.reason,
+  });
+
+  factory SaleReturn.fromJson(Json json) => SaleReturn(
+    id: '${json['id'] ?? ''}',
+    saleId: '${json['saleId'] ?? ''}',
+    customerId: '${json['customerId'] ?? ''}',
+    returnNumber: '${json['returnNumber'] ?? ''}',
+    returnDate:
+        DateTime.tryParse('${json['returnDate'] ?? ''}') ?? DateTime.now(),
+    totalReturnAmount: jsonDouble(json['totalReturnAmount']),
+    restockInventory: jsonBool(json['restockInventory']),
+    reason: jsonString(json['reason']),
+    items: jsonList(json['items']).map(SaleReturnItem.fromJson).toList(),
+  );
+
+  final String id;
+  final String saleId;
+  final String customerId;
+  final String returnNumber;
+  final DateTime returnDate;
+  final double totalReturnAmount;
+  final bool restockInventory;
+  final String? reason;
+  final List<SaleReturnItem> items;
+}
+
+class DebtAgingBucket {
+  const DebtAgingBucket({
+    required this.key,
+    required this.label,
+    required this.amount,
+    required this.saleCount,
+  });
+
+  factory DebtAgingBucket.fromJson(Json json) => DebtAgingBucket(
+    key: '${json['key'] ?? ''}',
+    label: '${json['label'] ?? ''}',
+    amount: jsonDouble(json['amount']),
+    saleCount: jsonInt(json['invoiceCount'] ?? json['saleCount']),
+  );
+
+  final String key;
+  final String label;
+  final double amount;
+  final int saleCount;
+}
+
+class DebtAgingCustomer {
+  const DebtAgingCustomer({
+    required this.customerId,
+    required this.customerName,
+    required this.totalOutstanding,
+    required this.maxDaysOverdue,
+  });
+
+  factory DebtAgingCustomer.fromJson(Json json) => DebtAgingCustomer(
+    customerId: '${json['customerId'] ?? ''}',
+    customerName: '${json['customerName'] ?? ''}',
+    totalOutstanding: jsonDouble(
+      json['totalBalance'] ?? json['totalOutstanding'],
+    ),
+    maxDaysOverdue: jsonInt(json['maxDaysOverdue']),
+  );
+
+  final String customerId;
+  final String customerName;
+  final double totalOutstanding;
+  final int maxDaysOverdue;
+}
+
+class DebtAgingReport {
+  const DebtAgingReport({
+    required this.currency,
+    required this.totalOutstanding,
+    required this.totalOverdue,
+    required this.buckets,
+    required this.customers,
+  });
+
+  factory DebtAgingReport.fromJson(Json json) => DebtAgingReport(
+    currency: '${json['currency'] ?? 'VND'}',
+    totalOutstanding: jsonDouble(
+      json['totalReceivables'] ?? json['totalOutstanding'],
+    ),
+    totalOverdue: jsonDouble(json['totalOverdue']),
+    buckets: jsonList(json['buckets']).map(DebtAgingBucket.fromJson).toList(),
+    customers:
+        jsonList(
+          json['topOverdueCustomers'] ?? json['customers'],
+        ).map(DebtAgingCustomer.fromJson).toList(),
+  );
+
+  final String currency;
+  final double totalOutstanding;
+  final double totalOverdue;
+  final List<DebtAgingBucket> buckets;
+  final List<DebtAgingCustomer> customers;
 }
 
 class Sale {
@@ -297,6 +440,10 @@ class Sale {
     required this.soldAt,
     required this.items,
     required this.payments,
+    this.discountAmount = 0,
+    this.returnedAmount = 0,
+    this.dueDate,
+    this.returns = const [],
     this.notes,
   });
 
@@ -311,10 +458,17 @@ class Sale {
     outstandingBalance: jsonDouble(json['outstandingBalance']),
     paymentStatus: '${json['paymentStatus'] ?? 'Unpaid'}',
     status: '${json['status'] ?? 'Posted'}',
+    discountAmount: jsonDouble(json['discountAmount']),
+    returnedAmount: jsonDouble(json['returnedAmount']),
+    dueDate:
+        json['dueDate'] != null
+            ? DateTime.tryParse('${json['dueDate']}')
+            : null,
     notes: jsonString(json['notes']),
     soldAt: DateTime.tryParse('${json['soldAt'] ?? ''}') ?? DateTime.now(),
     items: jsonList(json['items']).map(SaleLine.fromJson).toList(),
     payments: jsonList(json['payments']).map(Payment.fromJson).toList(),
+    returns: jsonList(json['returns']).map(SaleReturn.fromJson).toList(),
   );
 
   final String id;
@@ -327,10 +481,14 @@ class Sale {
   final double outstandingBalance;
   final String paymentStatus;
   final String status;
+  final double discountAmount;
+  final double returnedAmount;
+  final DateTime? dueDate;
   final String? notes;
   final DateTime soldAt;
   final List<SaleLine> items;
   final List<Payment> payments;
+  final List<SaleReturn> returns;
 }
 
 class Supplier {

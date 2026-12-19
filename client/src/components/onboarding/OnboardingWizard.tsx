@@ -170,7 +170,7 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
           <DialogTitle className="text-2xl font-bold tracking-tight sm:text-3xl">
             {step === 1 && (isVietnamese ? "Bạn dùng Tenvora cho công việc gì?" : "What do you use Tenvora for?")}
             {step === 2 && (isVietnamese ? "Thiết lập thông tin cơ bản" : "Let’s set up your business basics")}
-            {step === 3 && (isVietnamese ? "Không gian làm việc đã sẵn sàng" : "Your workspace is ready!")}
+            {step === 3 && (isVietnamese ? "Cửa hàng của bạn đã sẵn sàng" : "Your shop is ready!")}
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
             {step === 1 &&
@@ -443,11 +443,11 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
                 {isSubmitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>{isVietnamese ? "Đang mở không gian làm việc..." : "Opening workspace..."}</span>
+                    <span>{isVietnamese ? "Đang mở cửa hàng..." : "Opening shop..."}</span>
                   </>
                 ) : (
                   <>
-                    <span>{isVietnamese ? "Mở không gian làm việc" : "Launch my workspace"}</span>
+                    <span>{isVietnamese ? "Mở cửa hàng" : "Launch my shop"}</span>
                     <ArrowRight className="h-4 w-4" />
                   </>
                 )}

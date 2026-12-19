@@ -86,7 +86,7 @@ internal static class AccountPaymentAllocator
                 .OrderBy(s => s.SoldAt)
                 .ThenBy(s => s.CreatedAt)
                 .ToListAsync(),
-            GetDocumentOutstanding = s => Money(s.TotalAmount - s.Payments.Where(p => !p.IsReversed).Sum(p => p.Amount)),
+            GetDocumentOutstanding = s => Money(Math.Max(0m, s.TotalAmount - s.ReturnedAmount - s.Payments.Where(p => !p.IsReversed).Sum(p => p.Amount))),
             AttachAllocationPaymentAsync = async (ctx, tid, customer, sale, portion, input, allocationKey, hash, paidAt, batchId) =>
             {
                 var payment = new Payment

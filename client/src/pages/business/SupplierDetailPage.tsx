@@ -646,17 +646,17 @@ export default function SupplierDetailPage() {
                               {entry.reference}
                             </span>
                           </td>
-                          <td className="px-3 py-2 text-right tabular-nums">
+                          <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
                             {entry.debit > 0
                               ? businessMoney(entry.debit, statementQuery.data.supplier.currency)
                               : "—"}
                           </td>
-                          <td className="px-3 py-2 text-right tabular-nums text-emerald-700 dark:text-emerald-400">
+                          <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums text-emerald-700 dark:text-emerald-400">
                             {entry.credit > 0
                               ? businessMoney(entry.credit, statementQuery.data.supplier.currency)
                               : "—"}
                           </td>
-                          <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                          <td className="px-3 py-2 text-right whitespace-nowrap font-semibold tabular-nums">
                             {businessMoney(entry.runningBalance, statementQuery.data.supplier.currency)}
                           </td>
                         </tr>

@@ -16,6 +16,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Sale> Sales => Set<Sale>();
     public DbSet<SaleItem> SaleItems => Set<SaleItem>();
+    public DbSet<SaleReturn> SaleReturns => Set<SaleReturn>();
+    public DbSet<SaleReturnItem> SaleReturnItems => Set<SaleReturnItem>();
     public DbSet<Payment> BusinessPayments => Set<Payment>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<Purchase> Purchases => Set<Purchase>();
@@ -182,6 +184,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(e => e.SaleNumber).HasMaxLength(50).IsRequired();
             entity.Property(e => e.Currency).HasMaxLength(3).IsRequired();
             entity.Property(e => e.TotalAmount).HasPrecision(18, 4);
+            entity.Property(e => e.DiscountAmount).HasPrecision(18, 4).HasDefaultValue(0m);
+            entity.Property(e => e.ReturnedAmount).HasPrecision(18, 4).HasDefaultValue(0m);
             entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
             entity.Property(e => e.Notes).HasMaxLength(1000);
             entity.Property(e => e.IdempotencyKey).HasMaxLength(100).IsRequired();
@@ -213,6 +217,56 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasIndex(e => new { e.TenantId, e.SaleId });
             entity.HasIndex(e => new { e.TenantId, e.ProductId });
             entity.ToTable(t => t.HasCheckConstraint("CK_SaleItems_PositiveValues", "\"Quantity\" > 0 AND \"UnitPrice\" >= 0 AND \"LineTotal\" >= 0"));
+        });
+
+        modelBuilder.Entity<SaleReturn>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasAlternateKey(e => new { e.TenantId, e.Id });
+            entity.Property(e => e.ReturnNumber).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.TotalReturnAmount).HasPrecision(18, 4);
+            entity.Property(e => e.RestockInventory).HasDefaultValue(true);
+            entity.Property(e => e.Reason).HasMaxLength(500);
+            entity.Property(e => e.IdempotencyKey).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.RequestHash).HasMaxLength(128).IsRequired();
+            entity.HasOne(e => e.Sale).WithMany(s => s.Returns)
+                .HasPrincipalKey(s => new { s.TenantId, s.Id, s.CustomerId })
+                .HasForeignKey(e => new { e.TenantId, e.SaleId, e.CustomerId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Customer).WithMany()
+                .HasPrincipalKey(c => new { c.TenantId, c.Id })
+                .HasForeignKey(e => new { e.TenantId, e.CustomerId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.TenantId, e.ReturnNumber }).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.IdempotencyKey }).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.SaleId });
+            entity.HasIndex(e => new { e.TenantId, e.CustomerId, e.ReturnDate });
+            entity.ToTable(t => t.HasCheckConstraint("CK_SaleReturns_Total_Positive", "\"TotalReturnAmount\" > 0"));
+        });
+
+        modelBuilder.Entity<SaleReturnItem>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.ProductName).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Unit).HasMaxLength(40).IsRequired();
+            entity.Property(e => e.Quantity).HasPrecision(18, 4);
+            entity.Property(e => e.UnitPrice).HasPrecision(18, 4);
+            entity.Property(e => e.LineTotal).HasPrecision(18, 4);
+            entity.HasOne(e => e.SaleReturn).WithMany(r => r.Items)
+                .HasPrincipalKey(r => new { r.TenantId, r.Id })
+                .HasForeignKey(e => new { e.TenantId, e.SaleReturnId })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.SaleItem).WithMany()
+                .HasForeignKey(e => e.SaleItemId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Product).WithMany()
+                .HasPrincipalKey(p => new { p.TenantId, p.Id })
+                .HasForeignKey(e => new { e.TenantId, e.ProductId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.TenantId, e.SaleReturnId });
+            entity.HasIndex(e => new { e.TenantId, e.SaleItemId });
+            entity.HasIndex(e => new { e.TenantId, e.ProductId });
+            entity.ToTable(t => t.HasCheckConstraint("CK_SaleReturnItems_PositiveValues", "\"Quantity\" > 0 AND \"UnitPrice\" >= 0 AND \"LineTotal\" >= 0"));
         });
 
         modelBuilder.Entity<Payment>(entity =>

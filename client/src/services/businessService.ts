@@ -82,6 +82,63 @@ export interface BusinessPayment {
   paymentBatchId?: string | null;
 }
 
+export interface SaleReturnItem {
+  id: string;
+  saleItemId: string;
+  productId: string;
+  productName: string;
+  unit: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface SaleReturn {
+  id: string;
+  saleId: string;
+  customerId: string;
+  returnNumber: string;
+  returnDate: string;
+  totalReturnAmount: number;
+  restockInventory: boolean;
+  reason?: string;
+  createdAtUtc: string;
+  items: SaleReturnItem[];
+}
+
+export interface CreateSaleReturnInput {
+  items: Array<{ saleItemId: string; quantity: number }>;
+  restockInventory: boolean;
+  reason?: string;
+  returnDate?: string;
+}
+
+export interface DebtAgingBucket {
+  key: string;
+  label: string;
+  amount: number;
+  invoiceCount: number;
+}
+
+export interface DebtAgingCustomer {
+  customerId: string;
+  customerName: string;
+  phone?: string;
+  totalBalance: number;
+  overdueAmount: number;
+  maxDaysOverdue: number;
+  openInvoiceCount: number;
+}
+
+export interface DebtAgingReport {
+  currency: string;
+  asOfUtc: string;
+  totalReceivables: number;
+  totalOverdue: number;
+  buckets: DebtAgingBucket[];
+  topOverdueCustomers: DebtAgingCustomer[];
+}
+
 export interface Sale {
   id: string;
   saleNumber: string;
@@ -100,6 +157,10 @@ export interface Sale {
   payments: BusinessPayment[];
   replacesSaleId?: string | null;
   replacedBySaleId?: string | null;
+  discountAmount?: number;
+  dueDate?: string | null;
+  returnedAmount?: number;
+  returns?: SaleReturn[];
 }
 
 export interface CustomerDetail {
@@ -329,6 +390,8 @@ export interface SaleInput {
   paymentMethod: string;
   notes?: string;
   soldAt?: string;
+  discountAmount?: number;
+  dueDate?: string;
 }
 
 export interface RecurringExpenseTemplate {
@@ -534,6 +597,16 @@ export const businessService = {
 
   async voidSale(saleId: string, options?: { reversePayments?: boolean; reason?: string }): Promise<Sale> {
     const response = await financialWrite(`/sales/${saleId}/void`, options ?? {});
+    return response.data.data;
+  },
+
+  async createSaleReturn(saleId: string, input: CreateSaleReturnInput): Promise<SaleReturn> {
+    const response = await financialWrite(`/sales/${saleId}/returns`, input);
+    return response.data.data;
+  },
+
+  async getDebtAgingReport(): Promise<DebtAgingReport> {
+    const response = await apiClient.get("/reports/debt-aging");
     return response.data.data;
   },
 

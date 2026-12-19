@@ -64,7 +64,7 @@ describe("Onboarding and Tailored Workspace Experience", () => {
     fireEvent.click(screen.getByRole("button", { name: /continue/i }));
 
     // Step 3: Summary
-    expect(screen.getByText("Your workspace is ready!")).toBeInTheDocument();
+    expect(screen.getByText("Your shop is ready!")).toBeInTheDocument();
     expect(screen.getByText("Daily Sales & Expenses")).toBeInTheDocument();
     expect(screen.getByText("VND")).toBeInTheDocument();
 
@@ -83,7 +83,7 @@ describe("Onboarding and Tailored Workspace Experience", () => {
       },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /launch my workspace/i }));
+    fireEvent.click(screen.getByRole("button", { name: /launch my shop/i }));
 
     await waitFor(() => {
       expect(mockCompleteOnboarding).toHaveBeenCalledWith(
@@ -174,7 +174,7 @@ describe("Onboarding and Tailored Workspace Experience", () => {
     fireEvent.click(screen.getByRole("button", { name: /tiếp tục/i }));
     expect(screen.getByText("VND")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /mở không gian làm việc/i }));
+    fireEvent.click(screen.getByRole("button", { name: /mở cửa hàng/i }));
 
     await waitFor(() => {
       expect(mockCompleteOnboarding).toHaveBeenCalledWith(

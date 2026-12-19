@@ -16,6 +16,7 @@ import {
   Plus,
   Printer,
   ReceiptText,
+  RotateCcw,
   ScanBarcode,
   Search,
   Trash2,
@@ -34,6 +35,7 @@ import { EmptyState, LoadingState, PageHeader, PrerequisiteNotice, StatusPill } 
 import { PaginationBar } from "@/components/business/PaginationBar";
 import { PaymentReversalModal } from "@/components/business/PaymentReversalModal";
 import { ReceiptModal } from "@/components/business/ReceiptModal";
+import { SaleReturnModal } from "@/components/business/SaleReturnModal";
 import { VoidDocumentModal } from "@/components/business/VoidDocumentModal";
 import { CreatableCombobox, ComboboxOption } from "@/components/business/CreatableCombobox";
 import { Button } from "@/components/ui/button";
@@ -151,6 +153,8 @@ export default function SalesPage() {
   const [cashTendered, setCashTendered] = useState(0);
   const [paymentChoice, setPaymentChoice] = useState<"paid" | "partial" | "unpaid">("paid");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [discountAmount, setDiscountAmount] = useState(0);
+  const [dueDate, setDueDate] = useState("");
   const [notes, setNotes] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const formErrorRef = useRef<HTMLDivElement>(null);
@@ -158,6 +162,7 @@ export default function SalesPage() {
   const [laterPayment, setLaterPayment] = useState(0);
   const [laterMethod, setLaterMethod] = useState("Cash");
   const [receiptSale, setReceiptSale] = useState<Sale | null>(null);
+  const [returningSale, setReturningSale] = useState<Sale | null>(null);
 
   // Reversal & Void state
   const [reversingPayment, setReversingPayment] = useState<{
@@ -210,10 +215,12 @@ export default function SalesPage() {
   const sales = salesData?.items ?? [];
   const totalCount = salesData?.totalCount ?? 0;
 
-  const total = useMemo(
+  const subtotal = useMemo(
     () => items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
     [items],
   );
+  const effectiveDiscount = Math.min(Math.max(0, discountAmount), subtotal);
+  const total = Math.max(0, subtotal - effectiveDiscount);
   const totalEstimatedCost = useMemo(
     () =>
       items.reduce((sum, item) => {
@@ -261,6 +268,8 @@ export default function SalesPage() {
         customerId: isWalkIn ? undefined : customerId,
         isWalkIn: walkInActive,
         items,
+        discountAmount: effectiveDiscount > 0 ? effectiveDiscount : undefined,
+        dueDate: dueDate ? new Date(`${dueDate}T23:59:59Z`).toISOString() : undefined,
         paymentAmount: walkInActive || paymentChoice === "paid" ? total : paymentChoice === "unpaid" ? 0 : paymentAmount,
         paymentMethod,
         notes: notes || undefined,
@@ -325,6 +334,8 @@ export default function SalesPage() {
     }
     const firstActivePayment = target.payments.find((p) => !p.isReversed);
     setPaymentMethod(firstActivePayment?.method || "Cash");
+    setDiscountAmount(target.discountAmount ?? 0);
+    setDueDate(target.dueDate ? target.dueDate.slice(0, 10) : "");
     setNotes(target.notes ?? "");
     setCreateOpen(true);
   };
@@ -399,6 +410,8 @@ export default function SalesPage() {
     setCashTendered(0);
     setPaymentChoice("paid");
     setPaymentMethod("Cash");
+    setDiscountAmount(0);
+    setDueDate("");
     setNotes("");
     setFormError(null);
   }
@@ -709,6 +722,11 @@ export default function SalesPage() {
                               {t("correction.correctedBadge")}
                             </span>
                           )}
+                          {(sale.returnedAmount ?? 0) > 0 && (
+                            <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                              {t("returns.returnedBadge", "Returned")}: {businessMoney(sale.returnedAmount ?? 0, sale.currency)}
+                            </span>
+                          )}
                         </div>
                         <Link
                           to={`/customers/${sale.customerId}`}
@@ -726,6 +744,9 @@ export default function SalesPage() {
                         </p>
                         <p className="mt-2 text-xs text-muted-foreground">
                           {formatAppDateTime(sale.soldAt)}
+                          {sale.dueDate && (
+                            <> · {t("sales.dueDateLabel", "Due")}: {formatAppDate(sale.dueDate)}</>
+                          )}
                         </p>
                       </div>
                       <div className="sm:text-right">
@@ -767,6 +788,15 @@ export default function SalesPage() {
                           )}
                           {canManageRecords && !isVoided && (
                             <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setReturningSale(sale)}
+                                className="gap-1.5"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                {t("returns.action", "Return items")}
+                              </Button>
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -1148,7 +1178,46 @@ export default function SalesPage() {
                 );
               })}
             </div>
-            <div className="rounded-2xl border bg-accent/55 p-5">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="sale-discount" className="text-xs font-semibold">
+                  {t("sales.discount", "Discount")} <span className="font-normal text-muted-foreground">({t("common.optional", "optional")})</span>
+                </Label>
+                <CurrencyInput
+                  id="sale-discount"
+                  currency={currency}
+                  min="0"
+                  max={subtotal}
+                  step="0.0001"
+                  value={discountAmount}
+                  onValueChange={setDiscountAmount}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="sale-due-date" className="text-xs font-semibold">
+                  {t("sales.dueDate", "Payment due date")} <span className="font-normal text-muted-foreground">({t("common.optional", "optional")})</span>
+                </Label>
+                <Input
+                  id="sale-due-date"
+                  type="date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="rounded-2xl border bg-accent/55 p-5 space-y-2">
+              {effectiveDiscount > 0 && (
+                <div className="space-y-1 border-b border-border/60 pb-2 text-xs text-muted-foreground">
+                  <div className="flex items-center justify-between">
+                    <span>{t("sales.subtotal", "Subtotal")}</span>
+                    <span className="tabular-nums font-medium">{businessMoney(subtotal, currency)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-amber-700 dark:text-amber-300">
+                    <span>{t("sales.discount", "Discount")}</span>
+                    <span className="tabular-nums font-medium">-{businessMoney(effectiveDiscount, currency)}</span>
+                  </div>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-sm font-bold">{t("common.total")}</span>
@@ -1487,6 +1556,11 @@ export default function SalesPage() {
           onConfirm={handleReversePayment}
         />
       )}
+      <SaleReturnModal
+        open={!!returningSale}
+        onOpenChange={(open) => !open && setReturningSale(null)}
+        sale={returningSale}
+      />
       {voidingSale && (
         <VoidDocumentModal
           open={!!voidingSale}

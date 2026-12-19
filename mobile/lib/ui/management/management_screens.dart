@@ -22,13 +22,24 @@ class ReportsScreen extends StatefulWidget {
 }
 
 class _ReportsScreenState extends State<ReportsScreen> {
-  late Future<Dashboard> _future;
+  late Future<(Dashboard, DebtAgingReport?)> _future;
   TenvoraRepository? _observedRepository;
   bool _initialized = false;
   String _period = 'month';
 
   void _recordsChanged() {
     if (mounted) _reload();
+  }
+
+  Future<(Dashboard, DebtAgingReport?)> _load(TenvoraRepository repo) async {
+    final dash = await repo.dashboard(_period);
+    DebtAgingReport? aging;
+    try {
+      aging = await repo.debtAging();
+    } catch (_) {
+      aging = null;
+    }
+    return (dash, aging);
   }
 
   @override
@@ -48,12 +59,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
     if (!_initialized) {
       _initialized = true;
-      _future = repository.dashboard(_period);
+      _future = _load(repository);
     }
   }
 
   void _reload() => setState(() {
-    _future = AppScope.of(context).repository.dashboard(_period);
+    _future = _load(AppScope.of(context).repository);
   });
 
   Future<void> _refresh() async {
@@ -65,7 +76,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(tr(context, 'Reports', 'Báo cáo'))),
     body: PagePadding(
-      child: FutureBuilder<Dashboard>(
+      child: FutureBuilder<(Dashboard, DebtAgingReport?)>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -74,7 +85,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           if (snapshot.hasError) {
             return ErrorState(error: snapshot.error!, onRetry: _reload);
           }
-          final d = snapshot.data!;
+          final (d, aging) = snapshot.data!;
           final max = [
             d.periodSales,
             d.periodPurchases,
@@ -238,6 +249,87 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     ],
                   ),
                 ),
+                if (aging != null) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    tr(context, 'Debt aging', 'Tuổi nợ khách hàng'),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  PaperCard(
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                tr(context, 'Total overdue', 'Tổng nợ quá hạn'),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              money(aging.totalOverdue, aging.currency),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color:
+                                    aging.totalOverdue > 0
+                                        ? TenvoraColors.amber
+                                        : null,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Divider(),
+                        for (final bucket in aging.buckets)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(switch (bucket.key) {
+                                    'current' => tr(
+                                      context,
+                                      'Not overdue',
+                                      'Chưa quá hạn',
+                                    ),
+                                    '1_30' => tr(
+                                      context,
+                                      '1-30 days',
+                                      '1-30 ngày',
+                                    ),
+                                    '31_60' => tr(
+                                      context,
+                                      '31-60 days',
+                                      '31-60 ngày',
+                                    ),
+                                    '61_90' => tr(
+                                      context,
+                                      '61-90 days',
+                                      '61-90 ngày',
+                                    ),
+                                    'over_90' => tr(
+                                      context,
+                                      'Over 90 days',
+                                      'Trên 90 ngày',
+                                    ),
+                                    _ => bucket.label,
+                                  }),
+                                ),
+                                Text(
+                                  money(bucket.amount, aging.currency),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           );

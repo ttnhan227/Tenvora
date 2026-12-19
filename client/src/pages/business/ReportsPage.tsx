@@ -1,7 +1,9 @@
 import { useState, useMemo } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   Calendar,
+  Clock,
   Download,
   FileSpreadsheet,
   FileText,
@@ -14,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { businessMoney, businessService } from "@/services/businessService";
+import { queryKeys } from "@/lib/queryKeys";
 import {
   BusinessReportData,
   downloadHtmlReport,
@@ -101,6 +104,11 @@ export default function ReportsPage() {
   const purchasesQuery = useQuery({
     queryKey: ["reports-purchases", selectedPeriod, dateRange.from, dateRange.to],
     queryFn: () => businessService.getPurchases("", undefined, dateRange.from, dateRange.to),
+  });
+
+  const debtAgingQuery = useQuery({
+    queryKey: queryKeys.debtAging,
+    queryFn: () => businessService.getDebtAgingReport(),
   });
 
   const isLoading =
@@ -433,6 +441,100 @@ export default function ReportsPage() {
                 </p>
               </div>
             </div>
+
+            {/* Debt Aging Report Card (30/60/90-day buckets) */}
+            {debtAgingQuery.data && Array.isArray(debtAgingQuery.data.buckets) && (
+              <section className="paper-card p-5 sm:p-6 space-y-4" aria-label={t("reports.debtAgingTitle", "Customer debt aging")}>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                      <Clock className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h3 className="font-serif text-base font-bold">
+                        {t("reports.debtAgingTitle", "Customer debt aging")}
+                      </h3>
+                      <p className="text-xs text-muted-foreground">
+                        {t("reports.debtAgingSubtitle", "Outstanding customer balances grouped by days past due")}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {t("reports.debtAgingOverdueTotal", "Total overdue")}
+                    </p>
+                    <p className="font-serif text-lg font-bold tabular-nums text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                      {businessMoney(debtAgingQuery.data.totalOverdue, debtAgingQuery.data.currency)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  {debtAgingQuery.data.buckets.map((bucket) => {
+                    const isOverdue = bucket.key !== "current" && bucket.amount > 0;
+                    const labelMap: Record<string, string> = {
+                      current: t("reports.agingBucketCurrent", "Not overdue"),
+                      "1_30": t("reports.agingBucket1_30", "1–30 days"),
+                      "31_60": t("reports.agingBucket31_60", "31–60 days"),
+                      "61_90": t("reports.agingBucket61_90", "61–90 days"),
+                      over_90: t("reports.agingBucketOver90", "Over 90 days"),
+                    };
+                    return (
+                      <div
+                        key={bucket.key}
+                        className={cn(
+                          "rounded-xl border p-3.5",
+                          isOverdue ? "border-amber-500/35 bg-amber-500/5" : "bg-muted/20"
+                        )}
+                      >
+                        <p className="text-xs font-semibold text-muted-foreground">
+                          {labelMap[bucket.key] ?? bucket.label}
+                        </p>
+                        <p className={cn(
+                          "mt-1.5 text-base font-bold tabular-nums whitespace-nowrap",
+                          isOverdue ? "text-amber-800 dark:text-amber-300" : "text-foreground"
+                        )}>
+                          {businessMoney(bucket.amount, debtAgingQuery.data.currency)}
+                        </p>
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          {bucket.invoiceCount} {t("reports.agingSalesUnit", "sales")}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {Array.isArray(debtAgingQuery.data.topOverdueCustomers) && debtAgingQuery.data.topOverdueCustomers.length > 0 && (
+                  <div className="border-t pt-3 space-y-2">
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      {t("reports.debtAgingTopCustomers", "Customers with oldest balances")}
+                    </p>
+                    <div className="divide-y text-sm">
+                      {debtAgingQuery.data.topOverdueCustomers.slice(0, 5).map((cust) => (
+                        <div key={cust.customerId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                          <Link
+                            to={`/customers/${cust.customerId}`}
+                            className="font-semibold hover:text-primary hover:underline"
+                          >
+                            {cust.customerName}
+                          </Link>
+                          <div className="flex items-center gap-3 text-xs">
+                            {cust.maxDaysOverdue > 0 && (
+                              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-800 dark:text-amber-300">
+                                {cust.maxDaysOverdue} {t("reports.daysOverdue", "days overdue")}
+                              </span>
+                            )}
+                            <span className="font-bold tabular-nums whitespace-nowrap">
+                              {businessMoney(cust.totalBalance, debtAgingQuery.data.currency)}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
 
             {/* Sales Table Preview */}
             <div className="paper-card w-full max-w-full overflow-hidden">
