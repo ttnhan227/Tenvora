@@ -48,7 +48,8 @@ public record UpdateSettingsRequest(
     string? BankBin = null,
     string? BankAccountNumber = null,
     string? BankAccountName = null,
-    string? ReceiptFooter = null
+    string? ReceiptFooter = null,
+    string? TimeZoneId = null
 );
 
 
@@ -70,7 +71,8 @@ public record AuthResponse(
     string? BankBin = null,
     string? BankAccountNumber = null,
     string? BankAccountName = null,
-    string? ReceiptFooter = null
+    string? ReceiptFooter = null,
+    string? TimeZoneId = null
 );
 
 public record UserProfileResponse(
@@ -90,5 +92,6 @@ public record UserProfileResponse(
     string? BankBin = null,
     string? BankAccountNumber = null,
     string? BankAccountName = null,
-    string? ReceiptFooter = null
+    string? ReceiptFooter = null,
+    string? TimeZoneId = null
 );

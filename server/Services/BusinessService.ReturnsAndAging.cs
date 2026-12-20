@@ -61,7 +61,8 @@ public sealed partial class BusinessService
             .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
 
         var saleItemsById = sale.Items.ToDictionary(i => i.Id);
-        var returnItems = new List<(SaleItem Line, decimal Qty, decimal LineTotal)>();
+        var rawReturnLines = new List<(SaleItem Line, decimal Qty, decimal RawLineTotal)>();
+        var requestedQtyByLine = new Dictionary<Guid, decimal>();
 
         foreach (var reqItem in request.Items)
         {
@@ -80,15 +81,67 @@ public sealed partial class BusinessService
                     "sale_return_qty_exceeds_returnable");
             }
 
-            var lineTotal = RoundMoney(reqItem.Quantity * saleItem.UnitPrice, sale.Currency);
-            returnItems.Add((saleItem, reqItem.Quantity, lineTotal));
+            var rawLineTotal = RoundMoney(reqItem.Quantity * saleItem.UnitPrice, sale.Currency);
+            rawReturnLines.Add((saleItem, reqItem.Quantity, rawLineTotal));
+            requestedQtyByLine[saleItem.Id] = reqItem.Quantity;
         }
 
-        var rawTotalReturn = RoundMoney(returnItems.Sum(x => x.LineTotal), sale.Currency);
+        var subtotal = RoundMoney(sale.Items.Sum(i => i.LineTotal), sale.Currency);
         var remainingReturnableAmount = RoundMoney(Math.Max(0m, sale.TotalAmount - sale.ReturnedAmount), sale.Currency);
-        var totalReturnAmount = Math.Min(rawTotalReturn, remainingReturnableAmount);
-        if (totalReturnAmount <= 0)
-            return ApiResult<SaleReturnDto>.Validation(L("error.sale_return_total_positive"), "sale_return_total_positive");
+        var isFullRemainingReturn = sale.Items.All(si =>
+            Money(returnedByLine.GetValueOrDefault(si.Id, 0m) + requestedQtyByLine.GetValueOrDefault(si.Id, 0m)) >= si.Quantity);
+
+        var returnItems = new List<(SaleItem Line, decimal Qty, decimal LineTotal, decimal EffectiveUnitPrice)>();
+        decimal totalReturnAmount;
+
+        if (sale.DiscountAmount > 0m && subtotal > 0m)
+        {
+            var proratedFactor = sale.TotalAmount / subtotal;
+            var rawTotal = rawReturnLines.Sum(x => x.RawLineTotal);
+            totalReturnAmount = isFullRemainingReturn
+                ? remainingReturnableAmount
+                : RoundMoney(rawTotal * proratedFactor, sale.Currency);
+
+            if (totalReturnAmount > remainingReturnableAmount)
+            {
+                return ApiResult<SaleReturnDto>.Validation(
+                    L("error.sale_return_total_exceeds_balance", $"{remainingReturnableAmount:0.####}"),
+                    "sale_return_total_exceeds_balance");
+            }
+
+            if (totalReturnAmount <= 0)
+                return ApiResult<SaleReturnDto>.Validation(L("error.sale_return_total_positive"), "sale_return_total_positive");
+
+            var runningSum = 0m;
+            for (var idx = 0; idx < rawReturnLines.Count; idx++)
+            {
+                var (line, qty, rawLineTotal) = rawReturnLines[idx];
+                var lineTotal = idx == rawReturnLines.Count - 1
+                    ? RoundMoney(Math.Max(0m, totalReturnAmount - runningSum), sale.Currency)
+                    : RoundMoney(rawLineTotal * proratedFactor, sale.Currency);
+                runningSum += lineTotal;
+                var effectiveUnitPrice = qty > 0m ? RoundMoney(lineTotal / qty, sale.Currency) : line.UnitPrice;
+                returnItems.Add((line, qty, lineTotal, effectiveUnitPrice));
+            }
+        }
+        else
+        {
+            totalReturnAmount = RoundMoney(rawReturnLines.Sum(x => x.RawLineTotal), sale.Currency);
+            if (totalReturnAmount > remainingReturnableAmount)
+            {
+                return ApiResult<SaleReturnDto>.Validation(
+                    L("error.sale_return_total_exceeds_balance", $"{remainingReturnableAmount:0.####}"),
+                    "sale_return_total_exceeds_balance");
+            }
+
+            if (totalReturnAmount <= 0)
+                return ApiResult<SaleReturnDto>.Validation(L("error.sale_return_total_positive"), "sale_return_total_positive");
+
+            foreach (var (line, qty, rawLineTotal) in rawReturnLines)
+            {
+                returnItems.Add((line, qty, rawLineTotal, line.UnitPrice));
+            }
+        }
 
         var returnDate = Utc(request.ReturnDate ?? DateTime.UtcNow);
         var dayStart = returnDate.Date;
@@ -116,7 +169,7 @@ public sealed partial class BusinessService
             .Where(p => p.TenantId == tenantId && productIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id);
 
-        foreach (var (line, qty, lineTotal) in returnItems)
+        foreach (var (line, qty, lineTotal, effectiveUnitPrice) in returnItems)
         {
             saleReturn.Items.Add(new SaleReturnItem
             {
@@ -128,7 +181,7 @@ public sealed partial class BusinessService
                 ProductName = line.ProductName,
                 Unit = line.Unit,
                 Quantity = qty,
-                UnitPrice = line.UnitPrice,
+                UnitPrice = effectiveUnitPrice,
                 LineTotal = lineTotal
             });
 
@@ -168,7 +221,8 @@ public sealed partial class BusinessService
     public async Task<ApiResult<DebtAgingReportDto>> GetDebtAgingReportAsync(Guid tenantId)
     {
         var now = DateTime.UtcNow;
-        var currency = await Currency(tenantId);
+        var (currency, tz) = await TenantContextAsync(tenantId);
+        var localToday = TimeZoneInfo.ConvertTimeFromUtc(now, tz).Date;
 
         var postedSales = await db.Sales.AsNoTracking()
             .Where(s => s.TenantId == tenantId && s.Status == SaleStatuses.Posted)
@@ -188,7 +242,8 @@ public sealed partial class BusinessService
             if (balance <= 0m) continue;
 
             var referenceDate = sale.DueDate ?? sale.SoldAt;
-            var daysOverdue = (int)Math.Floor((now.Date - referenceDate.Date).TotalDays);
+            var localRefDate = TimeZoneInfo.ConvertTimeFromUtc(Utc(referenceDate), tz).Date;
+            var daysOverdue = (int)Math.Floor((localToday - localRefDate).TotalDays);
 
             if (daysOverdue <= 0)
             {

@@ -129,7 +129,12 @@ Future<bool?> _showSupplierEditorSheet(BuildContext context, [Supplier? s]) {
                                         ).repository.createSupplier(input);
                                       } else {
                                         await AppScope.of(context).repository
-                                            .updateSupplier(s.id, input);
+                                            .updateSupplier(s.id, {
+                                              ...input,
+                                              if (s.updatedAt != null)
+                                                'expectedUpdatedAtUtc':
+                                                    s.updatedAt,
+                                            });
                                       }
                                       if (c.mounted) Navigator.pop(c, true);
                                     } catch (e) {

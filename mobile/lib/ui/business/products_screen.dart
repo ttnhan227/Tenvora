@@ -915,7 +915,11 @@ class _ProductFormState extends State<_ProductForm> with ActionGuard {
       if (widget.product == null) {
         await repo.createProduct(input);
       } else {
-        await repo.updateProduct(widget.product!.id, input);
+        await repo.updateProduct(widget.product!.id, {
+          ...input,
+          if (widget.product!.updatedAt != null)
+            'expectedUpdatedAtUtc': widget.product!.updatedAt,
+        });
       }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {

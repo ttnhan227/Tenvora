@@ -129,7 +129,9 @@ export default function CustomersPage() {
   const save = useMutation({
     mutationFn: () => {
       const payload = buildCustomerPayload(form);
-      return editing ? businessService.updateCustomer(editing.id, payload) : businessService.createCustomer(payload);
+      return editing
+        ? businessService.updateCustomer(editing.id, { ...payload, expectedUpdatedAtUtc: editing.updatedAt })
+        : businessService.createCustomer(payload);
     },
     onSuccess: () => {
       setFormError(null);
@@ -150,6 +152,11 @@ export default function CustomersPage() {
       }
     },
     onError: (error) => {
+      const info = (error as { response?: { status?: number; data?: { code?: string } } });
+      if (info?.response?.status === 409 || info?.response?.data?.code === "concurrency_conflict") {
+        queryClient.invalidateQueries({ queryKey: queryKeys.customers });
+        queryClient.invalidateQueries({ queryKey: queryKeys.customersPaged });
+      }
       const msg = apiError(error, isVietnamese ? "Không thể lưu khách hàng." : "Could not save the customer.");
       setFormError(msg);
       toast.error(msg);

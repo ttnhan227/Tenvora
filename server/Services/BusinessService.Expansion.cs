@@ -535,9 +535,12 @@ public sealed partial class BusinessService
 
     public async Task<ApiResult<BusinessDashboardDto>> GetDashboardAsync(Guid tenantId, string? period = "today", DateTime? from = null, DateTime? to = null)
     {
-        var now = DateTime.UtcNow;
-        var todayStart = now.Date;
-        var todayEnd = todayStart.AddDays(1);
+        var nowUtc = DateTime.UtcNow;
+        var (currency, tz) = await TenantContextAsync(tenantId);
+        var localNow = TimeZoneInfo.ConvertTimeFromUtc(nowUtc, tz);
+        var localToday = localNow.Date;
+        var todayStart = LocalDateStartToUtc(localToday, tz);
+        var todayEnd = LocalDateStartToUtc(localToday.AddDays(1), tz);
         var normalizedPeriod = (period ?? "today").Trim().ToLowerInvariant();
 
         DateTime periodStart;
@@ -551,8 +554,8 @@ public sealed partial class BusinessService
 
         if (isCustomRange)
         {
-            periodStart = from.HasValue ? Utc(from.Value.Date) : DateTime.MinValue;
-            periodEnd = to.HasValue ? Utc(to.Value.Date.AddDays(1)) : todayEnd;
+            periodStart = from.HasValue ? LocalDateStartToUtc(from.Value.Date, tz) : DateTime.MinValue;
+            periodEnd = to.HasValue ? LocalDateStartToUtc(to.Value.Date.AddDays(1), tz) : todayEnd;
             normalizedPeriod = "custom";
         }
         else
@@ -560,16 +563,26 @@ public sealed partial class BusinessService
             switch (normalizedPeriod)
             {
                 case "week":
-                    var diff = (7 + (int)now.DayOfWeek - (int)DayOfWeek.Monday) % 7;
-                    periodStart = todayStart.AddDays(-diff);
+                    var diff = (7 + (int)localNow.DayOfWeek - (int)DayOfWeek.Monday) % 7;
+                    periodStart = LocalDateStartToUtc(localToday.AddDays(-diff), tz);
                     periodEnd = todayEnd;
                     break;
                 case "month":
-                    periodStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                    periodStart = LocalDateStartToUtc(new DateTime(localToday.Year, localToday.Month, 1), tz);
+                    periodEnd = todayEnd;
+                    break;
+                case "last_month":
+                    var prevMonth = localToday.AddMonths(-1);
+                    periodStart = LocalDateStartToUtc(new DateTime(prevMonth.Year, prevMonth.Month, 1), tz);
+                    periodEnd = LocalDateStartToUtc(new DateTime(localToday.Year, localToday.Month, 1), tz);
+                    break;
+                case "quarter":
+                    var quarterStartMonth = ((localToday.Month - 1) / 3) * 3 + 1;
+                    periodStart = LocalDateStartToUtc(new DateTime(localToday.Year, quarterStartMonth, 1), tz);
                     periodEnd = todayEnd;
                     break;
                 case "year":
-                    periodStart = new DateTime(now.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                    periodStart = LocalDateStartToUtc(new DateTime(localToday.Year, 1, 1), tz);
                     periodEnd = todayEnd;
                     break;
                 case "all":
@@ -584,8 +597,6 @@ public sealed partial class BusinessService
                     break;
             }
         }
-
-        var currency = await Currency(tenantId);
 
         var postedSales = db.Sales.AsNoTracking().Where(s => s.TenantId == tenantId && s.Status == SaleStatuses.Posted);
         var activeSalePayments = db.BusinessPayments.AsNoTracking().Where(p => p.TenantId == tenantId && !p.IsReversed && p.Sale != null && p.Sale.Status == SaleStatuses.Posted);
@@ -639,7 +650,11 @@ public sealed partial class BusinessService
         var periodExpensesAmount = Money(await tenantExpenses
             .Where(e => e.ExpenseDate >= periodStart && e.ExpenseDate < periodEnd)
             .SumAsync(e => (decimal?)e.Amount) ?? 0m);
-        var periodNetProfit = Money(periodSalesAmount - periodCogsAmount - periodExpensesAmount);
+        var periodGrossProfit = Money(periodSalesAmount - periodCogsAmount);
+        var periodNetProfit = Money(periodGrossProfit - periodExpensesAmount);
+        var inventoryValuation = Money(await db.Products.AsNoTracking()
+            .Where(p => p.TenantId == tenantId && p.IsActive && p.TrackInventory)
+            .SumAsync(p => (decimal?)(p.StockQuantity * p.CostPrice)) ?? 0m);
 
         var salesByCustomer = await postedSales
             .GroupBy(s => s.CustomerId)
@@ -774,7 +789,9 @@ public sealed partial class BusinessService
             periodPurchasesAmount,
             periodSupplierPaymentsAmount,
             periodExpensesAmount,
-            periodNetProfit
+            periodNetProfit,
+            periodGrossProfit,
+            inventoryValuation
         ));
     }
 
@@ -1061,11 +1078,11 @@ public sealed partial class BusinessService
 
         var thisWeekSales = await db.Sales.AsNoTracking()
             .Where(s => s.TenantId == tenantId && s.Status == SaleStatuses.Posted && s.SoldAt >= thisWeekStart)
-            .SumAsync(s => (decimal?)s.TotalAmount) ?? 0m;
+            .SumAsync(s => (decimal?)(s.TotalAmount > s.ReturnedAmount ? s.TotalAmount - s.ReturnedAmount : 0m)) ?? 0m;
 
         var lastWeekSales = await db.Sales.AsNoTracking()
             .Where(s => s.TenantId == tenantId && s.Status == SaleStatuses.Posted && s.SoldAt >= lastWeekStart && s.SoldAt < lastWeekEnd)
-            .SumAsync(s => (decimal?)s.TotalAmount) ?? 0m;
+            .SumAsync(s => (decimal?)(s.TotalAmount > s.ReturnedAmount ? s.TotalAmount - s.ReturnedAmount : 0m)) ?? 0m;
 
         if (thisWeekSales > 0 || lastWeekSales > 0)
         {
@@ -1472,9 +1489,9 @@ public sealed partial class BusinessService
 
         var customers = customerRows.Select(c => {
             var sales = c.Sales.Where(s => s.Status == SaleStatuses.Posted).ToList();
-            var total = Money(sales.Sum(s => s.TotalAmount));
+            var total = Money(sales.Sum(s => Math.Max(0m, s.TotalAmount - s.ReturnedAmount)));
             var paid = Money(sales.SelectMany(s => s.Payments).Where(p => !p.IsReversed).Sum(p => p.Amount));
-            var debt = Money(total - paid);
+            var debt = Money(Math.Max(0m, total - paid));
             return new SearchCustomerDto(c.Id, c.Name, c.Phone, c.Email, debt, c.Status);
         }).ToList();
 

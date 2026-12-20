@@ -121,6 +121,7 @@ class Customer {
     this.email,
     this.address,
     this.notes,
+    this.updatedAt,
   });
 
   factory Customer.fromJson(Json json) => Customer(
@@ -137,6 +138,7 @@ class Customer {
     outstandingBalance: jsonDouble(json['outstandingBalance']),
     salesCount: jsonInt(json['salesCount']),
     isWalkIn: jsonBool(json['isWalkIn']),
+    updatedAt: jsonString(json['updatedAt']),
   );
 
   final String id;
@@ -152,6 +154,7 @@ class Customer {
   final double outstandingBalance;
   final int salesCount;
   final bool isWalkIn;
+  final String? updatedAt;
 
   Json toInput() => {
     'name': name,
@@ -179,6 +182,7 @@ class Product {
     this.minStockLevel,
     this.notes,
     this.imageDataUrl,
+    this.updatedAt,
   });
 
   factory Product.fromJson(Json json) => Product(
@@ -199,6 +203,7 @@ class Product {
     trackInventory: jsonBool(json['trackInventory']),
     notes: jsonString(json['notes']),
     imageDataUrl: jsonString(json['imageDataUrl']),
+    updatedAt: jsonString(json['updatedAt']),
   );
 
   final String id;
@@ -215,6 +220,7 @@ class Product {
   final bool trackInventory;
   final String? notes;
   final String? imageDataUrl;
+  final String? updatedAt;
 
   bool get lowStock =>
       trackInventory &&
@@ -508,6 +514,7 @@ class Supplier {
     this.email,
     this.address,
     this.notes,
+    this.updatedAt,
   });
 
   factory Supplier.fromJson(Json json) => Supplier(
@@ -523,6 +530,7 @@ class Supplier {
     totalPaid: jsonDouble(json['totalPaid']),
     outstandingBalance: jsonDouble(json['outstandingBalance']),
     purchaseCount: jsonInt(json['purchaseCount']),
+    updatedAt: jsonString(json['updatedAt']),
   );
 
   final String id;
@@ -537,6 +545,7 @@ class Supplier {
   final double totalPaid;
   final double outstandingBalance;
   final int purchaseCount;
+  final String? updatedAt;
 }
 
 class PurchaseLine {
@@ -696,31 +705,42 @@ class Dashboard {
     required this.unpaidCustomers,
     required this.unpaidSuppliers,
     required this.recentActivity,
+    this.periodGrossProfit = 0,
+    this.inventoryValuation = 0,
   });
 
-  factory Dashboard.fromJson(Json json) => Dashboard(
-    currency: '${json['currency'] ?? 'VND'}',
-    period: '${json['period'] ?? 'today'}',
-    periodSales: jsonDouble(json['periodSales'] ?? json['todaySales']),
-    periodCogs: jsonDouble(json['periodCogs']),
-    periodPayments: jsonDouble(json['periodPayments'] ?? json['todayPayments']),
-    periodPurchases: jsonDouble(
-      json['periodPurchases'] ?? json['todayPurchases'],
-    ),
-    periodSupplierPayments: jsonDouble(
-      json['periodSupplierPayments'] ?? json['todaySupplierPayments'],
-    ),
-    periodExpenses: jsonDouble(json['periodExpenses'] ?? json['todayExpenses']),
-    periodNetProfit: jsonDouble(json['periodNetProfit']),
-    outstandingCustomers: jsonDouble(json['outstandingCustomers']),
-    outstandingSuppliers: jsonDouble(json['outstandingSuppliers']),
-    unpaidCustomers:
-        jsonList(json['unpaidCustomers']).map(Customer.fromJson).toList(),
-    unpaidSuppliers:
-        jsonList(json['unpaidSuppliers']).map(Supplier.fromJson).toList(),
-    recentActivity:
-        jsonList(json['recentActivity']).map(Activity.fromJson).toList(),
-  );
+  factory Dashboard.fromJson(Json json) {
+    final sales = jsonDouble(json['periodSales'] ?? json['todaySales']);
+    final cogs = jsonDouble(json['periodCogs']);
+    return Dashboard(
+      currency: '${json['currency'] ?? 'VND'}',
+      period: '${json['period'] ?? 'today'}',
+      periodSales: sales,
+      periodCogs: cogs,
+      periodPayments: jsonDouble(json['periodPayments'] ?? json['todayPayments']),
+      periodPurchases: jsonDouble(
+        json['periodPurchases'] ?? json['todayPurchases'],
+      ),
+      periodSupplierPayments: jsonDouble(
+        json['periodSupplierPayments'] ?? json['todaySupplierPayments'],
+      ),
+      periodExpenses: jsonDouble(json['periodExpenses'] ?? json['todayExpenses']),
+      periodNetProfit: jsonDouble(json['periodNetProfit']),
+      periodGrossProfit:
+          json['periodGrossProfit'] == null
+              ? sales - cogs
+              : jsonDouble(json['periodGrossProfit']),
+      inventoryValuation: jsonDouble(json['inventoryValuation']),
+      outstandingCustomers: jsonDouble(json['outstandingCustomers']),
+      outstandingSuppliers: jsonDouble(json['outstandingSuppliers']),
+      unpaidCustomers:
+          jsonList(json['unpaidCustomers']).map(Customer.fromJson).toList(),
+      unpaidSuppliers:
+          jsonList(json['unpaidSuppliers']).map(Supplier.fromJson).toList(),
+      recentActivity:
+          jsonList(json['recentActivity']).map(Activity.fromJson).toList(),
+    );
+  }
 
   final String currency;
   final String period;
@@ -731,6 +751,8 @@ class Dashboard {
   final double periodSupplierPayments;
   final double periodExpenses;
   final double periodNetProfit;
+  final double periodGrossProfit;
+  final double inventoryValuation;
   final double outstandingCustomers;
   final double outstandingSuppliers;
   final List<Customer> unpaidCustomers;

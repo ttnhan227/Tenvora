@@ -475,6 +475,7 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Retake photo": "Foto erneut aufnehmen",
     "Receipt recorded successfully.": "Beleg erfolgreich erfasst.",
     "Total amount": "Gesamtbetrag",
+    "Inventory valuation": "Lagerbewertung",
   },
   "en": {
     "Before using AI": "Before using AI",
@@ -950,6 +951,7 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Retake photo": "Retake photo",
     "Receipt recorded successfully.": "Receipt recorded successfully.",
     "Total amount": "Total amount",
+    "Inventory valuation": "Inventory valuation",
   },
   "es": {
     "Before using AI": "Antes de usar la IA",
@@ -1425,6 +1427,7 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Retake photo": "Volver a tomar foto",
     "Receipt recorded successfully.": "Recibo registrado correctamente.",
     "Total amount": "Importe total",
+    "Inventory valuation": "Valoración del inventario",
   },
   "fr": {
     "Before using AI": "Avant d’utiliser l’IA",
@@ -1900,6 +1903,7 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Retake photo": "Reprendre la photo",
     "Receipt recorded successfully.": "Reçu enregistré avec succès.",
     "Total amount": "Montant total",
+    "Inventory valuation": "Valorisation des stocks",
   },
   "id": {
     "Before using AI": "Sebelum menggunakan AI",
@@ -2375,6 +2379,7 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Retake photo": "Foto ulang",
     "Receipt recorded successfully.": "Struk berhasil dicatat.",
     "Total amount": "Total jumlah",
+    "Inventory valuation": "Nilai persediaan",
   },
   "pt-BR": {
     "Before using AI": "Antes de usar a IA",
@@ -2850,6 +2855,7 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Retake photo": "Tirar foto novamente",
     "Receipt recorded successfully.": "Recibo registrado com sucesso.",
     "Total amount": "Valor total",
+    "Inventory valuation": "Avaliação de estoque",
   },
   "vi": {
     "Before using AI": "Trước khi dùng AI",
@@ -3325,5 +3331,6 @@ const Map<String, Map<String, String>> languageCatalogs = {
     "Retake photo": "Chụp lại",
     "Receipt recorded successfully.": "Đã lưu phiếu từ hóa đơn.",
     "Total amount": "Tổng tiền",
+    "Inventory valuation": "Giá trị tồn kho",
   },
 };

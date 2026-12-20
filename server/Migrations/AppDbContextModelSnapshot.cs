@@ -1586,6 +1586,10 @@ namespace Tenvora.Api.Migrations
                         .HasColumnType("character varying(30)")
                         .HasDefaultValue("Active");
 
+                    b.Property<string>("TimeZoneId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 

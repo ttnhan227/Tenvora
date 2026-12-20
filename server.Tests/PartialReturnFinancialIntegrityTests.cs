@@ -226,7 +226,7 @@ public sealed class PartialReturnFinancialIntegrityTests
             DiscountAmount: 100000))).Data!;
         var lineId = sale.Items.Single().Id;
 
-        // Partial return: 1 kg @ 250,000 -> 250,000 VND ($10)
+        // Partial return: 1 kg @ 250,000 prorated for 10% discount -> 225,000 VND ($9)
         var ret = await business.CreateSaleReturnAsync(tenantId, sale.Id, userId, "fx-ret-1", new CreateSaleReturnRequest(
             [new CreateSaleReturnItemRequest(lineId, 1)],
             RestockInventory: true,
@@ -244,14 +244,14 @@ public sealed class PartialReturnFinancialIntegrityTests
         Assert.Equal("USD", convertedSale.Currency);
         Assert.Equal(36m, convertedSale.TotalAmount);
         Assert.Equal(4m, convertedSale.DiscountAmount);
-        Assert.Equal(10m, convertedSale.ReturnedAmount);
-        Assert.Equal(26m, convertedSale.OutstandingBalance);
+        Assert.Equal(9m, convertedSale.ReturnedAmount);
+        Assert.Equal(27m, convertedSale.OutstandingBalance);
         Assert.True(convertedSale.ReturnedAmount <= convertedSale.TotalAmount);
 
         var convertedReturn = Assert.Single(convertedSale.Returns!);
-        Assert.Equal(10m, convertedReturn.TotalReturnAmount);
+        Assert.Equal(9m, convertedReturn.TotalReturnAmount);
         var convertedReturnItem = Assert.Single(convertedReturn.Items);
-        Assert.Equal(10m, convertedReturnItem.UnitPrice);
-        Assert.Equal(10m, convertedReturnItem.LineTotal);
+        Assert.Equal(9m, convertedReturnItem.UnitPrice);
+        Assert.Equal(9m, convertedReturnItem.LineTotal);
     }
 }

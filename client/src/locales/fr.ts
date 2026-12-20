@@ -892,4 +892,6 @@ export const frTranslations: Record<string, string> = {
   "reports.presetCustom": "Période personnalisée",
   "reports.customRangeLabel": "Plage de dates",
   "reports.invalidDateRange": "La date de début doit être antérieure ou égale à la date de fin.",
+  "reports.grossProfit": "Bénéfice brut",
+  "reports.inventoryValuation": "Valorisation des stocks",
 };

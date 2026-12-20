@@ -51,6 +51,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(e => e.BankAccountNumber).HasMaxLength(34);
             entity.Property(e => e.BankAccountName).HasMaxLength(120);
             entity.Property(e => e.ReceiptFooter).HasMaxLength(300);
+            entity.Property(e => e.TimeZoneId).HasMaxLength(64);
             entity.Property(e => e.Status).HasMaxLength(30).HasDefaultValue("Active").IsRequired();
             entity.HasMany(e => e.Users).WithOne(u => u.Tenant).HasForeignKey(u => u.TenantId).OnDelete(DeleteBehavior.Cascade);
             entity.HasMany(e => e.Customers).WithOne().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.Cascade);

@@ -892,4 +892,6 @@ export const deTranslations: Record<string, string> = {
   "reports.presetCustom": "Benutzerdefiniert",
   "reports.customRangeLabel": "Datumsbereich",
   "reports.invalidDateRange": "Das Startdatum muss vor oder am Enddatum liegen.",
+  "reports.grossProfit": "Bruttogewinn",
+  "reports.inventoryValuation": "Lagerbewertung",
 };

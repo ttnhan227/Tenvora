@@ -103,12 +103,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
         AppScope.of(context).user?.companyName ??
         tr(context, 'Tenvora Store', 'Cửa hàng Tenvora');
     final periodText = _periodLabel(context);
-    final grossProfit = d.periodSales - d.periodCogs;
+    final grossProfit = d.periodGrossProfit;
     final lines = [
       '$company — ${tr(context, 'Business report', 'Báo cáo kinh doanh')} ($periodText)',
       '${tr(context, 'Revenue', 'Doanh thu')}: ${money(d.periodSales, d.currency)}',
       '${tr(context, 'Cost of goods', 'Giá vốn')}: ${money(d.periodCogs, d.currency)}',
       '${tr(context, 'Gross profit', 'Lợi nhuận gộp')}: ${money(grossProfit, d.currency)}',
+      '${tr(context, 'Inventory valuation', 'Giá trị tồn kho')}: ${money(d.inventoryValuation, d.currency)}',
       '${tr(context, 'Operating expense', 'Chi phí hoạt động')}: ${money(d.periodExpenses, d.currency)}',
       '${tr(context, 'Net profit', 'Lợi nhuận ròng')}: ${money(d.periodNetProfit, d.currency)}',
       '${tr(context, 'Customer receivables', 'Phải thu khách hàng')}: ${money(d.outstandingCustomers, d.currency)}',
@@ -133,12 +134,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Future<void> _copyCsv(BuildContext context, Dashboard d) async {
     final periodText = _periodLabel(context);
-    final grossProfit = d.periodSales - d.periodCogs;
+    final grossProfit = d.periodGrossProfit;
     final rows = [
       ['Metric', 'Period', 'Currency', 'Amount'],
       ['Revenue', periodText, d.currency, d.periodSales],
       ['Cost of goods', periodText, d.currency, d.periodCogs],
       ['Gross profit', periodText, d.currency, grossProfit],
+      ['Inventory valuation', periodText, d.currency, d.inventoryValuation],
       ['Operating expense', periodText, d.currency, d.periodExpenses],
       ['Net profit', periodText, d.currency, d.periodNetProfit],
       ['Customer receivables', periodText, d.currency, d.outstandingCustomers],
@@ -314,8 +316,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     ),
                     MetricCard(
                       label: tr(context, 'Gross profit', 'Lợi nhuận gộp'),
-                      value: money(d.periodSales - d.periodCogs, d.currency),
+                      value: money(d.periodGrossProfit, d.currency),
                       icon: Icons.show_chart,
+                    ),
+                    MetricCard(
+                      label: tr(
+                        context,
+                        'Inventory valuation',
+                        'Giá trị tồn kho',
+                      ),
+                      value: money(d.inventoryValuation, d.currency),
+                      icon: Icons.inventory_2_outlined,
                     ),
                     MetricCard(
                       label: tr(

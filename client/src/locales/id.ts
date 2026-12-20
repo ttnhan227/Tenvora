@@ -892,4 +892,6 @@ export const idTranslations: Record<string, string> = {
   "reports.presetCustom": "Rentang khusus",
   "reports.customRangeLabel": "Rentang tanggal",
   "reports.invalidDateRange": "Tanggal mulai harus sebelum atau sama dengan tanggal akhir.",
+  "reports.grossProfit": "Laba kotor",
+  "reports.inventoryValuation": "Nilai persediaan",
 };

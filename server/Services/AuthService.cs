@@ -327,7 +327,8 @@ public sealed class AuthService : IAuthService
             user.Tenant?.BankBin,
             user.Tenant?.BankAccountNumber,
             user.Tenant?.BankAccountName,
-            user.Tenant?.ReceiptFooter
+            user.Tenant?.ReceiptFooter,
+            ResolveTenantTimeZoneId(user.Tenant)
         );
 
         return ApiResult<UserProfileResponse>.Ok(profile);
@@ -453,7 +454,12 @@ public sealed class AuthService : IAuthService
             tenant.BusinessType,
             tenant.OnboardingCompleted,
             user.FullName,
-            user.PhoneNumber
+            user.PhoneNumber,
+            tenant.BankBin,
+            tenant.BankAccountNumber,
+            tenant.BankAccountName,
+            tenant.ReceiptFooter,
+            ResolveTenantTimeZoneId(tenant)
         );
 
         return ApiResult<UserProfileResponse>.Ok(profile);
@@ -518,6 +524,20 @@ public sealed class AuthService : IAuthService
         {
             return ApiResult<UserProfileResponse>.Validation(L("error.receipt_footer_too_long"), "receipt_footer_too_long");
         }
+        string? normalizedTimeZone = null;
+        if (request.TimeZoneId != null)
+        {
+            if (!string.IsNullOrWhiteSpace(request.TimeZoneId))
+            {
+                var candidateTz = request.TimeZoneId.Trim();
+                if (candidateTz.Length > 64 || !TimeZoneInfo.TryFindSystemTimeZoneById(candidateTz, out _))
+                {
+                    return ApiResult<UserProfileResponse>.Validation("Choose a valid time zone identifier.", "timezone_invalid");
+                }
+                normalizedTimeZone = candidateTz;
+            }
+            tenant.TimeZoneId = normalizedTimeZone;
+        }
 
         tenant.CompanyName = request.CompanyName.Trim();
         tenant.BusinessType = request.BusinessType.Trim().ToLowerInvariant();
@@ -559,10 +579,23 @@ public sealed class AuthService : IAuthService
             tenant.BankBin,
             tenant.BankAccountNumber,
             tenant.BankAccountName,
-            tenant.ReceiptFooter
+            tenant.ReceiptFooter,
+            ResolveTenantTimeZoneId(tenant)
         );
 
         return ApiResult<UserProfileResponse>.Ok(profile);
+    }
+
+    private static string ResolveTenantTimeZoneId(Tenant? tenant)
+    {
+        if (!string.IsNullOrWhiteSpace(tenant?.TimeZoneId) &&
+            TimeZoneInfo.TryFindSystemTimeZoneById(tenant.TimeZoneId.Trim(), out _))
+        {
+            return tenant.TimeZoneId.Trim();
+        }
+        return string.Equals(tenant?.BaseCurrency?.Trim(), "VND", StringComparison.OrdinalIgnoreCase)
+            ? "Asia/Ho_Chi_Minh"
+            : "UTC";
     }
 
     private static bool TryNormalizeBankBin(string? raw, out string? normalized, out string? error)
@@ -629,7 +662,8 @@ public sealed class AuthService : IAuthService
             user.Tenant?.BankBin,
             user.Tenant?.BankAccountNumber,
             user.Tenant?.BankAccountName,
-            user.Tenant?.ReceiptFooter
+            user.Tenant?.ReceiptFooter,
+            ResolveTenantTimeZoneId(user.Tenant)
         );
 
         return ApiResult<AuthResponse>.Ok(response);

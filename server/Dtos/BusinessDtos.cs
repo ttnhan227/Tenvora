@@ -215,7 +215,9 @@ public record CorrectSaleRequest(
     [MaxLength(1000)] string? Notes = null,
     DateTime? SoldAt = null,
     bool IsWalkIn = false,
-    [MaxLength(500)] string? Reason = null
+    [MaxLength(500)] string? Reason = null,
+    decimal DiscountAmount = 0m,
+    DateTime? DueDate = null
 );
 
 public record CorrectPurchaseRequest(
@@ -403,7 +405,9 @@ public record BusinessDashboardDto(
     decimal PeriodPurchases = 0m,
     decimal PeriodSupplierPayments = 0m,
     decimal PeriodExpenses = 0m,
-    decimal PeriodNetProfit = 0m
+    decimal PeriodNetProfit = 0m,
+    decimal PeriodGrossProfit = 0m,
+    decimal InventoryValuation = 0m
 );
 
 public record ReversePaymentRequest(

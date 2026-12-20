@@ -701,6 +701,39 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
     private async Task<string> Currency(Guid tenantId) =>
         (await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId).Select(t => t.BaseCurrency).FirstOrDefaultAsync())?.ToUpperInvariant() ?? "USD";
 
+    private async Task<(string Currency, TimeZoneInfo TimeZone)> TenantContextAsync(Guid tenantId)
+    {
+        var tenant = await db.Tenants.AsNoTracking()
+            .Where(t => t.Id == tenantId)
+            .Select(t => new { t.BaseCurrency, t.TimeZoneId })
+            .FirstOrDefaultAsync();
+        var currency = tenant?.BaseCurrency?.ToUpperInvariant() ?? "USD";
+        return (currency, ResolveTenantTimeZone(tenant?.TimeZoneId, currency));
+    }
+
+    internal static TimeZoneInfo ResolveTenantTimeZone(string? timeZoneId, string? baseCurrency)
+    {
+        if (!string.IsNullOrWhiteSpace(timeZoneId) &&
+            TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId.Trim(), out var configured))
+        {
+            return configured;
+        }
+
+        if (IsZeroDecimalCurrency(baseCurrency) &&
+            TimeZoneInfo.TryFindSystemTimeZoneById("Asia/Ho_Chi_Minh", out var vnTz))
+        {
+            return vnTz;
+        }
+
+        return TimeZoneInfo.Utc;
+    }
+
+    private static DateTime LocalDateStartToUtc(DateTime localDate, TimeZoneInfo tz)
+    {
+        var unspecified = DateTime.SpecifyKind(localDate.Date, DateTimeKind.Unspecified);
+        return TimeZoneInfo.ConvertTimeToUtc(unspecified, tz);
+    }
+
     private static string? NormalizeImageUrl(string? value, Guid tenantId, out string? error)
     {
         error = null;

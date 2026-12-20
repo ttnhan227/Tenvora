@@ -892,4 +892,6 @@ export const viTranslations: Record<string, string> = {
   "reports.presetCustom": "Tùy chọn ngày",
   "reports.customRangeLabel": "Khoảng ngày tùy chọn",
   "reports.invalidDateRange": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.",
+  "reports.grossProfit": "Lợi nhuận gộp",
+  "reports.inventoryValuation": "Giá trị tồn kho",
 };

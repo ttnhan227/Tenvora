@@ -58,7 +58,7 @@ public sealed class ScalingConcurrencyAndUndoTests
         var supplier = (await business.CreateSupplierAsync(tenantId, new CreateSupplierRequest("NCC Miền Tây", "0909888777", null, null, null))).Data!;
         var product = (await business.CreateProductAsync(tenantId, new CreateProductRequest("Gạo ST25", "GAO-25", "kg", 30000, null, 20000, 100, 10, true))).Data!;
 
-        // Sale 1: 10 kg * 30k = 300k, discount 20k -> TotalAmount 280k, paid 100k, then return 2 kg (60k) -> net 220k, outstanding 120k
+        // Sale 1: 10 kg * 30k = 300k, discount 20k -> TotalAmount 280k, paid 100k, then return 2 kg (prorated 56k) -> net 224k, outstanding 124k
         var sale1 = (await business.CreateSaleAsync(tenantId, "proj-s1", new CreateSaleRequest(
             customer.Id, [new CreateSaleItemRequest(product.Id, 10, 30000)],
             PaymentAmount: 100000, PaymentMethod: "Cash", DiscountAmount: 20000))).Data!;
@@ -104,11 +104,11 @@ public sealed class ScalingConcurrencyAndUndoTests
         var customers = (await business.GetCustomersAsync(tenantId, null, "Active", true, "balance_desc")).Data!;
         var customersPaged = (await business.GetCustomersPagedAsync(tenantId, null, "Active", 1, 20, true, "balance_desc")).Data!;
         Assert.Single(customers);
-        Assert.Equal(370000m, customers[0].TotalSales); // 220k + 150k
+        Assert.Equal(374000m, customers[0].TotalSales); // 224k + 150k
         Assert.Equal(100000m, customers[0].TotalPaid);  // 100k (reversed 50k & voided 120k excluded)
-        Assert.Equal(270000m, customers[0].OutstandingBalance);
+        Assert.Equal(274000m, customers[0].OutstandingBalance);
         Assert.Equal(2, customers[0].SalesCount);
-        Assert.Equal(270000m, customersPaged.TotalOutstanding);
+        Assert.Equal(274000m, customersPaged.TotalOutstanding);
 
         // Verify Supplier projections (unpaged & paged)
         var suppliers = (await business.GetSuppliersAsync(tenantId, null, "Active", true, "balance_desc")).Data!;
@@ -122,15 +122,15 @@ public sealed class ScalingConcurrencyAndUndoTests
 
         // Verify Dashboard SQL projections match customer/supplier totals identically
         var dashboard = (await business.GetDashboardAsync(tenantId, "today")).Data!;
-        Assert.Equal(370000m, dashboard.PeriodSales);
+        Assert.Equal(374000m, dashboard.PeriodSales);
         Assert.Equal(100000m, dashboard.PeriodPayments);
         Assert.Equal(600000m, dashboard.PeriodPurchases);
         Assert.Equal(150000m, dashboard.PeriodSupplierPayments);
         Assert.Equal(30000m, dashboard.PeriodExpenses);
-        Assert.Equal(270000m, dashboard.OutstandingCustomers);
+        Assert.Equal(274000m, dashboard.OutstandingCustomers);
         Assert.Equal(450000m, dashboard.OutstandingSuppliers);
         Assert.Single(dashboard.UnpaidCustomers);
-        Assert.Equal(270000m, dashboard.UnpaidCustomers[0].OutstandingBalance);
+        Assert.Equal(274000m, dashboard.UnpaidCustomers[0].OutstandingBalance);
         Assert.Single(dashboard.UnpaidSuppliers);
         Assert.Equal(450000m, dashboard.UnpaidSuppliers[0].OutstandingBalance);
     }

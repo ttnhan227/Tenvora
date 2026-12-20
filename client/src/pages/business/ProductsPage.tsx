@@ -149,7 +149,9 @@ export default function ProductsPage() {
 
   const save = useMutation({
     mutationFn: () =>
-      editing ? businessService.updateProduct(editing.id, form) : businessService.createProduct(form),
+      editing
+        ? businessService.updateProduct(editing.id, { ...form, expectedUpdatedAtUtc: editing.updatedAt })
+        : businessService.createProduct(form),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.productsPaged });
       queryClient.invalidateQueries({ queryKey: queryKeys.products });
@@ -169,8 +171,15 @@ export default function ProductsPage() {
         navigate(returnTo);
       }
     },
-    onError: (error) =>
-      toast.error(apiError(error, isVietnamese ? "Không thể lưu hàng hoá." : "Could not save the product.")),
+    onError: (error) => {
+      const info = (error as { response?: { status?: number; data?: { code?: string } } });
+      if (info?.response?.status === 409 || info?.response?.data?.code === "concurrency_conflict") {
+        queryClient.invalidateQueries({ queryKey: queryKeys.productsPaged });
+        queryClient.invalidateQueries({ queryKey: queryKeys.products });
+        queryClient.invalidateQueries({ queryKey: queryKeys.productsSummary });
+      }
+      toast.error(apiError(error, isVietnamese ? "Không thể lưu hàng hoá." : "Could not save the product."));
+    },
   });
 
   const remove = useMutation({

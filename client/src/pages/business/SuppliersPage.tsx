@@ -105,7 +105,7 @@ export default function SuppliersPage() {
     mutationFn: () => {
       const payload = buildSupplierPayload();
       return editing
-        ? businessService.updateSupplier(editing.id, payload)
+        ? businessService.updateSupplier(editing.id, { ...payload, expectedUpdatedAtUtc: editing.updatedAt })
         : businessService.createSupplier(payload);
     },
     onSuccess: () => {
@@ -118,6 +118,11 @@ export default function SuppliersPage() {
       if (!editing && returnTo?.startsWith("/") && !returnTo.startsWith("//")) navigate(returnTo);
     },
     onError: (e) => {
+      const info = (e as { response?: { status?: number; data?: { code?: string } } });
+      if (info?.response?.status === 409 || info?.response?.data?.code === "concurrency_conflict") {
+        queryClient.invalidateQueries({ queryKey: queryKeys.suppliers });
+        queryClient.invalidateQueries({ queryKey: queryKeys.suppliersPaged });
+      }
       const msg = apiError(e, isVietnamese ? "Không thể lưu nhà cung cấp." : "Could not save the supplier.");
       setFormError(msg);
       toast.error(msg);

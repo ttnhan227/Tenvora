@@ -402,7 +402,11 @@ class _CustomerFormState extends State<_CustomerForm> with ActionGuard {
       if (widget.customer == null) {
         await repo.createCustomer(input);
       } else {
-        await repo.updateCustomer(widget.customer!.id, input);
+        await repo.updateCustomer(widget.customer!.id, {
+          ...input,
+          if (widget.customer!.updatedAt != null)
+            'expectedUpdatedAtUtc': widget.customer!.updatedAt,
+        });
       }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {

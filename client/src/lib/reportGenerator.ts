@@ -22,6 +22,8 @@ export interface BusinessReportData {
   totalExpenses: number;
   expensesCount: number;
   totalCogs?: number;
+  grossProfit?: number;
+  inventoryValuation?: number;
   netProfit: number;
   outstandingCustomers: number;
   outstandingSuppliers: number;
@@ -937,6 +939,8 @@ export function exportReportCsv(data: BusinessReportData, filename?: string): vo
     `"${isVietnamese ? "Tiền mặt thực thu" : "Cash Collected"}","${data.totalCollected}"`,
     `"${isVietnamese ? "Tổng chi phí vận hành" : "Operating Expenses"}","${data.totalExpenses}"`,
     `"${isVietnamese ? "Tổng tiền nhập hàng" : "Inventory Purchases"}","${data.totalPurchases}"`,
+    `"${isVietnamese ? "Lợi nhuận gộp" : "Gross Profit"}","${data.grossProfit ?? (data.totalSales - (data.totalCogs ?? 0))}"`,
+    `"${isVietnamese ? "Giá trị tồn kho" : "Inventory Valuation"}","${data.inventoryValuation ?? 0}"`,
     `"${isVietnamese ? "Lợi nhuận kinh doanh" : "Net Profit"}","${data.netProfit}"`,
     `"${isVietnamese ? "Khách còn nợ" : "Accounts Receivable"}","${data.outstandingCustomers}"`,
     `"${isVietnamese ? "Nợ nhà cung cấp" : "Accounts Payable"}","${data.outstandingSuppliers}"`,

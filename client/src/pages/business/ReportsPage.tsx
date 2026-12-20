@@ -195,7 +195,9 @@ export default function ReportsPage() {
   const totalPurchases = dash?.periodPurchases ?? purchasesList.reduce((acc, p) => acc + p.totalAmount, 0);
   const totalSupplierPaid = dash?.periodSupplierPayments ?? purchasesList.reduce((acc, p) => acc + p.paidAmount, 0);
   const totalCogs = dash?.periodCogs ?? completedSales.flatMap(s => s.items).reduce((acc, i) => acc + (i.unitCost != null ? (i.quantity * i.unitCost) : 0), 0);
-  const netProfit = dash?.periodNetProfit ?? (totalSales - totalCogs - totalExpenses);
+  const grossProfit = dash?.periodGrossProfit ?? (totalSales - totalCogs);
+  const inventoryValuation = dash?.inventoryValuation ?? 0;
+  const netProfit = dash?.periodNetProfit ?? (grossProfit - totalExpenses);
   const outstandingCustomers = dash?.outstandingCustomers ?? completedSales.reduce((acc, s) => acc + s.outstandingBalance, 0);
   const outstandingSuppliers = dash?.outstandingSuppliers ?? purchasesList.reduce((acc, p) => acc + p.outstandingBalance, 0);
 
@@ -217,6 +219,8 @@ export default function ReportsPage() {
     totalExpenses,
     expensesCount: expensesList.length,
     totalCogs,
+    grossProfit,
+    inventoryValuation,
     netProfit,
     outstandingCustomers,
     outstandingSuppliers,
@@ -463,8 +467,12 @@ export default function ReportsPage() {
                   <span className="font-bold tabular-nums text-destructive">-{money(totalCogs)}</span>
                 </div>
                 <div className="flex justify-between py-2 text-xs text-muted-foreground pl-4">
-                  <span>{isVietnamese ? "Lợi nhuận gộp (Doanh thu - Giá vốn)" : "Gross Profit (Revenue - COGS)"}</span>
-                  <span className="tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">{money(totalSales - totalCogs)}</span>
+                  <span>{t("reports.grossProfit")} ({isVietnamese ? "Doanh thu - Giá vốn" : "Revenue - COGS"})</span>
+                  <span className="tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">{money(grossProfit)}</span>
+                </div>
+                <div className="flex justify-between py-2 text-xs text-muted-foreground pl-4">
+                  <span>{t("reports.inventoryValuation")}</span>
+                  <span className="tabular-nums font-semibold text-foreground">{money(inventoryValuation)}</span>
                 </div>
 
                 <div className="flex justify-between py-3">

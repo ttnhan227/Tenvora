@@ -165,6 +165,7 @@ export default function CustomerDetailPage() {
         address: editAddress.trim() || undefined,
         notes: editNotes.trim() || undefined,
         status: editStatus,
+        expectedUpdatedAtUtc: query.data?.customer.updatedAt,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["business-customer", id] });
@@ -173,7 +174,15 @@ export default function CustomerDetailPage() {
       setEditOpen(false);
       toast.success(isVietnamese ? "Đã cập nhật khách hàng" : "Customer updated");
     },
-    onError: (e) => toast.error(apiError(e, isVietnamese ? "Không thể cập nhật khách hàng." : "Could not update customer.")),
+    onError: (e) => {
+      const info = (e as { response?: { status?: number; data?: { code?: string } } });
+      if (info?.response?.status === 409 || info?.response?.data?.code === "concurrency_conflict") {
+        queryClient.invalidateQueries({ queryKey: ["business-customer", id] });
+        queryClient.invalidateQueries({ queryKey: ["business-customers"] });
+        queryClient.invalidateQueries({ queryKey: ["business-customers-paged"] });
+      }
+      toast.error(apiError(e, isVietnamese ? "Không thể cập nhật khách hàng." : "Could not update customer."));
+    },
   });
 
   const openEditCustomer = () => {

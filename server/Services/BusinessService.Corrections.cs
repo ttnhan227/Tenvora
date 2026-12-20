@@ -109,7 +109,14 @@ public sealed partial class BusinessService
             preparedLines.Add((product, requested.Quantity, roundedUnitPrice, lineTotal));
         }
 
-        var replacementTotal = RoundMoney(preparedLines.Sum(l => l.LineTotal), currency);
+        var subtotal = RoundMoney(preparedLines.Sum(l => l.LineTotal), currency);
+        if (request.DiscountAmount < 0 || !HasValidMonetaryScale(request.DiscountAmount, currency) || request.DiscountAmount >= subtotal)
+            return ApiResult<SaleSummaryDto>.Validation(
+                L(IsZeroDecimalCurrency(currency) ? "error.sale_discount_vnd_invalid" : "error.sale_discount_invalid"),
+                "sale_discount_invalid");
+
+        var discount = RoundMoney(request.DiscountAmount, currency);
+        var replacementTotal = RoundMoney(subtotal - discount, currency);
         if (replacementTotal <= 0) return ApiResult<SaleSummaryDto>.Validation(L("error.sale_total_positive"), "sale_total_positive");
 
         if (request.PaymentAmount < 0 || request.PaymentAmount > replacementTotal || !HasValidMonetaryScale(request.PaymentAmount, currency))
@@ -133,6 +140,8 @@ public sealed partial class BusinessService
             SaleNumber = $"SALE-{soldAt:yyyyMMdd}-{next:D4}",
             Currency = currency,
             TotalAmount = replacementTotal,
+            DiscountAmount = discount,
+            DueDate = request.DueDate.HasValue ? Utc(request.DueDate.Value) : null,
             Status = SaleStatuses.Posted,
             Notes = Clean(request.Notes),
             IdempotencyKey = idempotencyKey,

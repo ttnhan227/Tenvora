@@ -892,4 +892,6 @@ export const esTranslations: Record<string, string> = {
   "reports.presetCustom": "Rango personalizado",
   "reports.customRangeLabel": "Rango de fechas",
   "reports.invalidDateRange": "La fecha de inicio debe ser anterior o igual a la fecha de fin.",
+  "reports.grossProfit": "Beneficio bruto",
+  "reports.inventoryValuation": "Valoración del inventario",
 };

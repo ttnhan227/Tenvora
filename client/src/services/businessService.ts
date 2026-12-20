@@ -278,7 +278,7 @@ export interface ProductStockMovement {
 export interface Supplier {
   id: string; name: string; phone?: string; email?: string; address?: string; notes?: string;
   status: "Active" | "Archived"; currency: string; totalPurchases: number; totalPaid: number;
-  outstandingBalance: number; purchaseCount: number; createdAt: string; paymentTermsDays?: number;
+  outstandingBalance: number; purchaseCount: number; createdAt: string; paymentTermsDays?: number; updatedAt?: string;
 }
 
 export interface PurchaseItem { id: string; productId?: string; description: string; unit: string; quantity: number; unitCost: number; lineTotal: number; }
@@ -348,6 +348,8 @@ export interface BusinessDashboard {
   periodSupplierPayments: number;
   periodExpenses: number;
   periodNetProfit: number;
+  periodGrossProfit?: number;
+  inventoryValuation?: number;
   todaySales: number;
   todayPayments: number;
   todayPurchases: number;

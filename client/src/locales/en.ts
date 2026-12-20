@@ -892,4 +892,6 @@ export const enTranslations: Record<string, string> = {
   "reports.presetCustom": "Custom range",
   "reports.customRangeLabel": "Custom date range",
   "reports.invalidDateRange": "Start date must be on or before end date.",
+  "reports.grossProfit": "Gross Profit",
+  "reports.inventoryValuation": "Inventory Valuation",
 };
