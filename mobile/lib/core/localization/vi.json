@@ -472,5 +472,12 @@
   "Retake photo": "Chụp lại",
   "Receipt recorded successfully.": "Đã lưu phiếu từ hóa đơn.",
   "Total amount": "Tổng tiền",
-  "Inventory valuation": "Giá trị tồn kho"
+  "Inventory valuation": "Giá trị tồn kho",
+  "No matching sales found": "Không tìm thấy đơn bán phù hợp",
+  "Try a different keyword or clear the search filter.": "Thử từ khóa khác hoặc xóa bộ lọc tìm kiếm.",
+  "Clear search": "Xóa tìm kiếm",
+  "Collect": "Thu nợ",
+  "Amount cannot exceed the balance due.": "Số tiền không thể vượt quá số nợ còn lại.",
+  "Remove photo": "Xóa ảnh",
+  "Enter an amount greater than 0.": "Nhập số tiền lớn hơn 0."
 }

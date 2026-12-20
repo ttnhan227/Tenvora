@@ -155,16 +155,45 @@ class _SalesScreenState extends State<SalesScreen> {
                 final result = snapshot.data!;
                 final items = result.items;
                 if (items.isEmpty) {
+                  final isSearching = _search.text.trim().isNotEmpty;
                   return EmptyState(
-                    icon: Icons.receipt_long_outlined,
-                    title: tr(context, 'No sales yet', 'Chưa có giao dịch'),
-                    message: tr(
-                      context,
-                      'Create a sale to start your ledger.',
-                      'Tạo giao dịch để bắt đầu sổ bán hàng.',
-                    ),
+                    icon:
+                        isSearching
+                            ? Icons.search_off_outlined
+                            : Icons.receipt_long_outlined,
+                    title:
+                        isSearching
+                            ? tr(
+                              context,
+                              'No matching sales found',
+                              'Không tìm thấy đơn bán phù hợp',
+                            )
+                            : tr(context, 'No sales yet', 'Chưa có giao dịch'),
+                    message:
+                        isSearching
+                            ? tr(
+                              context,
+                              'Try a different keyword or clear the search filter.',
+                              'Thử từ khóa khác hoặc xóa bộ lọc tìm kiếm.',
+                            )
+                            : tr(
+                              context,
+                              'Create a sale to start your ledger.',
+                              'Tạo giao dịch để bắt đầu sổ bán hàng.',
+                            ),
                     action:
-                        _page > 1
+                        isSearching
+                            ? TextButton(
+                              onPressed: () {
+                                _search.clear();
+                                _page = 1;
+                                _reload();
+                              },
+                              child: Text(
+                                tr(context, 'Clear search', 'Xóa tìm kiếm'),
+                              ),
+                            )
+                            : _page > 1
                             ? TextButton(
                               onPressed: () {
                                 _page = 1;
@@ -318,7 +347,7 @@ class SaleFormScreen extends StatefulWidget {
 
 class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
   Customer? _customer;
-  bool _isWalkIn = false;
+  late bool _isWalkIn = widget.correctingSale == null;
   List<Customer> _customers = [];
   List<Product> _products = [];
   final List<_DraftLine> _lines = [];
@@ -439,11 +468,8 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
             }
             _dueDate = editing.dueDate;
             _notes.text = editing.notes ?? '';
-          } else if (!_isWalkIn) {
-            _customer = _customers.isEmpty ? null : _customers.first;
-            if (_customer?.isWalkIn ?? false) {
-              _paymentMode = _SalePaymentMode.paid;
-            }
+          } else if (!_isWalkIn && _customer != null && _customer!.isWalkIn) {
+            _paymentMode = _SalePaymentMode.paid;
           }
           _loading = false;
         });

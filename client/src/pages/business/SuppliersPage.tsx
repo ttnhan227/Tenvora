@@ -11,6 +11,7 @@ import { SafeDeleteDialog } from "@/components/business/SafeDeleteDialog";
 import { SupplierPaymentModal } from "@/components/business/SupplierPaymentModal";
 import { Button } from "@/components/ui/button";
 import { exportToCsv } from "@/lib/csvExport";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { queryKeys } from "@/lib/queryKeys";
 import {
   Dialog,
@@ -50,6 +51,8 @@ export default function SuppliersPage() {
   const [params] = useSearchParams();
   const returnTo = params.get("returnTo");
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 20;
   const [statusFilter, setStatusFilter] = useState<"Active" | "Archived" | "all">("Active");
@@ -63,11 +66,11 @@ export default function SuppliersPage() {
   const [formError, setFormError] = useState<string | null>(null);
 
   const { data: pagedData, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ["suppliers-paged", search, statusFilter, onlyWithBalance, page],
+    queryKey: ["suppliers-paged", debouncedSearch, statusFilter, onlyWithBalance, page],
     queryFn: () =>
       onlyWithBalance
         ? businessService.getSuppliersPaged(
-            search,
+            debouncedSearch,
             statusFilter === "all" ? "" : statusFilter,
             page,
             pageSize,
@@ -75,7 +78,7 @@ export default function SuppliersPage() {
             "balance_desc",
           )
         : businessService.getSuppliersPaged(
-            search,
+            debouncedSearch,
             statusFilter === "all" ? "" : statusFilter,
             page,
             pageSize,
@@ -163,21 +166,35 @@ export default function SuppliersPage() {
     setOpen(true);
   };
 
-  const handleExportCsv = () => {
-    if (suppliers.length === 0) return;
-    exportToCsv(
-      `suppliers-${new Date().toISOString().split("T")[0]}`,
-      [
-        { header: isVietnamese ? "Tên nhà cung cấp" : "Supplier Name", accessor: (s) => s.name },
-        { header: isVietnamese ? "Số điện thoại" : "Phone", accessor: (s) => s.phone ?? "" },
-        { header: "Email", accessor: (s) => s.email ?? "" },
-        { header: isVietnamese ? "Địa chỉ" : "Address", accessor: (s) => s.address ?? "" },
-        { header: isVietnamese ? "Tổng tiền mua" : "Total Purchases", accessor: (s) => s.totalPurchases },
-        { header: isVietnamese ? "Đã thanh toán" : "Total Paid", accessor: (s) => s.totalPaid },
-        { header: isVietnamese ? "Còn nợ" : "Outstanding Balance", accessor: (s) => s.outstandingBalance },
-      ],
-      suppliers
-    );
+  const handleExportCsv = async () => {
+    if (exportingCsv || suppliers.length === 0) return;
+    setExportingCsv(true);
+    try {
+      const status = statusFilter === "all" ? "" : statusFilter;
+      const allSuppliers = (
+        onlyWithBalance
+          ? await businessService.getSuppliersPaged(debouncedSearch, status, 1, 5000, true, "balance_desc")
+          : await businessService.getSuppliersPaged(debouncedSearch, status, 1, 5000)
+      ).items;
+      if (allSuppliers.length === 0) return;
+      exportToCsv(
+        `suppliers-${new Date().toISOString().split("T")[0]}`,
+        [
+          { header: isVietnamese ? "Tên nhà cung cấp" : "Supplier Name", accessor: (s) => s.name },
+          { header: isVietnamese ? "Số điện thoại" : "Phone", accessor: (s) => s.phone ?? "" },
+          { header: "Email", accessor: (s) => s.email ?? "" },
+          { header: isVietnamese ? "Địa chỉ" : "Address", accessor: (s) => s.address ?? "" },
+          { header: isVietnamese ? "Tổng tiền mua" : "Total Purchases", accessor: (s) => s.totalPurchases },
+          { header: isVietnamese ? "Đã thanh toán" : "Total Paid", accessor: (s) => s.totalPaid },
+          { header: isVietnamese ? "Còn nợ" : "Outstanding Balance", accessor: (s) => s.outstandingBalance },
+        ],
+        allSuppliers
+      );
+    } catch (err) {
+      toast.error(apiError(err, isVietnamese ? "Không thể xuất CSV." : "Could not export CSV."));
+    } finally {
+      setExportingCsv(false);
+    }
   };
 
   return (
@@ -195,9 +212,9 @@ export default function SuppliersPage() {
             <div className="flex flex-wrap gap-2">
               {canManageRecords && <Button asChild variant="outline" className="gap-2"><Link to="/imports?type=suppliers"><FileUp className="h-4 w-4" />{isVietnamese ? "Nhập danh sách" : "Import list"}</Link></Button>}
               {suppliers.length > 0 && (
-                <Button variant="outline" onClick={handleExportCsv} className="gap-2">
+                <Button variant="outline" onClick={handleExportCsv} disabled={exportingCsv} className="gap-2">
                   <Download className="h-4 w-4" />
-                  {isVietnamese ? "Xuất CSV" : "Export CSV"}
+                  {exportingCsv ? (isVietnamese ? "Đang xuất..." : "Exporting...") : (isVietnamese ? "Xuất CSV" : "Export CSV")}
                 </Button>
               )}
               {canManageRecords && <Button onClick={create} className="gap-2">

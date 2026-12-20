@@ -8,6 +8,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { EmptyState, LoadingState, PageHeader } from "@/components/business/BusinessUI";
 import { PaginationBar } from "@/components/business/PaginationBar";
 import { SafeDeleteDialog } from "@/components/business/SafeDeleteDialog";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
@@ -63,6 +64,8 @@ export default function CustomersPage() {
       ? initialDebtParam
       : "all";
   const [search, setSearch] = useState(initialSearch);
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 20;
   const [statusFilter, setStatusFilter] = useState<"Active" | "Archived" | "all">("Active");
@@ -91,15 +94,15 @@ export default function CustomersPage() {
   const [repayNotes, setRepayNotes] = useState("");
 
   const { data: pagedData, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ["business-customers-paged", search, statusFilter, debtFilter, page],
+    queryKey: ["business-customers-paged", debouncedSearch, statusFilter, debtFilter, page],
     queryFn: async () => {
       const status = statusFilter === "all" ? "" : statusFilter;
       const hasBalance = debtFilter === "has_debt" ? true : debtFilter === "zero_balance" ? false : undefined;
       const sort = debtFilter === "has_debt" ? "balance_desc" : undefined;
       if (hasBalance === undefined && sort === undefined) {
-        return businessService.getCustomersPaged(search, status, page, pageSize);
+        return businessService.getCustomersPaged(debouncedSearch, status, page, pageSize);
       }
-      return businessService.getCustomersPaged(search, status, page, pageSize, hasBalance, sort);
+      return businessService.getCustomersPaged(debouncedSearch, status, page, pageSize, hasBalance, sort);
     },
   });
 
@@ -241,23 +244,39 @@ export default function CustomersPage() {
     save.mutate();
   };
 
-  const handleExportCsv = () => {
-    if (filteredCustomers.length === 0) return;
-    exportToCsv(
-      `customers-${new Date().toISOString().split("T")[0]}`,
-      [
-        { header: isVietnamese ? "Tên khách hàng" : "Customer Name", accessor: (c) => c.name },
-        { header: isVietnamese ? "Số điện thoại" : "Phone", accessor: (c) => c.phone ?? "" },
-        { header: "Email", accessor: (c) => c.email ?? "" },
-        { header: isVietnamese ? "Địa chỉ" : "Address", accessor: (c) => c.address ?? "" },
-        { header: isVietnamese ? "Tổng tiền mua" : "Total Sales", accessor: (c) => c.totalSales },
-        { header: isVietnamese ? "Đã thanh toán" : "Total Paid", accessor: (c) => c.totalPaid },
-        { header: isVietnamese ? "Còn nợ" : "Outstanding Balance", accessor: (c) => c.outstandingBalance },
-        { header: isVietnamese ? "Số đơn" : "Sales Count", accessor: (c) => c.salesCount },
-        { header: isVietnamese ? "Ghi chú" : "Notes", accessor: (c) => c.notes ?? "" },
-      ],
-      filteredCustomers
-    );
+  const handleExportCsv = async () => {
+    if (exportingCsv || filteredCustomers.length === 0) return;
+    setExportingCsv(true);
+    try {
+      const status = statusFilter === "all" ? "" : statusFilter;
+      const hasBalance = debtFilter === "has_debt" ? true : debtFilter === "zero_balance" ? false : undefined;
+      const sort = debtFilter === "has_debt" ? "balance_desc" : undefined;
+      const allCustomers = (
+        hasBalance === undefined && sort === undefined
+          ? await businessService.getCustomersPaged(debouncedSearch, status, 1, 5000)
+          : await businessService.getCustomersPaged(debouncedSearch, status, 1, 5000, hasBalance, sort)
+      ).items;
+      if (allCustomers.length === 0) return;
+      exportToCsv(
+        `customers-${new Date().toISOString().split("T")[0]}`,
+        [
+          { header: isVietnamese ? "Tên khách hàng" : "Customer Name", accessor: (c) => c.name },
+          { header: isVietnamese ? "Số điện thoại" : "Phone", accessor: (c) => c.phone ?? "" },
+          { header: "Email", accessor: (c) => c.email ?? "" },
+          { header: isVietnamese ? "Địa chỉ" : "Address", accessor: (c) => c.address ?? "" },
+          { header: isVietnamese ? "Tổng tiền mua" : "Total Sales", accessor: (c) => c.totalSales },
+          { header: isVietnamese ? "Đã thanh toán" : "Total Paid", accessor: (c) => c.totalPaid },
+          { header: isVietnamese ? "Còn nợ" : "Outstanding Balance", accessor: (c) => c.outstandingBalance },
+          { header: isVietnamese ? "Số đơn" : "Sales Count", accessor: (c) => c.salesCount },
+          { header: isVietnamese ? "Ghi chú" : "Notes", accessor: (c) => c.notes ?? "" },
+        ],
+        allCustomers
+      );
+    } catch (err) {
+      toast.error(apiError(err, isVietnamese ? "Không thể xuất CSV." : "Could not export CSV."));
+    } finally {
+      setExportingCsv(false);
+    }
   };
 
   return (
@@ -279,9 +298,9 @@ export default function CustomersPage() {
               </Button>}
               {canManageRecords && <Button asChild variant="outline" size="sm" className="h-9 sm:h-10 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground"><Link to="/imports?type=customers"><FileUp className="h-4 w-4" />{isVietnamese ? "Nhập danh sách" : "Import list"}</Link></Button>}
               {rawCustomers.length > 0 && (
-                <Button variant="outline" size="sm" onClick={handleExportCsv} className="h-9 sm:h-10 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground">
+                <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={exportingCsv} className="h-9 sm:h-10 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground">
                   <Download className="h-4 w-4" />
-                  {isVietnamese ? "Xuất CSV" : "Export CSV"}
+                  {exportingCsv ? (isVietnamese ? "Đang xuất..." : "Exporting...") : (isVietnamese ? "Xuất CSV" : "Export CSV")}
                 </Button>
               )}
             </div>

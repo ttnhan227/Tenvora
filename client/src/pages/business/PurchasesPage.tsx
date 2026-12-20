@@ -54,6 +54,7 @@ import {
   Purchase,
 } from "@/services/businessService";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { queryKeys } from "@/lib/queryKeys";
 import { useBusinessPermissions } from "@/hooks/useBusinessPermissions";
 
@@ -77,6 +78,8 @@ export default function PurchasesPage() {
   const qc = useQueryClient();
   const [params] = useSearchParams();
   const [search, setSearch] = useState(params.get("search") ?? "");
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
@@ -129,8 +132,8 @@ export default function PurchasesPage() {
     queryFn: () => businessService.getProducts("", true),
   });
   const purchases = useQuery({
-    queryKey: ["purchases-paged", search, page],
-    queryFn: () => businessService.getPurchasesPaged(search, undefined, undefined, undefined, page, pageSize),
+    queryKey: ["purchases-paged", debouncedSearch, page],
+    queryFn: () => businessService.getPurchasesPaged(debouncedSearch, undefined, undefined, undefined, page, pageSize),
   });
   const purchaseItems = purchases.data?.items ?? [];
   const totalCount = purchases.data?.totalCount ?? 0;
@@ -229,22 +232,31 @@ export default function PurchasesPage() {
   const patchLine = (i: number, p: Partial<Line>) =>
     setItems(items.map((v, x) => (x === i ? { ...v, ...p } : v)));
 
-  const handleExportCsv = () => {
-    if (purchaseItems.length === 0) return;
-    exportToCsv(
-      `purchases-${new Date().toISOString().split("T")[0]}`,
-      [
-        { header: isVietnamese ? "Mã nhập hàng" : "Purchase Number", accessor: (p) => p.purchaseNumber },
-        { header: isVietnamese ? "Nhà cung cấp" : "Supplier", accessor: (p) => p.supplierName },
-        { header: isVietnamese ? "Thời gian" : "Purchased At", accessor: (p) => formatAppDateTime(p.purchasedAt) },
-        { header: isVietnamese ? "Mặt hàng" : "Items", accessor: (p) => p.items.map((i) => `${i.description} (${i.quantity} ${i.unit})`).join("; ") },
-        { header: isVietnamese ? "Tổng tiền" : "Total Amount", accessor: (p) => p.totalAmount },
-        { header: isVietnamese ? "Đã trả" : "Paid Amount", accessor: (p) => p.paidAmount },
-        { header: isVietnamese ? "Còn nợ" : "Outstanding Balance", accessor: (p) => p.outstandingBalance },
-        { header: isVietnamese ? "Trạng thái thanh toán" : "Payment Status", accessor: (p) => p.paymentStatus },
-      ],
-      purchaseItems
-    );
+  const handleExportCsv = async () => {
+    if (exportingCsv || purchaseItems.length === 0) return;
+    setExportingCsv(true);
+    try {
+      const allPurchases = (await businessService.getPurchasesPaged(debouncedSearch, undefined, undefined, undefined, 1, 5000)).items;
+      if (allPurchases.length === 0) return;
+      exportToCsv(
+        `purchases-${new Date().toISOString().split("T")[0]}`,
+        [
+          { header: isVietnamese ? "Mã nhập hàng" : "Purchase Number", accessor: (p) => p.purchaseNumber },
+          { header: isVietnamese ? "Nhà cung cấp" : "Supplier", accessor: (p) => p.supplierName },
+          { header: isVietnamese ? "Thời gian" : "Purchased At", accessor: (p) => formatAppDateTime(p.purchasedAt) },
+          { header: isVietnamese ? "Mặt hàng" : "Items", accessor: (p) => p.items.map((i) => `${i.description} (${i.quantity} ${i.unit})`).join("; ") },
+          { header: isVietnamese ? "Tổng tiền" : "Total Amount", accessor: (p) => p.totalAmount },
+          { header: isVietnamese ? "Đã trả" : "Paid Amount", accessor: (p) => p.paidAmount },
+          { header: isVietnamese ? "Còn nợ" : "Outstanding Balance", accessor: (p) => p.outstandingBalance },
+          { header: isVietnamese ? "Trạng thái thanh toán" : "Payment Status", accessor: (p) => p.paymentStatus },
+        ],
+        allPurchases
+      );
+    } catch (err) {
+      toast.error(apiError(err, isVietnamese ? "Không thể xuất CSV." : "Could not export CSV."));
+    } finally {
+      setExportingCsv(false);
+    }
   };
 
   const handleReversePayment = async (reason: string) => {
@@ -270,9 +282,9 @@ export default function PurchasesPage() {
             <div className="flex flex-wrap gap-2">
               {canManageRecords && <Button asChild variant="outline" className="gap-2"><Link to="/imports?type=purchases"><FileUp className="h-4 w-4" />{isVietnamese ? "Nhập hóa đơn" : "Import bills"}</Link></Button>}
               {purchaseItems.length > 0 && (
-                <Button variant="outline" onClick={handleExportCsv} className="gap-2">
+                <Button variant="outline" onClick={handleExportCsv} disabled={exportingCsv} className="gap-2">
                   <Download className="h-4 w-4" />
-                  {isVietnamese ? "Xuất CSV" : "Export CSV"}
+                  {exportingCsv ? (isVietnamese ? "Đang xuất..." : "Exporting...") : (isVietnamese ? "Xuất CSV" : "Export CSV")}
                 </Button>
               )}
               {canManageRecords && (

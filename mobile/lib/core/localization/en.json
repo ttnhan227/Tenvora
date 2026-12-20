@@ -472,5 +472,12 @@
   "Retake photo": "Retake photo",
   "Receipt recorded successfully.": "Receipt recorded successfully.",
   "Total amount": "Total amount",
-  "Inventory valuation": "Inventory valuation"
+  "Inventory valuation": "Inventory valuation",
+  "No matching sales found": "No matching sales found",
+  "Try a different keyword or clear the search filter.": "Try a different keyword or clear the search filter.",
+  "Clear search": "Clear search",
+  "Collect": "Collect",
+  "Amount cannot exceed the balance due.": "Amount cannot exceed the balance due.",
+  "Remove photo": "Remove photo",
+  "Enter an amount greater than 0.": "Enter an amount greater than 0."
 }

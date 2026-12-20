@@ -21,6 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useBusinessPermissions } from "@/hooks/useBusinessPermissions";
 import { exportToCsv } from "@/lib/csvExport";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { queryKeys } from "@/lib/queryKeys";
 import { resolveRecordMediaUrl } from "@/lib/imageUpload";
 import { apiError, businessMoney, businessService, Product, ProductInput } from "@/services/businessService";
@@ -51,6 +52,8 @@ export default function ProductsPage() {
   const initialStock = params.get("stock");
   const initialCategory = params.get("category") ?? "";
   const [search, setSearch] = useState(params.get("search") ?? "");
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"active" | "archived" | "all">("active");
   const [stockFilter, setStockFilter] = useState<"all" | "low_stock" | "out_of_stock">(
     initialStock === "low_stock" || initialStock === "out_of_stock" ? initialStock : "all",
@@ -94,14 +97,14 @@ export default function ProductsPage() {
   const categoryParam = categoryFilter.trim() || undefined;
 
   const { data: pagedResult, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: [...queryKeys.productsPaged, search, statusFilter, stockFilter, categoryFilter, page],
+    queryKey: [...queryKeys.productsPaged, debouncedSearch, statusFilter, stockFilter, categoryFilter, page],
     queryFn: () => {
       if (categoryParam) {
-        return businessService.getProductsPaged(search, activeParam, page, 20, stockParam, categoryParam);
+        return businessService.getProductsPaged(debouncedSearch, activeParam, page, 20, stockParam, categoryParam);
       }
       return stockParam
-        ? businessService.getProductsPaged(search, activeParam, page, 20, stockParam)
-        : businessService.getProductsPaged(search, activeParam, page, 20);
+        ? businessService.getProductsPaged(debouncedSearch, activeParam, page, 20, stockParam)
+        : businessService.getProductsPaged(debouncedSearch, activeParam, page, 20);
     },
   });
 
@@ -235,24 +238,39 @@ export default function ProductsPage() {
     save.mutate();
   };
 
-  const handleExportCsv = () => {
-    if (products.length === 0) return;
-    exportToCsv<Product>(
-      `products-${new Date().toISOString().split("T")[0]}`,
-      [
-        { header: isVietnamese ? "Tên hàng hoá" : "Product Name", accessor: (p) => p.name },
-        { header: isVietnamese ? "Mã SKU" : "SKU", accessor: (p) => p.sku ?? "" },
-        { header: t("products.category"), accessor: (p) => p.category ?? "" },
-        { header: isVietnamese ? "Đơn vị" : "Unit", accessor: (p) => p.unit },
-        { header: isVietnamese ? "Giá bán" : "Selling Price", accessor: (p) => p.defaultPrice },
-        { header: isVietnamese ? "Giá vốn" : "Cost Price", accessor: (p) => p.costPrice ?? 0 },
-        { header: isVietnamese ? "Tồn kho" : "Stock Quantity", accessor: (p) => p.stockQuantity ?? 0 },
-        { header: isVietnamese ? "Định mức tối thiểu" : "Min Stock Alert", accessor: (p) => p.minStockLevel ?? "" },
-        { header: isVietnamese ? "Trạng thái" : "Status", accessor: (p) => (p.isActive ? "Active" : "Inactive") },
-        { header: isVietnamese ? "Ghi chú" : "Notes", accessor: (p) => p.notes ?? "" },
-      ],
-      products
-    );
+  const handleExportCsv = async () => {
+    if (exportingCsv || products.length === 0) return;
+    setExportingCsv(true);
+    try {
+      const allProductsList = (
+        categoryParam
+          ? await businessService.getProductsPaged(debouncedSearch, activeParam, 1, 5000, stockParam, categoryParam)
+          : stockParam
+            ? await businessService.getProductsPaged(debouncedSearch, activeParam, 1, 5000, stockParam)
+            : await businessService.getProductsPaged(debouncedSearch, activeParam, 1, 5000)
+      ).items;
+      if (allProductsList.length === 0) return;
+      exportToCsv<Product>(
+        `products-${new Date().toISOString().split("T")[0]}`,
+        [
+          { header: isVietnamese ? "Tên hàng hoá" : "Product Name", accessor: (p) => p.name },
+          { header: isVietnamese ? "Mã SKU" : "SKU", accessor: (p) => p.sku ?? "" },
+          { header: t("products.category"), accessor: (p) => p.category ?? "" },
+          { header: isVietnamese ? "Đơn vị" : "Unit", accessor: (p) => p.unit },
+          { header: isVietnamese ? "Giá bán" : "Selling Price", accessor: (p) => p.defaultPrice },
+          { header: isVietnamese ? "Giá vốn" : "Cost Price", accessor: (p) => p.costPrice ?? 0 },
+          { header: isVietnamese ? "Tồn kho" : "Stock Quantity", accessor: (p) => p.stockQuantity ?? 0 },
+          { header: isVietnamese ? "Định mức tối thiểu" : "Min Stock Alert", accessor: (p) => p.minStockLevel ?? "" },
+          { header: isVietnamese ? "Trạng thái" : "Status", accessor: (p) => (p.isActive ? "Active" : "Inactive") },
+          { header: isVietnamese ? "Ghi chú" : "Notes", accessor: (p) => p.notes ?? "" },
+        ],
+        allProductsList
+      );
+    } catch (err) {
+      toast.error(apiError(err, isVietnamese ? "Không thể xuất CSV." : "Could not export CSV."));
+    } finally {
+      setExportingCsv(false);
+    }
   };
 
   return (
@@ -293,9 +311,9 @@ export default function ProductsPage() {
                 </Button>
               )}
               {products.length > 0 && (
-                <Button variant="outline" size="sm" onClick={handleExportCsv} className="h-9 sm:h-10 shrink-0 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground">
+                <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={exportingCsv} className="h-9 sm:h-10 shrink-0 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground">
                   <Download className="h-4 w-4" />
-                  {isVietnamese ? "Xuất CSV" : "Export CSV"}
+                  {exportingCsv ? (isVietnamese ? "Đang xuất..." : "Exporting...") : (isVietnamese ? "Xuất CSV" : "Export CSV")}
                 </Button>
               )}
             </div>

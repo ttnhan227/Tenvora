@@ -472,5 +472,12 @@
   "Retake photo": "Foto ulang",
   "Receipt recorded successfully.": "Struk berhasil dicatat.",
   "Total amount": "Total jumlah",
-  "Inventory valuation": "Nilai persediaan"
+  "Inventory valuation": "Nilai persediaan",
+  "No matching sales found": "Tidak ditemukan penjualan yang cocok",
+  "Try a different keyword or clear the search filter.": "Coba kata kunci lain atau hapus filter pencarian.",
+  "Clear search": "Hapus pencarian",
+  "Collect": "Tagih",
+  "Amount cannot exceed the balance due.": "Jumlah tidak boleh melebihi sisa tagihan.",
+  "Remove photo": "Hapus foto",
+  "Enter an amount greater than 0.": "Masukkan jumlah lebih dari 0."
 }

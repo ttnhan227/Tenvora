@@ -286,6 +286,7 @@ class _ExpenseFormState extends State<_ExpenseForm> with ActionGuard {
   );
   late DateTime _date = widget.expense?.expenseDate ?? DateTime.now();
   late String? _receipt = widget.expense?.receiptImageDataUrl;
+  bool _removeReceipt = false;
   bool _busy = false;
   @override
   void dispose() {
@@ -310,6 +311,7 @@ class _ExpenseFormState extends State<_ExpenseForm> with ActionGuard {
         'expenseDate': _date.toIso8601String(),
         'description': _description.text.trim(),
         if (_receipt != null) 'receiptImageDataUrl': _receipt,
+        if (_removeReceipt) 'removeReceiptImage': true,
       };
       final repo = AppScope.of(context).repository;
       if (widget.expense == null) {
@@ -462,7 +464,16 @@ class _ExpenseFormState extends State<_ExpenseForm> with ActionGuard {
                 value: _receipt,
                 languageCode: AppScope.of(context).languageCode,
                 enabled: !_busy,
-                onChanged: (value) => setState(() => _receipt = value),
+                onChanged:
+                    (value) => setState(() {
+                      _receipt = value;
+                      _removeReceipt = false;
+                    }),
+                onRemove:
+                    () => setState(() {
+                      _receipt = null;
+                      _removeReceipt = true;
+                    }),
               ),
               const SizedBox(height: 16),
               FilledButton(

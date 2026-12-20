@@ -87,9 +87,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Switch to 1-tap Walk-in guest
-      await tester.tap(find.text('Khách lẻ'));
-      await tester.pumpAndSettle();
+      // New sales default to Walk-in guest (cash-only guard active immediately)
       expect(find.text('Đơn khách lẻ cần thanh toán đủ.'), findsOneWidget);
 
       // Add Mực ống tươi twice -> should auto-merge to qty 2 instead of duplicate line

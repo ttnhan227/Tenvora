@@ -8,6 +8,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { EmptyState, LoadingState, PageHeader } from "@/components/business/BusinessUI";
 import { SafeDeleteDialog } from "@/components/business/SafeDeleteDialog";
 import { RecordImageField } from "@/components/business/RecordImageField";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { resolveRecordMediaUrl } from "@/lib/imageUpload";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
@@ -73,6 +74,7 @@ export default function BusinessExpensesPage() {
   const [params] = useSearchParams();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [category, setCategory] = useState("all");
   const [open, setOpen] = useState(params.get("create") === "1");
   const [scanReceiptOpen, setScanReceiptOpen] = useState(false);
@@ -89,9 +91,9 @@ export default function BusinessExpensesPage() {
   });
 
   const query = useQuery({
-    queryKey: ["business-expenses", search, category],
+    queryKey: ["business-expenses", debouncedSearch, category],
     queryFn: () =>
-      businessService.getBusinessExpenses(search, category === "all" ? "" : category),
+      businessService.getBusinessExpenses(debouncedSearch, category === "all" ? "" : category),
   });
 
   const saveMutation = useMutation({

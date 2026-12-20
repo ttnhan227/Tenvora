@@ -11,12 +11,14 @@ class ReceiptPhoto extends StatefulWidget {
     required this.value,
     this.languageCode = 'en',
     this.onChanged,
+    this.onRemove,
     this.enabled = true,
     this.pickImage,
   });
   final String? value;
   final String languageCode;
   final ValueChanged<String>? onChanged;
+  final VoidCallback? onRemove;
   final bool enabled;
   final Future<XFile?> Function(ImageSource)? pickImage;
   @override
@@ -127,27 +129,36 @@ class _ReceiptPhotoState extends State<ReceiptPhoto> {
         ),
         const SizedBox(height: 8),
       ],
-      if (widget.onChanged != null)
+      if (widget.onChanged != null ||
+          (widget.value != null && widget.onRemove != null))
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            OutlinedButton.icon(
-              onPressed:
-                  widget.enabled && !_picking
-                      ? () => _pick(ImageSource.camera)
-                      : null,
-              icon: const Icon(Icons.camera_alt_outlined),
-              label: Text(label('Take photo', 'Chụp ảnh')),
-            ),
-            OutlinedButton.icon(
-              onPressed:
-                  widget.enabled && !_picking
-                      ? () => _pick(ImageSource.gallery)
-                      : null,
-              icon: const Icon(Icons.photo_library_outlined),
-              label: Text(label('Choose photo', 'Chọn ảnh')),
-            ),
+            if (widget.onChanged != null) ...[
+              OutlinedButton.icon(
+                onPressed:
+                    widget.enabled && !_picking
+                        ? () => _pick(ImageSource.camera)
+                        : null,
+                icon: const Icon(Icons.camera_alt_outlined),
+                label: Text(label('Take photo', 'Chụp ảnh')),
+              ),
+              OutlinedButton.icon(
+                onPressed:
+                    widget.enabled && !_picking
+                        ? () => _pick(ImageSource.gallery)
+                        : null,
+                icon: const Icon(Icons.photo_library_outlined),
+                label: Text(label('Choose photo', 'Chọn ảnh')),
+              ),
+            ],
+            if (widget.value != null && widget.onRemove != null)
+              TextButton.icon(
+                onPressed: widget.enabled ? widget.onRemove : null,
+                icon: const Icon(Icons.delete_outline),
+                label: Text(label('Remove photo', 'Xóa ảnh')),
+              ),
           ],
         ),
       if (_pickError != null)

@@ -67,6 +67,7 @@ import {
   Sale,
 } from "@/services/businessService";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { queryKeys } from "@/lib/queryKeys";
 import { useOptionalAuth } from "@/contexts/AuthContext";
 import { useBusinessPermissions } from "@/hooks/useBusinessPermissions";
@@ -133,6 +134,8 @@ export default function SalesPage() {
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
   const [search, setSearch] = useState(params.get("search") ?? "");
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
@@ -209,8 +212,8 @@ export default function SalesPage() {
   const customers = useMemo(() => customersQuery.data ?? [], [customersQuery.data]);
   const products = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
   const { data: salesData, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ["sales-paged", search, page],
-    queryFn: () => businessService.getSalesPaged(search, undefined, undefined, undefined, page, pageSize),
+    queryKey: ["sales-paged", debouncedSearch, page],
+    queryFn: () => businessService.getSalesPaged(debouncedSearch, undefined, undefined, undefined, page, pageSize),
   });
   const sales = salesData?.items ?? [];
   const totalCount = salesData?.totalCount ?? 0;
@@ -618,22 +621,31 @@ export default function SalesPage() {
     setLaterMethod("Cash");
   }
 
-  const handleExportCsv = () => {
-    if (sales.length === 0) return;
-    exportToCsv(
-      `sales-${new Date().toISOString().split("T")[0]}`,
-      [
-        { header: isVietnamese ? "Mã đơn bán" : "Sale Number", accessor: (s) => s.saleNumber },
-        { header: isVietnamese ? "Khách hàng" : "Customer", accessor: (s) => s.customerName },
-        { header: isVietnamese ? "Thời gian" : "Sold At", accessor: (s) => formatAppDateTime(s.soldAt) },
-        { header: isVietnamese ? "Mặt hàng" : "Items", accessor: (s) => s.items.map((i) => `${i.productName} (${i.quantity} ${i.unit})`).join("; ") },
-        { header: isVietnamese ? "Tổng tiền" : "Total Amount", accessor: (s) => s.totalAmount },
-        { header: isVietnamese ? "Đã thanh toán" : "Paid Amount", accessor: (s) => s.paidAmount },
-        { header: isVietnamese ? "Còn nợ" : "Outstanding Balance", accessor: (s) => s.outstandingBalance },
-        { header: isVietnamese ? "Trạng thái thanh toán" : "Payment Status", accessor: (s) => s.paymentStatus },
-      ],
-      sales
-    );
+  const handleExportCsv = async () => {
+    if (exportingCsv || sales.length === 0) return;
+    setExportingCsv(true);
+    try {
+      const allSales = (await businessService.getSalesPaged(debouncedSearch, undefined, undefined, undefined, 1, 5000)).items;
+      if (allSales.length === 0) return;
+      exportToCsv(
+        `sales-${new Date().toISOString().split("T")[0]}`,
+        [
+          { header: isVietnamese ? "Mã đơn bán" : "Sale Number", accessor: (s) => s.saleNumber },
+          { header: isVietnamese ? "Khách hàng" : "Customer", accessor: (s) => s.customerName },
+          { header: isVietnamese ? "Thời gian" : "Sold At", accessor: (s) => formatAppDateTime(s.soldAt) },
+          { header: isVietnamese ? "Mặt hàng" : "Items", accessor: (s) => s.items.map((i) => `${i.productName} (${i.quantity} ${i.unit})`).join("; ") },
+          { header: isVietnamese ? "Tổng tiền" : "Total Amount", accessor: (s) => s.totalAmount },
+          { header: isVietnamese ? "Đã thanh toán" : "Paid Amount", accessor: (s) => s.paidAmount },
+          { header: isVietnamese ? "Còn nợ" : "Outstanding Balance", accessor: (s) => s.outstandingBalance },
+          { header: isVietnamese ? "Trạng thái thanh toán" : "Payment Status", accessor: (s) => s.paymentStatus },
+        ],
+        allSales
+      );
+    } catch (err) {
+      toast.error(apiError(err, isVietnamese ? "Không thể xuất CSV." : "Could not export CSV."));
+    } finally {
+      setExportingCsv(false);
+    }
   };
 
   return (
@@ -661,9 +673,9 @@ export default function SalesPage() {
                 </Button>
               )}
               {sales.length > 0 && (
-                <Button variant="outline" onClick={handleExportCsv} className="gap-2">
+                <Button variant="outline" onClick={handleExportCsv} disabled={exportingCsv} className="gap-2">
                   <Download className="h-4 w-4" />
-                  {isVietnamese ? "Xuất CSV" : "Export CSV"}
+                  {exportingCsv ? (isVietnamese ? "Đang xuất..." : "Exporting...") : (isVietnamese ? "Xuất CSV" : "Export CSV")}
                 </Button>
               )}
               {canManageRecords && (

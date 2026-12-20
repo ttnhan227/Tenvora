@@ -84,6 +84,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
     if (mounted && changed == true) _reload();
   }
 
+  Future<void> _collectDebt(Customer customer) async {
+    final saved = await showCustomerPaymentDialog(context, customer);
+    if (mounted && saved) _reload();
+  }
+
   Future<void> _openDetail(Customer customer) async {
     final changed = await Navigator.push<bool>(
       context,
@@ -330,6 +335,29 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                   tr(context, 'outstanding', 'còn nợ'),
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
+                                if (c.outstandingBalance > 0 &&
+                                    AppScope.of(context).user!.canManage) ...[
+                                  const SizedBox(height: 6),
+                                  OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size(0, 36),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    onPressed: () => _collectDebt(c),
+                                    icon: const Icon(
+                                      Icons.payments_outlined,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      tr(context, 'Collect', 'Thu nợ'),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ],
@@ -443,86 +471,8 @@ class _CustomerFormState extends State<_CustomerForm> with ActionGuard {
   Future<void> _payAccount() => runAction(() => _payAccountAction());
 
   Future<void> _payAccountAction() async {
-    final currency =
-        widget.customer!.currency.isNotEmpty
-            ? widget.customer!.currency
-            : (AppScope.of(context).user?.preferredCurrency ?? 'VND');
-    final amount = TextEditingController(
-      text: editableMoneyText(widget.customer!.outstandingBalance, currency),
-    );
-    String method = 'Cash';
-    final ok = await showDialog<bool>(
-      context: context,
-      builder:
-          (c) => StatefulBuilder(
-            builder:
-                (c, setLocal) => AlertDialog(
-                  scrollable: true,
-                  title: Text(
-                    tr(context, 'Customer payment', 'Thanh toán khách hàng'),
-                  ),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextField(
-                        controller: amount,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        inputFormatters: [
-                          CurrencyInputFormatter(currency: currency),
-                        ],
-                        decoration: InputDecoration(
-                          labelText: tr(context, 'Amount', 'Số tiền'),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      DropdownButtonFormField<String>(
-                        initialValue: method,
-                        decoration: InputDecoration(
-                          labelText: tr(context, 'Method', 'Phương thức'),
-                        ),
-                        items:
-                            const ['Cash', 'Bank transfer', 'Card', 'Other']
-                                .map(
-                                  (v) => DropdownMenuItem(
-                                    value: v,
-                                    child: Text(tr(context, v, v)),
-                                  ),
-                                )
-                                .toList(),
-                        onChanged: (v) => setLocal(() => method = v!),
-                      ),
-                    ],
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(c, false),
-                      child: Text(tr(context, 'Cancel', 'Hủy')),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(c, true),
-                      child: Text(tr(context, 'Record', 'Ghi nhận')),
-                    ),
-                  ],
-                ),
-          ),
-    );
-    if (!mounted) return;
-    if (ok == true) {
-      try {
-        await AppScope.of(context).repository.recordCustomerPayment(
-          widget.customer!.id,
-          {
-            'amount': numberOf(amount.text, currency: currency),
-            'method': method,
-          },
-        );
-        if (mounted) Navigator.pop(context, true);
-      } catch (e) {
-        if (mounted) showMessage(context, readableError(e), error: true);
-      }
-    }
+    final saved = await showCustomerPaymentDialog(context, widget.customer!);
+    if (saved && mounted) Navigator.pop(context, true);
   }
 
   @override
@@ -1511,6 +1461,145 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
           },
         ),
       ),
+    );
+  }
+}
+
+Future<bool> showCustomerPaymentDialog(
+  BuildContext context,
+  Customer customer,
+) async {
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (_) => _CustomerPaymentDialog(customer: customer),
+  );
+  return saved == true;
+}
+
+class _CustomerPaymentDialog extends StatefulWidget {
+  const _CustomerPaymentDialog({required this.customer});
+  final Customer customer;
+
+  @override
+  State<_CustomerPaymentDialog> createState() => _CustomerPaymentDialogState();
+}
+
+class _CustomerPaymentDialogState extends State<_CustomerPaymentDialog> {
+  late final String _currency =
+      widget.customer.currency.isNotEmpty
+          ? widget.customer.currency
+          : 'VND';
+  late final _amount = TextEditingController(
+    text: editableMoneyText(widget.customer.outstandingBalance, _currency),
+  );
+  String _method = 'Cash';
+  String? _error;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final parsed = numberOf(_amount.text, currency: _currency);
+    if (parsed <= 0) {
+      setState(
+        () =>
+            _error = tr(
+              context,
+              'Enter an amount greater than 0.',
+              'Nhập số tiền lớn hơn 0.',
+            ),
+      );
+      return;
+    }
+    if (parsed > widget.customer.outstandingBalance) {
+      setState(
+        () =>
+            _error = tr(
+              context,
+              'Amount cannot exceed the balance due.',
+              'Số tiền không thể vượt quá số nợ còn lại.',
+            ),
+      );
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await AppScope.of(context).repository.recordCustomerPayment(
+        widget.customer.id,
+        {'amount': parsed, 'method': _method},
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = readableError(e);
+          _saving = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currency =
+        widget.customer.currency.isNotEmpty
+            ? widget.customer.currency
+            : (AppScope.of(context).user?.preferredCurrency ?? 'VND');
+    return AlertDialog(
+      scrollable: true,
+      title: Text(tr(context, 'Customer payment', 'Thanh toán khách hàng')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _amount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [CurrencyInputFormatter(currency: currency)],
+            decoration: InputDecoration(
+              labelText: tr(context, 'Amount', 'Số tiền'),
+              errorText: _error,
+            ),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            initialValue: _method,
+            decoration: InputDecoration(
+              labelText: tr(context, 'Method', 'Phương thức'),
+            ),
+            items:
+                const ['Cash', 'Bank transfer', 'Card', 'Other']
+                    .map(
+                      (v) => DropdownMenuItem(
+                        value: v,
+                        child: Text(tr(context, v, v)),
+                      ),
+                    )
+                    .toList(),
+            onChanged: (v) {
+              if (v != null) setState(() => _method = v);
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context, false),
+          child: Text(tr(context, 'Cancel', 'Hủy')),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _submit,
+          child: Text(tr(context, 'Record', 'Ghi nhận')),
+        ),
+      ],
     );
   }
 }

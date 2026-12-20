@@ -472,5 +472,12 @@
   "Retake photo": "Reprendre la photo",
   "Receipt recorded successfully.": "Reçu enregistré avec succès.",
   "Total amount": "Montant total",
-  "Inventory valuation": "Valorisation des stocks"
+  "Inventory valuation": "Valorisation des stocks",
+  "No matching sales found": "Aucune vente correspondante trouvée",
+  "Try a different keyword or clear the search filter.": "Essayez un autre mot-clé ou effacez le filtre de recherche.",
+  "Clear search": "Effacer la recherche",
+  "Collect": "Encaisser",
+  "Amount cannot exceed the balance due.": "Le montant ne peut pas dépasser le solde restant.",
+  "Remove photo": "Supprimer la photo",
+  "Enter an amount greater than 0.": "Saisissez un montant supérieur à 0."
 }
