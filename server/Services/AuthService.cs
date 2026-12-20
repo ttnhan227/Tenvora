@@ -651,16 +651,22 @@ public sealed class AuthService : IAuthService
             product.UpdatedAt = DateTime.UtcNow;
         }
 
-        // 2. Convert all Sales, SaleItems, and Payments
+        // 2. Convert all Sales, SaleItems, Payments, and SaleReturns
         var sales = await _context.Sales
             .Include(s => s.Items)
             .Include(s => s.Payments)
+            .Include(s => s.Returns)
+                .ThenInclude(r => r.Items)
             .Where(s => s.TenantId == tenantId)
             .ToListAsync();
         foreach (var sale in sales)
         {
             var fromCur = string.IsNullOrWhiteSpace(sale.Currency) ? oldCurrency : sale.Currency;
             sale.TotalAmount = CurrencyConverter.Convert(sale.TotalAmount, fromCur, newCurrency);
+            sale.DiscountAmount = CurrencyConverter.Convert(sale.DiscountAmount, fromCur, newCurrency);
+            sale.ReturnedAmount = Math.Min(
+                sale.TotalAmount,
+                CurrencyConverter.Convert(sale.ReturnedAmount, fromCur, newCurrency));
             sale.Currency = newCurrency;
             sale.UpdatedAt = DateTime.UtcNow;
 
@@ -677,6 +683,15 @@ public sealed class AuthService : IAuthService
             {
                 payment.Amount = CurrencyConverter.Convert(payment.Amount, fromCur, newCurrency);
                 payment.Currency = newCurrency;
+            }
+            foreach (var saleReturn in sale.Returns)
+            {
+                saleReturn.TotalReturnAmount = CurrencyConverter.Convert(saleReturn.TotalReturnAmount, fromCur, newCurrency);
+                foreach (var returnItem in saleReturn.Items)
+                {
+                    returnItem.UnitPrice = CurrencyConverter.Convert(returnItem.UnitPrice, fromCur, newCurrency);
+                    returnItem.LineTotal = CurrencyConverter.Convert(returnItem.LineTotal, fromCur, newCurrency);
+                }
             }
         }
 

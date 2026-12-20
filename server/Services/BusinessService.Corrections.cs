@@ -35,6 +35,8 @@ public sealed partial class BusinessService
         if (original == null) return ApiResult<SaleSummaryDto>.NotFound(L("error.sale_not_found"));
         if (original.Status != SaleStatuses.Posted || original.ReplacedBySaleId.HasValue)
             return ApiResult<SaleSummaryDto>.Conflict(L("error.sale_cannot_correct"), "state_conflict");
+        if (original.ReturnedAmount > 0m || original.Returns.Count > 0 || await db.SaleReturns.AnyAsync(r => r.TenantId == tenantId && r.SaleId == original.Id))
+            return ApiResult<SaleSummaryDto>.Conflict(L("error.sale_has_returns"), "sale_has_returns");
 
         var currency = await Currency(tenantId);
         Customer? customer;

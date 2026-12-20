@@ -173,6 +173,7 @@ public class AppLocalizer : IAppLocalizer
             ["error.payment_already_reversed"] = "This payment has already been reversed.",
             ["error.payment_batch_already_reversed"] = "All payments in this batch have already been reversed.",
             ["error.sale_void_active_payments"] = "A sale with active payments cannot be voided. Reverse the payments first, or confirm void with payment reversal.",
+            ["error.sale_has_returns"] = "This sale already has recorded returns and cannot be voided or edited.",
             ["error.sale_cannot_correct"] = "Only posted sales that have not been voided or replaced can be corrected.",
             ["error.purchase_items_required"] = "Add at least one purchase item.",
             ["error.purchase_duplicate_product"] = "Add each product only once per purchase.",
@@ -401,6 +402,7 @@ public class AppLocalizer : IAppLocalizer
             ["error.payment_already_reversed"] = "Khoản thanh toán này đã được hoàn tác trước đó.",
             ["error.payment_batch_already_reversed"] = "Tất cả các khoản thanh toán trong đợt này đã được hoàn tác trước đó.",
             ["error.sale_void_active_payments"] = "Đơn bán đang có khoản thanh toán. Vui lòng hoàn tác thanh toán trước, hoặc chọn huỷ đơn kèm hoàn tác thanh toán.",
+            ["error.sale_has_returns"] = "Đơn bán này đã có phiếu trả hàng nên không thể huỷ hoặc chỉnh sửa.",
             ["error.sale_cannot_correct"] = "Chỉ có thể sửa các đơn bán đang hoạt động và chưa bị huỷ hoặc thay thế.",
             ["error.purchase_items_required"] = "Vui lòng thêm ít nhất một sản phẩm vào đơn nhập.",
             ["error.purchase_duplicate_product"] = "Mỗi sản phẩm chỉ nên xuất hiện một dòng trong đơn nhập.",
@@ -485,7 +487,8 @@ public class AppLocalizer : IAppLocalizer
             ["agent.confirmed_and_executed"] = "Confirmado y ejecutado: {0}",
             ["agent.action_cancelled"] = "Operación cancelada.",
             ["error.invalid_date_range"] = "La fecha de inicio debe ser anterior o igual a la fecha de fin.",
-            ["error.concurrency_conflict"] = "Este registro fue actualizado en otra sesión. Recarga e inténtalo de nuevo."
+            ["error.concurrency_conflict"] = "Este registro fue actualizado en otra sesión. Recarga e inténtalo de nuevo.",
+            ["error.sale_has_returns"] = "Esta venta ya tiene devoluciones registradas y no se puede anular ni editar."
         },
 
         ["fr"] = new(StringComparer.OrdinalIgnoreCase)
@@ -505,7 +508,8 @@ public class AppLocalizer : IAppLocalizer
             ["agent.confirmed_and_executed"] = "Confirmé et exécuté : {0}",
             ["agent.action_cancelled"] = "Opération annulée.",
             ["error.invalid_date_range"] = "La date de début doit être antérieure ou égale à la date de fin.",
-            ["error.concurrency_conflict"] = "Cet enregistrement a été modifié dans une autre session. Actualisez et réessayez."
+            ["error.concurrency_conflict"] = "Cet enregistrement a été modifié dans une autre session. Actualisez et réessayez.",
+            ["error.sale_has_returns"] = "Cette vente comporte déjà des retours enregistrés et ne peut pas être annulée ni modifiée."
         },
 
         ["de"] = new(StringComparer.OrdinalIgnoreCase)
@@ -525,7 +529,8 @@ public class AppLocalizer : IAppLocalizer
             ["agent.confirmed_and_executed"] = "Bestätigt und ausgeführt: {0}",
             ["agent.action_cancelled"] = "Vorgang abgebrochen.",
             ["error.invalid_date_range"] = "Das Startdatum muss vor oder am Enddatum liegen.",
-            ["error.concurrency_conflict"] = "Dieser Datensatz wurde in einer anderen Sitzung aktualisiert. Bitte neu laden und erneut versuchen."
+            ["error.concurrency_conflict"] = "Dieser Datensatz wurde in einer anderen Sitzung aktualisiert. Bitte neu laden und erneut versuchen.",
+            ["error.sale_has_returns"] = "Für diesen Verkauf wurden bereits Rückgaben erfasst; er kann nicht storniert oder bearbeitet werden."
         },
 
         ["pt-BR"] = new(StringComparer.OrdinalIgnoreCase)
@@ -545,7 +550,8 @@ public class AppLocalizer : IAppLocalizer
             ["agent.confirmed_and_executed"] = "Confirmado e executado: {0}",
             ["agent.action_cancelled"] = "Ação cancelada.",
             ["error.invalid_date_range"] = "A data inicial deve ser anterior ou igual à data final.",
-            ["error.concurrency_conflict"] = "Este registro foi atualizado em outra sessão. Atualize e tente novamente."
+            ["error.concurrency_conflict"] = "Este registro foi atualizado em outra sessão. Atualize e tente novamente.",
+            ["error.sale_has_returns"] = "Esta venda já possui devoluções registradas e não pode ser cancelada nem editada."
         },
 
         ["id"] = new(StringComparer.OrdinalIgnoreCase)
@@ -565,7 +571,8 @@ public class AppLocalizer : IAppLocalizer
             ["agent.confirmed_and_executed"] = "Dikonfirmasi dan dijalankan: {0}",
             ["agent.action_cancelled"] = "Tindakan dibatalkan.",
             ["error.invalid_date_range"] = "Tanggal mulai harus sebelum atau sama dengan tanggal akhir.",
-            ["error.concurrency_conflict"] = "Catatan ini baru saja diperbarui dari sesi lain. Muat ulang lalu coba lagi."
+            ["error.concurrency_conflict"] = "Catatan ini baru saja diperbarui dari sesi lain. Muat ulang lalu coba lagi.",
+            ["error.sale_has_returns"] = "Penjualan ini sudah memiliki retur yang tercatat sehingga tidak dapat dibatalkan atau diubah."
         }
     };
 

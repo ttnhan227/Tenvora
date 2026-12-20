@@ -612,9 +612,21 @@ public sealed partial class BusinessService
         var periodSalesAmount = Money(await postedSales
             .Where(s => s.SoldAt >= periodStart && s.SoldAt < periodEnd)
             .SumAsync(s => (decimal?)(s.TotalAmount > s.ReturnedAmount ? s.TotalAmount - s.ReturnedAmount : 0m)) ?? 0m);
-        var periodCogsAmount = Money(await db.SaleItems.AsNoTracking()
+        var grossPeriodCogs = await db.SaleItems.AsNoTracking()
             .Where(i => i.TenantId == tenantId && i.Sale != null && i.Sale.Status == SaleStatuses.Posted && i.Sale.SoldAt >= periodStart && i.Sale.SoldAt < periodEnd && i.UnitCost != null)
-            .SumAsync(i => (decimal?)(i.Quantity * i.UnitCost!.Value)) ?? 0m);
+            .SumAsync(i => (decimal?)(i.Quantity * i.UnitCost!.Value)) ?? 0m;
+        var returnedPeriodCogs = await db.SaleReturnItems.AsNoTracking()
+            .Where(ri => ri.TenantId == tenantId
+                && ri.SaleReturn != null
+                && ri.SaleReturn.RestockInventory
+                && ri.SaleItem != null
+                && ri.SaleItem.UnitCost != null
+                && ri.SaleItem.Sale != null
+                && ri.SaleItem.Sale.Status == SaleStatuses.Posted
+                && ri.SaleItem.Sale.SoldAt >= periodStart
+                && ri.SaleItem.Sale.SoldAt < periodEnd)
+            .SumAsync(ri => (decimal?)(ri.Quantity * ri.SaleItem!.UnitCost!.Value)) ?? 0m;
+        var periodCogsAmount = Money(Math.Max(0m, grossPeriodCogs - returnedPeriodCogs));
         var periodPaymentsAmount = Money(await activeSalePayments
             .Where(p => p.PaidAt >= periodStart && p.PaidAt < periodEnd)
             .SumAsync(p => (decimal?)p.Amount) ?? 0m);

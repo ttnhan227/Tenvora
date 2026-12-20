@@ -504,7 +504,7 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
         if (sale == null) return ApiResult<SaleSummaryDto>.NotFound(L("error.sale_not_found"));
         if (sale.Status != SaleStatuses.Posted) return ApiResult<SaleSummaryDto>.Conflict(L("error.sale_cannot_receive_payments"), "state_conflict");
         var paid = RoundMoney(sale.Payments.Where(p => !p.IsReversed).Sum(p => p.Amount), sale.Currency);
-        var remaining = RoundMoney(sale.TotalAmount - paid, sale.Currency);
+        var remaining = RoundMoney(Math.Max(0m, sale.TotalAmount - sale.ReturnedAmount - paid), sale.Currency);
         if (request.Amount <= 0 || !HasValidMonetaryScale(request.Amount, sale.Currency))
             return ApiResult<SaleSummaryDto>.Validation(
                 L(IsZeroDecimalCurrency(sale.Currency) ? "error.payment_amount_vnd_invalid" : "error.payment_amount_invalid"),
@@ -572,6 +572,8 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
         var sale = await FindSale(tenantId, saleId, false);
         if (sale == null) return ApiResult<SaleSummaryDto>.NotFound(L("error.sale_not_found"));
         if (sale.Status == SaleStatuses.Voided) return ApiResult<SaleSummaryDto>.Ok(MapSale(sale));
+        if (sale.ReturnedAmount > 0m || sale.Returns.Count > 0 || await db.SaleReturns.AnyAsync(r => r.TenantId == tenantId && r.SaleId == sale.Id))
+            return ApiResult<SaleSummaryDto>.Conflict(L("error.sale_has_returns"), "sale_has_returns");
 
         var activePayments = sale.Payments.Where(p => !p.IsReversed).ToList();
         if (activePayments.Count > 0)
