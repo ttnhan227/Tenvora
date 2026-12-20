@@ -708,8 +708,9 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
 
         var trimmed = value.Trim();
 
-        // Allow tenant-scoped local fallback URLs emitted by ObjectStorageService / CaptureService
-        if (trimmed.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase))
+        // Allow tenant-scoped authenticated local media URLs (and normalize legacy /uploads/ paths)
+        if (trimmed.StartsWith("/api/media/files/", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase))
         {
             if (trimmed.Contains("..", StringComparison.Ordinal)
                 || trimmed.Contains('\\', StringComparison.Ordinal)
@@ -719,15 +720,22 @@ public sealed partial class BusinessService(AppDbContext db, IAppLocalizer? loca
                 return null;
             }
 
-            var expectedPrefix = $"/uploads/tenvora/{tenantId:D}/";
-            if (!trimmed.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase)
-                || trimmed.Length <= expectedPrefix.Length)
+            var expectedApiPrefix = $"/api/media/files/{tenantId:D}/";
+            if (trimmed.StartsWith(expectedApiPrefix, StringComparison.OrdinalIgnoreCase)
+                && trimmed.Length > expectedApiPrefix.Length)
             {
-                error = "Image path does not belong to this workspace.";
-                return null;
+                return trimmed;
             }
 
-            return trimmed;
+            var expectedLegacyPrefix = $"/uploads/tenvora/{tenantId:D}/";
+            if (trimmed.StartsWith(expectedLegacyPrefix, StringComparison.OrdinalIgnoreCase)
+                && trimmed.Length > expectedLegacyPrefix.Length)
+            {
+                return $"{expectedApiPrefix}{trimmed[expectedLegacyPrefix.Length..]}";
+            }
+
+            error = "Image path does not belong to this workspace.";
+            return null;
         }
 
         // Otherwise require a valid HTTP(S) URL (such as Supabase Storage public URLs)

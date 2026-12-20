@@ -16,6 +16,19 @@ namespace Tenvora.Api.Services;
 
 public sealed class AiAgentService : IAiAgentService
 {
+    public const int MaxPromptLength = 4_000;
+    private const int MaxOutputTokens = 1024;
+
+    private static readonly HashSet<string> ExplicitButtonConfirmIntents = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "void_sale",
+        "void_purchase",
+        "archive_customer",
+        "archive_product",
+        "archive_supplier",
+        "update_settings"
+    };
+
     private readonly AppDbContext _context;
     private readonly IBusinessService _businessService;
     private readonly IAiActionService _actionService;
@@ -58,6 +71,11 @@ public sealed class AiAgentService : IAiAgentService
         if (string.IsNullOrWhiteSpace(rawText))
         {
             return ApiResult<AiAgentChatResponse>.Fail("Message cannot be empty.");
+        }
+
+        if (rawText.Length > MaxPromptLength)
+        {
+            return ApiResult<AiAgentChatResponse>.Validation($"Message cannot exceed {MaxPromptLength:N0} characters.", "prompt_too_long");
         }
 
         var tenant = await _context.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenantId, ct);
@@ -110,6 +128,41 @@ public sealed class AiAgentService : IAiAgentService
                 var lower = rawText.ToLowerInvariant();
                 var isConfirm = Regex.IsMatch(lower, @"^(yes|y|confirm|confirmed|ok|okay|đồng ý|dong y|xác nhận|xac nhan|ừ|uh|có|chốt|thực hiện)$");
                 var isCancel = Regex.IsMatch(lower, @"^(no|n|cancel|stop|không|khong|hủy|huỷ|huy|thôi|bỏ qua)$");
+
+                if (isConfirm && ExplicitButtonConfirmIntents.Contains(pendingAction.Intent))
+                {
+                    var isViPrompt = Regex.IsMatch(lower, @"^(đồng ý|dong y|xác nhận|xac nhan|ừ|uh|có|chốt|thực hiện)$")
+                        || Regex.IsMatch(rawText, "[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]")
+                        || (_localizer.CurrentCultureCode == "vi" && !Regex.IsMatch(lower, @"^(yes|y|confirm|confirmed|ok|okay)$"));
+
+                    var explicitMsg = isViPrompt
+                        ? "Thao tác quan trọng này không thể xác nhận qua tin nhắn ngắn. Vui lòng bấm nút **Xác nhận** trên thẻ đề xuất bên trên để thực hiện."
+                        : "This sensitive action cannot be confirmed via a short chat reply. Please click the **Confirm** button on the proposal card above to proceed.";
+
+                    var assistantGuardMsg = new AiConversationMessage
+                    {
+                        TenantId = tenantId,
+                        ConversationId = conversation.Id,
+                        Role = "assistant",
+                        Content = explicitMsg,
+                        ActionProposalId = pendingAction.Id,
+                        CreatedAt = DateTime.UtcNow
+                    };
+                    _context.AiConversationMessages.Add(assistantGuardMsg);
+                    conversation.UpdatedAt = DateTime.UtcNow;
+                    await _context.SaveChangesAsync(ct);
+
+                    return ApiResult<AiAgentChatResponse>.Ok(new AiAgentChatResponse(
+                        conversation.Id,
+                        assistantGuardMsg.Id,
+                        explicitMsg,
+                        MapActionToProposal(pendingAction),
+                        null,
+                        "Tenvora Agent",
+                        "explicit-confirmation-guard",
+                        false
+                    ));
+                }
 
                 if (isConfirm || isCancel)
                 {
@@ -439,7 +492,7 @@ RULES:
                 contents,
                 safetySettings = AiProviderSafety.GeminiSettings,
                 tools = new[] { new { functionDeclarations = toolDefs } },
-                generationConfig = new { temperature = 0.2 }
+                generationConfig = new { temperature = 0.2, maxOutputTokens = MaxOutputTokens }
             };
 
             var url = $"{endpoint.TrimEnd('/')}/{model}:generateContent";
@@ -982,7 +1035,8 @@ RULES:
                 messages,
                 tools,
                 tool_choice = "auto",
-                temperature = 0.2
+                temperature = 0.2,
+                max_tokens = MaxOutputTokens
             };
 
             var requestUrl = endpoint.TrimEnd('/');

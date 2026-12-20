@@ -28,4 +28,11 @@ public interface IObjectStorageService
         string folder,
         string? fileName = null,
         CancellationToken ct = default);
+
+    bool TryGetLocalFile(
+        Guid tenantId,
+        string folder,
+        string fileName,
+        out string fullPath,
+        out string contentType);
 }

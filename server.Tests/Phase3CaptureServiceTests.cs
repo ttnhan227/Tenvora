@@ -98,21 +98,21 @@ public sealed class Phase3CaptureServiceTests
     {
         var (capture, storage, _, _, tenantId, _) = CreateTestEnvironment("storage_test");
 
-        var textBytes = Encoding.UTF8.GetBytes("Fake invoice content");
-        using var stream = new MemoryStream(textBytes);
-        var result = await storage.UploadAsync(stream, "test_invoice.txt", "text/plain", $"tenvora/{tenantId}/invoices");
+        var pdfBytes = Encoding.ASCII.GetBytes("%PDF-1.4\nFake invoice content");
+        using var stream = new MemoryStream(pdfBytes);
+        var result = await storage.UploadAsync(stream, "test_invoice.pdf", "application/pdf", $"tenvora/{tenantId}/invoices");
 
         Assert.NotNull(result);
-        Assert.StartsWith("/uploads/", result.Url);
+        Assert.StartsWith($"/api/media/files/{tenantId:D}/invoices/", result.Url);
         Assert.NotEmpty(result.FileHash);
-        Assert.Equal(textBytes.Length, result.SizeBytes);
+        Assert.Equal(pdfBytes.Length, result.SizeBytes);
 
         // Upload Data URL
         var dataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
         var dataResult = await storage.UploadDataUrlAsync(dataUrl, $"tenvora/{tenantId}/invoices", "tiny.png");
 
         Assert.NotNull(dataResult);
-        Assert.StartsWith("/uploads/", dataResult.Url);
+        Assert.StartsWith($"/api/media/files/{tenantId:D}/invoices/", dataResult.Url);
         Assert.NotEmpty(dataResult.FileHash);
     }
 
@@ -301,7 +301,7 @@ Tổng cộng: 962500
             ct: ct);
 
         Assert.True(stageResult.Success, stageResult.Message);
-        Assert.StartsWith($"/uploads/tenvora/{tenantId:D}/invoices/", stageResult.Data!.Draft.InvoiceImageUrl);
+        Assert.StartsWith($"/api/media/files/{tenantId:D}/invoices/", stageResult.Data!.Draft.InvoiceImageUrl);
 
         var confirmResult = await actionService.ConfirmAsync(tenantId, userId, stageResult.Data.ActionId, true, "TenantAdmin", ct);
         Assert.True(confirmResult.Success, confirmResult.Message);
@@ -318,12 +318,12 @@ Tổng cộng: 962500
         var (_, _, _, db, tenantId, _) = CreateTestEnvironment("img_validation");
         var business = new BusinessService(db);
 
-        // Tenant-scoped /uploads/ URL succeeds
+        // Tenant-scoped legacy /uploads/ URL succeeds and normalizes to /api/media/files/
         var ownPath = $"/uploads/tenvora/{tenantId:D}/products/photo.png";
         var okProd = await business.CreateProductAsync(tenantId,
             new CreateProductRequest("Notebook", null, "pcs", 25000m, ImageDataUrl: ownPath));
         Assert.True(okProd.Success, okProd.Message);
-        Assert.Equal(ownPath, okProd.Data!.ImageDataUrl);
+        Assert.Equal($"/api/media/files/{tenantId:D}/products/photo.png", okProd.Data!.ImageDataUrl);
 
         // Cross-tenant /uploads/ URL is rejected
         var otherTenantId = Guid.NewGuid();

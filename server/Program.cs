@@ -88,6 +88,29 @@ builder.Services.AddRateLimiter(options =>
                 AutoReplenishment = true
             }));
 
+    var aiRateLimitPerMinute = int.TryParse(
+        builder.Configuration["AI_RATE_LIMIT_PER_MINUTE"] ?? Environment.GetEnvironmentVariable("AI_RATE_LIMIT_PER_MINUTE"),
+        out var configuredAiLimit) && configuredAiLimit > 0
+        ? configuredAiLimit
+        : 30;
+
+    options.AddPolicy("ai-rate-limit", httpContext =>
+    {
+        var tenantId = httpContext.User.FindFirstValue("tenantId") ?? "anon-tenant";
+        var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? httpContext.Connection.RemoteIpAddress?.ToString()
+            ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"{tenantId}:{userId}",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = aiRateLimitPerMinute,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
 
@@ -341,7 +364,9 @@ if (hasHttpsBinding)
 }
 
 Directory.CreateDirectory(webRootPath);
-app.UseStaticFiles();
+app.UseWhen(
+    ctx => !ctx.Request.Path.StartsWithSegments("/uploads", StringComparison.OrdinalIgnoreCase),
+    branch => branch.UseStaticFiles());
 
 var supportedCultures = AppLocalizer.SupportedCultures;
 var localizationOptions = new RequestLocalizationOptions()

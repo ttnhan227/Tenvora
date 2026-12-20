@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Tenvora.Api.Common;
 using Tenvora.Api.Dtos;
 using Tenvora.Api.Services;
@@ -51,6 +52,7 @@ public class AiAssistantController : ControllerBase
     }
 
     [HttpPost("chat")]
+    [EnableRateLimiting("ai-rate-limit")]
     public async Task<IActionResult> Chat([FromBody] AiChatRequest request, CancellationToken ct)
     {
         var tenantId = User.GetTenantId();
@@ -63,6 +65,7 @@ public class AiAssistantController : ControllerBase
     }
 
     [HttpPost("parse-record")]
+    [EnableRateLimiting("ai-rate-limit")]
     public async Task<IActionResult> ParseRecord([FromBody] AiParseRecordRequest request, CancellationToken ct)
     {
         var tenantId = User.GetTenantId();
@@ -101,6 +104,7 @@ public class AiAssistantController : ControllerBase
     }
 
     [HttpPost("agent-chat")]
+    [EnableRateLimiting("ai-rate-limit")]
     public async Task<IActionResult> AgentChat([FromBody] AiAgentChatRequest request, CancellationToken ct)
     {
         var result = await _agentService.AgentChatAsync(

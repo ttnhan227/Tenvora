@@ -297,7 +297,7 @@ public sealed class AiActionService(
         CancellationToken ct = default)
     {
         using var activity = TenvoraTelemetry.ActivitySource.StartActivity("tenvora.ai.undo");
-        if (string.Equals(userRole, "ReadOnly", StringComparison.OrdinalIgnoreCase))
+        if (userRole is not ("TenantAdmin" or "OperationsManager"))
         {
             activity?.SetTag("ai.action.status", "failed");
             return ApiResult<AiActionExecutionResponse>.Fail(
@@ -316,6 +316,13 @@ public sealed class AiActionService(
         }
 
         activity?.SetTag("ai.intent", action.Intent);
+
+        if (RequiresTenantAdmin(action.Intent) && userRole != "TenantAdmin")
+        {
+            activity?.SetTag("ai.action.status", "failed");
+            return ApiResult<AiActionExecutionResponse>.Fail(
+                _localizer.GetString("error.admin_only_action"), "ADMIN_ONLY_ACTION");
+        }
 
         if (action.Status == AiActionStatuses.Undone)
         {

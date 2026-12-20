@@ -17,6 +17,9 @@ namespace Tenvora.Api.Services;
 
 public class AiAssistantService : IAiAssistantService
 {
+    public const int MaxPromptLength = 4_000;
+    private const int MaxOutputTokens = 1024;
+
     private readonly AppDbContext _context;
     private readonly IBusinessService _businessService;
     private readonly IConfiguration _config;
@@ -45,6 +48,11 @@ public class AiAssistantService : IAiAssistantService
         if (string.IsNullOrWhiteSpace(message))
         {
             return ApiResult<AiChatResponse>.Fail("Message cannot be empty.");
+        }
+
+        if (message.Length > MaxPromptLength)
+        {
+            return ApiResult<AiChatResponse>.Validation($"Message cannot exceed {MaxPromptLength:N0} characters.", "prompt_too_long");
         }
 
         var tenant = await _context.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenantId, ct);
@@ -118,7 +126,8 @@ Answer politely and clearly in the language of the user's question, including En
                         },
                         generationConfig = new
                         {
-                            temperature = 0.2
+                            temperature = 0.2,
+                            maxOutputTokens = MaxOutputTokens
                         }
                     };
 
@@ -170,7 +179,8 @@ Answer politely and clearly in the language of the user's question, including En
                             new { role = "system", content = systemPrompt },
                             new { role = "user", content = message }
                         },
-                        temperature = 0.2
+                        temperature = 0.2,
+                        max_tokens = MaxOutputTokens
                     });
                     using var response = await client.SendAsync(providerRequest, ct);
                     if (response.IsSuccessStatusCode)
@@ -210,6 +220,11 @@ Answer politely and clearly in the language of the user's question, including En
         if (string.IsNullOrWhiteSpace(text))
         {
             return ApiResult<AiParseRecordResponse>.Fail("Text cannot be empty.");
+        }
+
+        if (text.Length > MaxPromptLength)
+        {
+            return ApiResult<AiParseRecordResponse>.Validation($"Text cannot exceed {MaxPromptLength:N0} characters.", "prompt_too_long");
         }
 
         var tenant = await _context.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenantId, ct);
@@ -264,7 +279,8 @@ Output JSON only.";
                         generationConfig = new
                         {
                             responseMimeType = "application/json",
-                            temperature = 0.1
+                            temperature = 0.1,
+                            maxOutputTokens = MaxOutputTokens
                         }
                     };
 
@@ -306,7 +322,8 @@ Output JSON only.";
                         {
                             new { role = "user", content = prompt }
                         },
-                        temperature = 0.1
+                        temperature = 0.1,
+                        max_tokens = MaxOutputTokens
                     });
                     using var response = await client.SendAsync(providerRequest, ct);
                     if (response.IsSuccessStatusCode)

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Tenvora.Api.Common;
 using Tenvora.Api.Dtos;
 using Tenvora.Api.Services;
@@ -28,6 +29,7 @@ public sealed class CaptureController : ControllerBase
 
     [HttpPost("analyze")]
     [Authorize(Roles = "TenantAdmin,OperationsManager")]
+    [EnableRateLimiting("ai-rate-limit")]
     public async Task<IActionResult> Analyze([FromBody] AnalyzeDocumentRequest request, CancellationToken ct)
     {
         var tenantId = User.GetTenantId();
@@ -41,6 +43,7 @@ public sealed class CaptureController : ControllerBase
     [ApiExplorerSettings(IgnoreApi = true)]
     [HttpPost("upload-and-analyze")]
     [Authorize(Roles = "TenantAdmin,OperationsManager")]
+    [EnableRateLimiting("ai-rate-limit")]
     [Consumes("multipart/form-data")]
     public async Task<IActionResult> UploadAndAnalyze(
         [FromForm] IFormFile file,
@@ -51,15 +54,23 @@ public sealed class CaptureController : ControllerBase
         if (file == null || file.Length == 0)
             return BadRequest(ApiResult.Fail("No file provided."));
 
-        if (file.Length > 15_000_000)
+        if (file.Length > ObjectStorageService.MaxUploadBytes)
             return BadRequest(ApiResult.Fail("File exceeds 15MB limit."));
 
         var tenantId = User.GetTenantId();
         var userId = User.GetUserId();
         var userRole = User.GetUserRole();
 
-        await using var stream = file.OpenReadStream();
-        var uploadResult = await _storage.UploadAsync(stream, file.FileName, file.ContentType, $"tenvora/{tenantId}/invoices", ct);
+        StorageUploadResult uploadResult;
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            uploadResult = await _storage.UploadAsync(stream, file.FileName, file.ContentType, $"tenvora/{tenantId:D}/invoices", ct);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FormatException)
+        {
+            return BadRequest(ApiResult.Fail(ex.Message));
+        }
 
         var request = new AnalyzeDocumentRequest(
             FileUrl: uploadResult.Url,

@@ -25,6 +25,9 @@ namespace Tenvora.Api.Services;
 
 public sealed class CaptureService : ICaptureService
 {
+    public const int MaxRawTextLength = 20_000;
+    private const int MaxOutputTokens = 1024;
+
     private readonly AppDbContext _db;
     private readonly IObjectStorageService _storage;
     private readonly IAiActionService _actionService;
@@ -75,6 +78,8 @@ public sealed class CaptureService : ICaptureService
         string? storedImageUrl = null;
         string? fileHash = null;
         string rawText = request.RawText?.Trim() ?? "";
+        if (rawText.Length > MaxRawTextLength)
+            return ApiResult<CaptureResultDto>.Validation($"Document text cannot exceed {MaxRawTextLength:N0} characters.", "prompt_too_long");
         string sourceType = "text";
 
         // 1. Process uploaded document if provided
@@ -600,7 +605,7 @@ Do NOT output any markdown backticks, explanations, or extra text. Output raw JS
             var requestBody = new
             {
                 contents = new[] { new { parts = parts } },
-                generationConfig = new { temperature = 0.1 }
+                generationConfig = new { temperature = 0.1, maxOutputTokens = MaxOutputTokens }
             };
 
             var url = $"{provider.Endpoint.TrimEnd('/')}/{provider.Model}:generateContent";
@@ -655,7 +660,8 @@ Do NOT output any markdown backticks, explanations, or extra text. Output raw JS
                 {
                     new { role = "user", content = userContent }
                 },
-                temperature = 0.1
+                temperature = 0.1,
+                max_tokens = MaxOutputTokens
             };
 
             using var request = new HttpRequestMessage(HttpMethod.Post, url);
