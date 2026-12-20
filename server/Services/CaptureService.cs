@@ -83,7 +83,14 @@ public sealed class CaptureService : ICaptureService
         string sourceType = "text";
 
         // 1. Process uploaded document if provided
-        if (!string.IsNullOrWhiteSpace(request.DataUrl))
+        if (!string.IsNullOrWhiteSpace(request.FileUrl))
+        {
+            storedImageUrl = request.FileUrl;
+            var isPdf = request.FileUrl.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)
+                || (!string.IsNullOrWhiteSpace(request.DataUrl) && request.DataUrl.Contains("application/pdf", StringComparison.OrdinalIgnoreCase));
+            sourceType = isPdf ? "pdf" : "image";
+        }
+        else if (!string.IsNullOrWhiteSpace(request.DataUrl))
         {
             sourceType = request.DataUrl.Contains("pdf", StringComparison.OrdinalIgnoreCase) ? "pdf" : "image";
             try
@@ -96,11 +103,6 @@ public sealed class CaptureService : ICaptureService
             {
                 _logger.LogWarning(ex, "Failed to upload invoice image to storage. Proceeding with raw data.");
             }
-        }
-        else if (!string.IsNullOrWhiteSpace(request.FileUrl))
-        {
-            storedImageUrl = request.FileUrl;
-            sourceType = request.FileUrl.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "pdf" : "image";
         }
 
         // 2. Structured Extraction Pipeline (AI provider or heuristic fallback)
@@ -241,6 +243,8 @@ public sealed class CaptureService : ICaptureService
         var actionPayload = new AiActionService.ActionPayload(
             SupplierId: matchResult.MatchedSupplier?.Id,
             SupplierName: draft.Vendor,
+            Category: draft.Category,
+            Description: draft.Notes,
             Amount: draft.TotalAmount,
             PaidAmount: draft.PaidAmount,
             PaymentMethod: draft.PaymentMethod,
@@ -584,12 +588,15 @@ Do NOT output any markdown backticks, explanations, or extra text. Output raw JS
         {
             var parts = new List<object> { new { text = $"{prompt}\n\nDocument text / invoice content:\n{text}" } };
 
-            if (!string.IsNullOrWhiteSpace(dataUrl) && dataUrl.StartsWith("data:image/"))
+            if (!string.IsNullOrWhiteSpace(dataUrl) &&
+                (dataUrl.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) ||
+                 dataUrl.StartsWith("data:application/pdf", StringComparison.OrdinalIgnoreCase)))
             {
                 var commaIdx = dataUrl.IndexOf(',');
-                if (commaIdx > 0)
+                var semiIdx = dataUrl.IndexOf(';');
+                if (commaIdx > 0 && semiIdx > 5 && semiIdx < commaIdx)
                 {
-                    var mimeType = dataUrl[5..dataUrl.IndexOf(';')];
+                    var mimeType = dataUrl[5..semiIdx];
                     var base64Data = dataUrl[(commaIdx + 1)..];
                     parts.Add(new
                     {

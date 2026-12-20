@@ -29,12 +29,20 @@ class AppController extends ChangeNotifier {
 
   ThemeMode themeMode = ThemeMode.system;
   String? lastError;
+  String? _aiConsentedUserId;
   bool _googleInitialized = false;
   StreamSubscription<GoogleSignInAuthenticationEvent>?
   _googleAuthenticationSubscription;
 
   bool get isAuthenticated => user != null;
   bool get isOfflineCache => repository.isOfflineCache.value;
+  bool get hasAiConsent => user != null && _aiConsentedUserId == user!.id;
+
+  void grantAiConsent() {
+    if (user == null) return;
+    _aiConsentedUserId = user!.id;
+    notifyListeners();
+  }
 
   Future<void> initialize() async {
     initializing = true;
@@ -311,6 +319,9 @@ class AppScope extends InheritedNotifier<AppController> {
     required AppController controller,
     required super.child,
   }) : super(notifier: controller);
+
+  static AppController? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier;
 
   static AppController of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();

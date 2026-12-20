@@ -8,6 +8,7 @@ import '../widgets/common.dart';
 import '../widgets/action_guard.dart';
 import '../widgets/search_controller.dart';
 import '../widgets/receipt_photo.dart';
+import 'capture_receipt_sheet.dart';
 
 class ExpensesScreen extends StatefulWidget {
   const ExpensesScreen({super.key});
@@ -79,7 +80,24 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr(context, 'Expenses', 'Chi phí'))),
+    appBar: AppBar(
+      title: Text(tr(context, 'Expenses', 'Chi phí')),
+      actions: [
+        if (AppScope.of(context).user!.canManage)
+          IconButton(
+            tooltip: tr(context, 'Scan receipt', 'Quét hóa đơn'),
+            onPressed: () async {
+              if (await showCaptureReceiptSheet(
+                context,
+                initialDocType: 'expense',
+              )) {
+                _reload();
+              }
+            },
+            icon: const Icon(Icons.document_scanner_outlined),
+          ),
+      ],
+    ),
     floatingActionButton:
         AppScope.of(context).user!.canManage
             ? FloatingActionButton.extended(

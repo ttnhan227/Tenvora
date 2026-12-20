@@ -462,5 +462,14 @@
   "CSV report copied": "CSV-Bericht kopiert",
   "Tenvora Store": "Tenvora-Geschäft",
   "Offline — showing last saved data": "Offline — letzte gespeicherte Daten werden angezeigt",
-  "Retry": "Erneut versuchen"
+  "Retry": "Erneut versuchen",
+  "Scan receipt": "Beleg scannen",
+  "Review receipt": "Beleg prüfen",
+  "Take a photo or choose a receipt image. Tenvora will extract the details for you to review before saving.": "Machen Sie ein Foto oder wählen Sie ein Belegbild. Tenvora liest die Daten aus, damit Sie sie vor dem Speichern prüfen können.",
+  "Reading receipt…": "Beleg wird gelesen…",
+  "Possible duplicate receipt detected.": "Möglicherweise doppelter Beleg erkannt.",
+  "Confirm & Record": "Bestätigen und erfassen",
+  "Retake photo": "Foto erneut aufnehmen",
+  "Receipt recorded successfully.": "Beleg erfolgreich erfasst.",
+  "Total amount": "Gesamtbetrag"
 }

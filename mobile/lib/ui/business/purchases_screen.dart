@@ -9,6 +9,7 @@ import '../widgets/common.dart';
 import '../widgets/action_guard.dart';
 import '../widgets/search_controller.dart';
 import '../widgets/receipt_photo.dart';
+import 'capture_receipt_sheet.dart';
 
 class PurchasesScreen extends StatefulWidget {
   const PurchasesScreen({super.key});
@@ -69,7 +70,24 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr(context, 'Purchases', 'Nhập hàng'))),
+    appBar: AppBar(
+      title: Text(tr(context, 'Purchases', 'Nhập hàng')),
+      actions: [
+        if (AppScope.of(context).user!.canManage)
+          IconButton(
+            tooltip: tr(context, 'Scan receipt', 'Quét hóa đơn'),
+            onPressed: () async {
+              if (await showCaptureReceiptSheet(
+                context,
+                initialDocType: 'purchase',
+              )) {
+                _reload();
+              }
+            },
+            icon: const Icon(Icons.document_scanner_outlined),
+          ),
+      ],
+    ),
     floatingActionButton:
         AppScope.of(context).user!.canManage
             ? FloatingActionButton.extended(

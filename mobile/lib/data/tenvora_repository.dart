@@ -715,10 +715,34 @@ class TenvoraRepository {
       _items(await _api.get('/ai/assistant/conversations'));
   Future<Json> conversation(String id) async =>
       await _api.get('/ai/assistant/conversations/$id');
-  Future<Json> confirmAction(String id, bool confirmed) async {
+  Future<Json> confirmAction(String id, bool confirmed) async =>
+      confirmAiAction(id, confirmed: confirmed);
+
+  Future<Json> analyzeCapture({
+    required String dataUrl,
+    String? docTypeHint,
+    String? rawText,
+  }) async => await _api.post(
+    '/capture/analyze',
+    data: {
+      'dataUrl': dataUrl,
+      if (docTypeHint != null && docTypeHint.isNotEmpty)
+        'documentTypeHint': docTypeHint,
+      if (rawText != null && rawText.isNotEmpty) 'rawText': rawText,
+    },
+  );
+
+  Future<Json> confirmAiAction(
+    String actionId, {
+    Map<String, dynamic>? overrides,
+    bool confirmed = true,
+  }) async {
     final result = await _api.post(
-      '/ai/assistant/actions/$id/confirm',
-      data: {'confirmed': confirmed},
+      '/ai/assistant/actions/$actionId/confirm',
+      data: {
+        'confirmed': confirmed,
+        if (overrides != null && overrides.isNotEmpty) 'input': overrides,
+      },
     );
     if (result['status'] == 'Executed') _changed();
     return result;

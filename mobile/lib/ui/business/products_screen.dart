@@ -29,8 +29,10 @@ Widget buildProductPhoto(
   if (trimmed == null || trimmed.isEmpty) return unavailable();
   final resolved = ApiClient.resolveMediaUrl(trimmed);
   if (resolved.startsWith('http://') || resolved.startsWith('https://')) {
+    final token = AppScope.maybeOf(context)?.sessionStore.accessToken;
     return Image.network(
       resolved,
+      headers: ApiClient.mediaAuthHeaders(token, resolved),
       height: height,
       width: width,
       fit: fit,

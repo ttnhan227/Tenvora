@@ -462,5 +462,14 @@
   "CSV report copied": "CSV report copied",
   "Tenvora Store": "Tenvora Store",
   "Offline — showing last saved data": "Offline — showing last saved data",
-  "Retry": "Retry"
+  "Retry": "Retry",
+  "Scan receipt": "Scan receipt",
+  "Review receipt": "Review receipt",
+  "Take a photo or choose a receipt image. Tenvora will extract the details for you to review before saving.": "Take a photo or choose a receipt image. Tenvora will extract the details for you to review before saving.",
+  "Reading receipt…": "Reading receipt…",
+  "Possible duplicate receipt detected.": "Possible duplicate receipt detected.",
+  "Confirm & Record": "Confirm & Record",
+  "Retake photo": "Retake photo",
+  "Receipt recorded successfully.": "Receipt recorded successfully.",
+  "Total amount": "Total amount"
 }

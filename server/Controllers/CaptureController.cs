@@ -62,18 +62,28 @@ public sealed class CaptureController : ControllerBase
         var userRole = User.GetUserRole();
 
         StorageUploadResult uploadResult;
+        byte[] fileBytes;
         try
         {
+            using var ms = new MemoryStream();
             await using var stream = file.OpenReadStream();
-            uploadResult = await _storage.UploadAsync(stream, file.FileName, file.ContentType, $"tenvora/{tenantId:D}/invoices", ct);
+            await stream.CopyToAsync(ms, ct);
+            fileBytes = ms.ToArray();
+            ms.Position = 0;
+            uploadResult = await _storage.UploadAsync(ms, file.FileName, file.ContentType, $"tenvora/{tenantId:D}/invoices", ct);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FormatException)
         {
             return BadRequest(ApiResult.Fail(ex.Message));
         }
 
+        var dataUrl = !string.IsNullOrWhiteSpace(uploadResult.MimeType) && fileBytes.Length > 0
+            ? $"data:{uploadResult.MimeType};base64,{Convert.ToBase64String(fileBytes)}"
+            : null;
+
         var request = new AnalyzeDocumentRequest(
             FileUrl: uploadResult.Url,
+            DataUrl: dataUrl,
             RawText: rawText,
             DocumentTypeHint: documentTypeHint
         );

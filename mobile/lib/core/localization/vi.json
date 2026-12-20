@@ -462,5 +462,14 @@
   "CSV report copied": "Đã sao chép báo cáo CSV",
   "Tenvora Store": "Cửa hàng Tenvora",
   "Offline — showing last saved data": "Đang ngoại tuyến — hiển thị dữ liệu gần nhất",
-  "Retry": "Thử lại"
+  "Retry": "Thử lại",
+  "Scan receipt": "Quét hóa đơn",
+  "Review receipt": "Kiểm tra hóa đơn",
+  "Take a photo or choose a receipt image. Tenvora will extract the details for you to review before saving.": "Chụp hoặc chọn ảnh hóa đơn. Tenvora sẽ đọc thông tin để bạn kiểm tra trước khi lưu.",
+  "Reading receipt…": "Đang đọc hóa đơn…",
+  "Possible duplicate receipt detected.": "Cảnh báo: Có thể trùng lặp với phiếu đã lưu.",
+  "Confirm & Record": "Lưu phiếu",
+  "Retake photo": "Chụp lại",
+  "Receipt recorded successfully.": "Đã lưu phiếu từ hóa đơn.",
+  "Total amount": "Tổng tiền"
 }

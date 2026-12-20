@@ -119,8 +119,9 @@ public sealed class AiActionService(
         AiActionInputOverrides? input = null)
     {
         using var activity = TenvoraTelemetry.ActivitySource.StartActivity("tenvora.ai.confirm");
+        var isTenantManager = userRole is "TenantAdmin" or "OperationsManager";
         var action = await db.AiActions.FirstOrDefaultAsync(
-            a => a.Id == actionId && a.TenantId == tenantId && a.UserId == userId, ct);
+            a => a.Id == actionId && a.TenantId == tenantId && (a.UserId == userId || isTenantManager), ct);
         if (action == null)
         {
             activity?.SetTag("ai.action.status", "failed");

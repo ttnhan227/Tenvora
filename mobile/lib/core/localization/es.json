@@ -462,5 +462,14 @@
   "CSV report copied": "Informe CSV copiado",
   "Tenvora Store": "Tienda Tenvora",
   "Offline — showing last saved data": "Sin conexión — mostrando últimos datos guardados",
-  "Retry": "Reintentar"
+  "Retry": "Reintentar",
+  "Scan receipt": "Escanear recibo",
+  "Review receipt": "Revisar recibo",
+  "Take a photo or choose a receipt image. Tenvora will extract the details for you to review before saving.": "Toma una foto o elige una imagen del recibo. Tenvora extraerá los datos para que los revises antes de guardar.",
+  "Reading receipt…": "Leyendo recibo…",
+  "Possible duplicate receipt detected.": "Se detectó un posible recibo duplicado.",
+  "Confirm & Record": "Confirmar y registrar",
+  "Retake photo": "Volver a tomar foto",
+  "Receipt recorded successfully.": "Recibo registrado correctamente.",
+  "Total amount": "Importe total"
 }

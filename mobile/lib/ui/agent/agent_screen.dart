@@ -22,12 +22,12 @@ class _AgentScreenState extends State<AgentScreen> {
   final Set<String> _pending = {};
   final Map<String, bool> _resolved = {};
   bool _consentDialogOpen = false;
-  String? _consentedUserId;
 
   Future<bool> _ensureAiConsent() async {
-    final userId = AppScope.of(context).user?.id;
+    final app = AppScope.of(context);
+    final userId = app.user?.id;
     if (userId == null) return false;
-    if (_consentedUserId == userId) return true;
+    if (app.hasAiConsent) return true;
     _consentDialogOpen = true;
     try {
       final accepted = await showDialog<bool>(
@@ -59,7 +59,7 @@ class _AgentScreenState extends State<AgentScreen> {
             ),
       );
       if (!mounted || AppScope.of(context).user?.id != userId) return false;
-      if (accepted == true) _consentedUserId = userId;
+      if (accepted == true) app.grantAiConsent();
       return accepted == true;
     } finally {
       _consentDialogOpen = false;

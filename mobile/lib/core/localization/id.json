@@ -462,5 +462,14 @@
   "CSV report copied": "Laporan CSV disalin",
   "Tenvora Store": "Toko Tenvora",
   "Offline — showing last saved data": "Luring — menampilkan data terakhir yang tersimpan",
-  "Retry": "Coba lagi"
+  "Retry": "Coba lagi",
+  "Scan receipt": "Pindai struk",
+  "Review receipt": "Periksa struk",
+  "Take a photo or choose a receipt image. Tenvora will extract the details for you to review before saving.": "Ambil foto atau pilih gambar struk. Tenvora akan membaca detailnya untuk Anda periksa sebelum disimpan.",
+  "Reading receipt…": "Membaca struk…",
+  "Possible duplicate receipt detected.": "Kemungkinan struk duplikat terdeteksi.",
+  "Confirm & Record": "Konfirmasi & Catat",
+  "Retake photo": "Foto ulang",
+  "Receipt recorded successfully.": "Struk berhasil dicatat.",
+  "Total amount": "Total jumlah"
 }

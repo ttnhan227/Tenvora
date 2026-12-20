@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/network/api_client.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/localization/languages.dart';
+import '../../state/app_controller.dart';
 
 class ReceiptPhoto extends StatefulWidget {
   const ReceiptPhoto({
@@ -72,8 +73,10 @@ class _ReceiptPhotoState extends State<ReceiptPhoto> {
 
     final resolved = ApiClient.resolveMediaUrl(raw);
     if (resolved.startsWith('http://') || resolved.startsWith('https://')) {
+      final token = AppScope.maybeOf(context)?.sessionStore.accessToken;
       return Image.network(
         resolved,
+        headers: ApiClient.mediaAuthHeaders(token, resolved),
         fit: BoxFit.contain,
         errorBuilder: (_, _, _) => fallback,
       );

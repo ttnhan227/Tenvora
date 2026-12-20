@@ -211,6 +211,15 @@ class ApiClient {
     return url;
   }
 
+  static Map<String, String>? mediaAuthHeaders(
+    String? accessToken,
+    String resolvedUrl,
+  ) {
+    if (accessToken == null || accessToken.isEmpty) return null;
+    if (!resolvedUrl.contains('/api/media/files/')) return null;
+    return {'Authorization': 'Bearer $accessToken'};
+  }
+
   static String resolveMediaUrl(String value) {
     final trimmed = value.trim();
     if (trimmed.startsWith('http://') ||
