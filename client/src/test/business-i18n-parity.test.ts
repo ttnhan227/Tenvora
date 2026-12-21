@@ -1,4 +1,10 @@
+import { createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { AuthProvider } from "@/contexts/AuthContext";
+import { LanguageProvider } from "@/contexts/LanguageContext";
+import Login from "@/pages/auth/Login";
 import {
   buildReportCsv,
   exportReportCsv,
@@ -6,11 +12,21 @@ import {
   type BusinessReportData,
 } from "@/lib/reportGenerator";
 
-const businessSources = import.meta.glob<string>(
+const workspaceSources = import.meta.glob<string>(
   [
     "../pages/business/**/*.{ts,tsx}",
+    "../pages/auth/**/*.{ts,tsx}",
+    "../pages/settings/**/*.{ts,tsx}",
+    "../pages/admin/**/*.{ts,tsx}",
+    "../pages/audit/**/*.{ts,tsx}",
     "../components/business/**/*.{ts,tsx}",
-    "../lib/reportGenerator.ts",
+    "../components/onboarding/**/*.{ts,tsx}",
+    "../components/assistant/**/*.{ts,tsx}",
+    "../components/design-system/**/*.{ts,tsx}",
+    "../components/ui/password-input.tsx",
+    "../components/AccountSecurityDialog.tsx",
+    "../components/DashboardLayout.tsx",
+    "../lib/**/*.{ts,tsx}",
   ],
   { query: "?raw", import: "default", eager: true },
 );
@@ -92,10 +108,10 @@ const baseReportData: BusinessReportData = {
   ],
 };
 
-describe("Business workspace 7-language i18n parity", () => {
-  it("contains zero inline `isVietnamese ?` ternaries across business pages, components, and reportGenerator", () => {
-    const entries = Object.entries(businessSources);
-    expect(entries.length).toBeGreaterThanOrEqual(30);
+describe("Workspace 7-language i18n parity", () => {
+  it("contains zero inline `isVietnamese ?` ternaries across all workspace, auth, assistant, design-system, and lib files", () => {
+    const entries = Object.entries(workspaceSources);
+    expect(entries.length).toBeGreaterThanOrEqual(70);
 
     const matches: string[] = [];
     // Negative lookahead skips TypeScript optional property declarations (`isVietnamese?: boolean`).
@@ -109,6 +125,39 @@ describe("Business workspace 7-language i18n parity", () => {
     }
 
     expect(matches).toEqual([]);
+  });
+
+  it("renders localized Spanish and German copy on Login without English fallback", () => {
+    const renderLogin = (defaultLanguage: "es" | "de") =>
+      render(
+        createElement(
+          MemoryRouter,
+          null,
+          createElement(
+            AuthProvider,
+            null,
+            createElement(LanguageProvider, {
+              defaultLanguage,
+              children: createElement(Login),
+            }),
+          ),
+        ),
+      );
+
+    const { unmount } = renderLogin("es");
+
+    expect(screen.getByRole("heading", { name: "Bienvenido de nuevo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Abrir mi cuaderno de negocio" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Welcome back" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open my business notebook" })).not.toBeInTheDocument();
+    unmount();
+
+    renderLogin("de");
+
+    expect(screen.getByRole("heading", { name: "Willkommen zurück" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mein Geschäftsbuch öffnen" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Welcome back" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open my business notebook" })).not.toBeInTheDocument();
   });
 
   it("renders localized Spanish HTML and CSV report headings without English fallback", async () => {

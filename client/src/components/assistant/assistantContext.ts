@@ -1,4 +1,5 @@
 import { AiUiContext } from "@/services/aiService";
+import { translate, type SupportedLanguage } from "@/locales";
 
 export interface ContextualPrompt {
   id: string;
@@ -23,11 +24,19 @@ export function contextFromPath(pathname: string, search = ""): AiUiContext {
   };
 }
 
+function resolveContextLanguage(languageOrIsVietnamese: SupportedLanguage | boolean): SupportedLanguage {
+  if (typeof languageOrIsVietnamese === "string") return languageOrIsVietnamese;
+  if (languageOrIsVietnamese) return "vi";
+  return "en";
+}
+
 export function getContextualPrompts(
   uiContext: AiUiContext,
-  isVietnamese: boolean,
-  t: (key: string, paramsOrFallback?: any, fallback?: string) => string
+  languageOrIsVietnamese: SupportedLanguage | boolean,
+  t: (key: string, paramsOrFallback?: Record<string, string | number> | string, fallback?: string) => string
 ): ContextualPrompt[] {
+  const lang = resolveContextLanguage(languageOrIsVietnamese);
+  const tr = (key: string) => t(key, undefined, translate(lang, key));
   const route = uiContext.route ?? "";
   const entity = uiContext.entity;
 
@@ -35,18 +44,18 @@ export function getContextualPrompts(
     return [
       {
         id: "cust-remind-debt",
-        label: t("copilot.prompt.remind_debt", undefined, isVietnamese ? "Nhắc nợ khách này" : "Remind debt"),
-        prompt: isVietnamese ? "Nhắc nợ khách hàng này" : "Remind customer about their debt",
+        label: tr("copilot.prompt.remind_debt"),
+        prompt: tr("copilot.prompt.remind_debt.text"),
       },
       {
         id: "cust-new-sale",
-        label: t("copilot.prompt.new_sale_cust", undefined, isVietnamese ? "Lên đơn cho khách này" : "Sale for customer"),
-        prompt: isVietnamese ? "Lên đơn bán hàng cho khách này" : "Create a new sale for this customer",
+        label: tr("copilot.prompt.new_sale_cust"),
+        prompt: tr("copilot.prompt.new_sale_cust.text"),
       },
       {
         id: "cust-summary",
-        label: t("copilot.prompt.cust_summary", undefined, isVietnamese ? "Giao dịch gần đây" : "Recent history"),
-        prompt: isVietnamese ? "Tóm tắt giao dịch gần đây của khách này" : "Summarize recent activity for this customer",
+        label: tr("copilot.prompt.cust_summary"),
+        prompt: tr("copilot.prompt.cust_summary.text"),
       },
     ];
   }
@@ -55,18 +64,18 @@ export function getContextualPrompts(
     return [
       {
         id: "custs-overdue",
-        label: t("copilot.prompt.who_owes_30", undefined, isVietnamese ? "Ai nợ quá 30 ngày?" : "Who owes > 30 days?"),
-        prompt: isVietnamese ? "Ai đang nợ quá 30 ngày?" : "Who owes me over 30 days?",
+        label: tr("copilot.prompt.who_owes_30"),
+        prompt: tr("copilot.prompt.who_owes_30.text"),
       },
       {
         id: "custs-top-debt",
-        label: t("copilot.prompt.top_debt", undefined, isVietnamese ? "Top nợ nhiều nhất" : "Top debt"),
-        prompt: isVietnamese ? "Top khách hàng nợ nhiều nhất" : "Who has the highest outstanding debt?",
+        label: tr("copilot.prompt.top_debt"),
+        prompt: tr("copilot.prompt.top_debt.text"),
       },
       {
         id: "custs-total-debt",
-        label: t("copilot.prompt.total_debt", undefined, isVietnamese ? "Tổng công nợ khách" : "Total debt"),
-        prompt: isVietnamese ? "Tổng nợ khách hàng chưa thu là bao nhiêu?" : "What is the total customer debt?",
+        label: tr("copilot.prompt.total_debt"),
+        prompt: tr("copilot.prompt.total_debt.text"),
       },
     ];
   }
@@ -75,13 +84,13 @@ export function getContextualPrompts(
     return [
       {
         id: "prod-restock",
-        label: t("copilot.prompt.restock_this", undefined, isVietnamese ? "Nhập thêm hàng" : "Restock item"),
-        prompt: isVietnamese ? "Nhập thêm hàng cho sản phẩm này" : "Restock this product",
+        label: tr("copilot.prompt.restock_this"),
+        prompt: tr("copilot.prompt.restock_this.text"),
       },
       {
         id: "prod-history",
-        label: t("copilot.prompt.prod_history", undefined, isVietnamese ? "Lịch sử bán" : "Sales history"),
-        prompt: isVietnamese ? "Lịch sử bán của sản phẩm này thế nào?" : "How is this product selling?",
+        label: tr("copilot.prompt.prod_history"),
+        prompt: tr("copilot.prompt.prod_history.text"),
       },
     ];
   }
@@ -90,18 +99,18 @@ export function getContextualPrompts(
     return [
       {
         id: "prods-low-stock",
-        label: t("copilot.prompt.restock_low", undefined, isVietnamese ? "Mặt hàng sắp hết kho" : "Restock low items"),
-        prompt: isVietnamese ? "Mặt hàng nào sắp hết kho?" : "Which products are low on stock?",
+        label: tr("copilot.prompt.restock_low"),
+        prompt: tr("copilot.prompt.restock_low.text"),
       },
       {
         id: "prods-out-stock",
-        label: t("copilot.prompt.out_stock", undefined, isVietnamese ? "Sản phẩm hết hàng" : "Out of stock"),
-        prompt: isVietnamese ? "Sản phẩm nào đã hết hàng?" : "Show me out of stock items",
+        label: tr("copilot.prompt.out_stock"),
+        prompt: tr("copilot.prompt.out_stock.text"),
       },
       {
         id: "prods-fast-movers",
-        label: t("copilot.prompt.fast_movers", undefined, isVietnamese ? "Bán chạy nhất" : "Fast movers"),
-        prompt: isVietnamese ? "Sản phẩm nào bán chạy nhất tháng này?" : "Which products are selling fastest?",
+        label: tr("copilot.prompt.fast_movers"),
+        prompt: tr("copilot.prompt.fast_movers.text"),
       },
     ];
   }
@@ -110,18 +119,18 @@ export function getContextualPrompts(
     return [
       {
         id: "supp-overdue-bills",
-        label: t("copilot.prompt.overdue_bills", undefined, isVietnamese ? "Hóa đơn nhập quá hạn" : "Overdue bills"),
-        prompt: isVietnamese ? "Hóa đơn nhập hàng nào đã quá hạn?" : "Which supplier bills are overdue?",
+        label: tr("copilot.prompt.overdue_bills"),
+        prompt: tr("copilot.prompt.overdue_bills.text"),
       },
       {
         id: "supp-pay-oldest",
-        label: t("copilot.prompt.pay_oldest_supp", undefined, isVietnamese ? "Trả bill cũ nhất" : "Pay oldest bill"),
-        prompt: isVietnamese ? "Thanh toán công nợ nhà cung cấp cũ nhất" : "Pay the oldest unpaid supplier bill",
+        label: tr("copilot.prompt.pay_oldest_supp"),
+        prompt: tr("copilot.prompt.pay_oldest_supp.text"),
       },
       {
         id: "supp-total-debt",
-        label: t("copilot.prompt.supp_debt", undefined, isVietnamese ? "Nợ nhà cung cấp" : "Supplier payables"),
-        prompt: isVietnamese ? "Tổng công nợ tôi đang nợ nhà cung cấp là bao nhiêu?" : "How much do I owe suppliers?",
+        label: tr("copilot.prompt.supp_debt"),
+        prompt: tr("copilot.prompt.supp_debt.text"),
       },
     ];
   }
@@ -130,13 +139,13 @@ export function getContextualPrompts(
     return [
       {
         id: "exp-top",
-        label: t("copilot.prompt.exp_summary", undefined, isVietnamese ? "Chi phí nhiều nhất" : "Top expenses"),
-        prompt: isVietnamese ? "Hạng mục chi phí nhiều nhất tháng này?" : "What are the highest expenses this month?",
+        label: tr("copilot.prompt.exp_summary"),
+        prompt: tr("copilot.prompt.exp_summary.text"),
       },
       {
         id: "exp-quick",
-        label: t("copilot.prompt.exp_quick", undefined, isVietnamese ? "Chi điện 350k" : "Electric bill"),
-        prompt: isVietnamese ? "Chi 350k tiền điện hôm nay" : "Record 50 USD electricity expense today",
+        label: tr("copilot.prompt.exp_quick"),
+        prompt: tr("copilot.prompt.exp_quick.text"),
       },
     ];
   }
@@ -145,13 +154,13 @@ export function getContextualPrompts(
     return [
       {
         id: "sales-today",
-        label: t("copilot.prompt.sales_today", undefined, isVietnamese ? "Doanh thu hôm nay" : "Today sales"),
-        prompt: isVietnamese ? "Hôm nay bán được bao nhiêu?" : "How much did we sell today?",
+        label: tr("copilot.prompt.sales_today"),
+        prompt: tr("copilot.prompt.sales_today.text"),
       },
       {
         id: "sales-unpaid",
-        label: t("copilot.prompt.sales_unpaid", undefined, isVietnamese ? "Đơn chưa thu đủ" : "Unpaid sales"),
-        prompt: isVietnamese ? "Có đơn hàng nào chưa thanh toán đủ không?" : "Are there any partially paid sales?",
+        label: tr("copilot.prompt.sales_unpaid"),
+        prompt: tr("copilot.prompt.sales_unpaid.text"),
       },
     ];
   }
@@ -160,23 +169,23 @@ export function getContextualPrompts(
   return [
     {
       id: "def-sales-today",
-      label: t("copilot.prompt.sales_today", undefined, isVietnamese ? "Doanh thu hôm nay" : "Today sales"),
-      prompt: isVietnamese ? "Hôm nay bán được bao nhiêu?" : "How much did we sell today?",
+      label: tr("copilot.prompt.sales_today"),
+      prompt: tr("copilot.prompt.sales_today.text"),
     },
     {
       id: "def-restock-low",
-      label: t("copilot.prompt.restock_low", undefined, isVietnamese ? "Mặt hàng sắp hết" : "Restock low items"),
-      prompt: isVietnamese ? "Mặt hàng nào sắp hết kho?" : "Which products are low on stock?",
+      label: tr("copilot.prompt.restock_low"),
+      prompt: tr("copilot.prompt.restock_low.text"),
     },
     {
       id: "def-who-owes",
-      label: t("copilot.prompt.who_owes_30", undefined, isVietnamese ? "Ai nợ quá 30 ngày?" : "Who owes > 30 days?"),
-      prompt: isVietnamese ? "Ai đang nợ quá 30 ngày?" : "Who owes me over 30 days?",
+      label: tr("copilot.prompt.who_owes_30"),
+      prompt: tr("copilot.prompt.who_owes_30.text"),
     },
     {
       id: "def-overdue-bills",
-      label: t("copilot.prompt.overdue_bills", undefined, isVietnamese ? "Hóa đơn nhập quá hạn" : "Overdue bills"),
-      prompt: isVietnamese ? "Hóa đơn nhập hàng nào đã quá hạn?" : "Which supplier bills are overdue?",
+      label: tr("copilot.prompt.overdue_bills"),
+      prompt: tr("copilot.prompt.overdue_bills.text"),
     },
   ];
 }

@@ -41,9 +41,11 @@ import {
 import { adminUserService, AdminUser } from "@/services/adminUserService";
 import { PageHeader } from "@/components/business/BusinessUI";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { resolveLocaleTag } from "@/lib/formatting";
 
 export default function UserManagement() {
-  const { isVietnamese } = useLanguage();
+  const { language, t } = useLanguage();
+  const localeTag = resolveLocaleTag(language);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -59,7 +61,7 @@ export default function UserManagement() {
     if (res.success && res.data) {
       setUsers(res.data);
     }
-    if (!res.success) setErrorMessage(res.errors?.join(" ") || (isVietnamese ? "Không thể tải danh sách nhân viên." : "Unable to load team members."));
+    if (!res.success) setErrorMessage(res.errors?.join(" ") || t("team.loadError"));
     setLoading(false);
   });
 
@@ -80,7 +82,7 @@ export default function UserManagement() {
       setPassword("");
       loadUsers();
     } else {
-      setErrorMessage(res.errors?.[0] || (isVietnamese ? "Không thể thêm nhân viên." : "Failed to add team member."));
+      setErrorMessage(res.errors?.[0] || t("team.addError"));
     }
   }
 
@@ -88,13 +90,13 @@ export default function UserManagement() {
     const res = await adminUserService.toggleUserActive(user.id);
     if (res.success) {
       loadUsers();
-    } else setErrorMessage(res.errors?.join(" ") || (isVietnamese ? "Không thể đổi trạng thái nhân viên." : "Unable to change member status."));
+    } else setErrorMessage(res.errors?.join(" ") || t("team.toggleError"));
   }
 
   const columns: Column<AdminUser>[] = [
     {
       key: "email",
-      header: isVietnamese ? "Nhân viên" : "Team member",
+      header: t("team.colMember"),
       sortable: true,
       render: (u) => (
         <div className="font-semibold text-foreground flex items-center gap-2">
@@ -107,7 +109,7 @@ export default function UserManagement() {
     },
     {
       key: "role",
-      header: isVietnamese ? "Vai trò" : "Workspace role",
+      header: t("team.colRole"),
       align: "center",
       sortable: true,
       render: (u) => (
@@ -118,7 +120,7 @@ export default function UserManagement() {
     },
     {
       key: "isActive",
-      header: isVietnamese ? "Trạng thái" : "Status",
+      header: t("common.status"),
       align: "center",
       sortable: true,
       render: (u) => (
@@ -127,18 +129,18 @@ export default function UserManagement() {
     },
     {
       key: "createdAt",
-      header: isVietnamese ? "Ngày tham gia" : "Joined date",
+      header: t("team.colJoined"),
       align: "right",
       sortable: true,
       render: (u) => (
         <span className="font-mono text-[11px] text-muted-foreground">
-          {new Date(u.createdAt).toLocaleDateString()}
+          {new Date(u.createdAt).toLocaleDateString(localeTag)}
         </span>
       ),
     },
     {
       key: "actions",
-      header: isVietnamese ? "Thao tác" : "Actions",
+      header: t("common.actions"),
       align: "right",
       render: (u) => (
         <Button
@@ -147,7 +149,7 @@ export default function UserManagement() {
           onClick={() => handleToggleStatus(u)}
           className="h-7 px-2.5 text-xs font-medium border-border bg-card hover:bg-muted"
         >
-          {u.isActive ? (isVietnamese ? "Vô hiệu hoá" : "Deactivate") : (isVietnamese ? "Kích hoạt" : "Activate")}
+          {u.isActive ? t("team.deactivate") : t("team.activate")}
         </Button>
       ),
     },
@@ -157,9 +159,9 @@ export default function UserManagement() {
     <DashboardLayout>
       <div className="space-y-6">
         <PageHeader
-          eyebrow={isVietnamese ? "Thiết lập kinh doanh" : "Business setup"}
-          title={isVietnamese ? "Nhân viên của bạn" : "Your team"}
-          description={isVietnamese ? "Chọn người có thể cập nhật sổ và quyền họ được sử dụng." : "Choose who can help keep the record book up to date and what they are allowed to do."}
+          eyebrow={t("team.eyebrow")}
+          title={t("team.title")}
+          description={t("team.description")}
           actions={<>
             <Button
               variant="outline"
@@ -167,14 +169,14 @@ export default function UserManagement() {
               disabled={loading}
             >
               <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
-              {isVietnamese ? "Làm mới" : "Refresh"}
+              {t("common.refresh")}
             </Button>
 
             <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
               <DialogTrigger asChild>
                 <Button>
                   <UserPlus className="h-4 w-4 mr-2" />
-                  {isVietnamese ? "Thêm nhân viên" : "Add team member"}
+                  {t("team.addBtn")}
                 </Button>
               </DialogTrigger>
               <DialogContent className="sm:max-w-[420px] bg-card border border-border text-xs rounded-xl p-6">
@@ -182,10 +184,10 @@ export default function UserManagement() {
                   <DialogHeader className="space-y-1.5">
                     <DialogTitle className="text-base font-bold flex items-center gap-2">
                       <Shield className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-                      {isVietnamese ? "Thêm nhân viên" : "Add team member"}
+                      {t("team.addBtn")}
                     </DialogTitle>
                     <DialogDescription className="text-xs text-muted-foreground">
-                      {isVietnamese ? "Tạo tài khoản và gán vai trò. Hệ thống không gửi email mời." : "Create a member and assign a role. Share credentials directly; no invitation email is sent."}
+                      {t("team.addDesc")}
                     </DialogDescription>
                   </DialogHeader>
 
@@ -196,7 +198,7 @@ export default function UserManagement() {
                   )}
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="team-email" className="text-xs font-medium text-foreground">{isVietnamese ? "Email công việc" : "Work email"}</Label>
+                    <Label htmlFor="team-email" className="text-xs font-medium text-foreground">{t("team.workEmail")}</Label>
                     <Input
                       id="team-email"
                       type="email"
@@ -209,7 +211,7 @@ export default function UserManagement() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="team-password" className="text-xs font-medium text-foreground">{isVietnamese ? "Mật khẩu" : "Password"}</Label>
+                    <Label htmlFor="team-password" className="text-xs font-medium text-foreground">{t("security.password")}</Label>
                     <Input
                       id="team-password"
                       type="password"
@@ -220,19 +222,19 @@ export default function UserManagement() {
                       required
                       className="h-9 text-xs font-mono"
                     />
-                    <p className="text-[11px] text-muted-foreground">{isVietnamese ? "Dùng ít nhất 12 ký tự." : "Use at least 12 characters."}</p>
+                    <p className="text-[11px] text-muted-foreground">{t("team.passwordHint")}</p>
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="team-role" className="text-xs font-medium text-foreground">{isVietnamese ? "Vai trò & quyền" : "Role & permissions"}</Label>
+                    <Label htmlFor="team-role" className="text-xs font-medium text-foreground">{t("team.roleLabel")}</Label>
                     <Select value={role} onValueChange={setRole}>
                       <SelectTrigger id="team-role" className="h-9 text-xs">
-                        <SelectValue placeholder={isVietnamese ? "Chọn vai trò" : "Select role"} />
+                        <SelectValue placeholder={t("team.selectRole")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="TenantAdmin">{isVietnamese ? "Quản trị viên (toàn quyền)" : "Administrator (Full Access)"}</SelectItem>
-                        <SelectItem value="OperationsManager">{isVietnamese ? "Quản lý vận hành (sổ kinh doanh)" : "Operations Manager (Business records)"}</SelectItem>
-                        <SelectItem value="ReadOnly">{isVietnamese ? "Chỉ xem" : "Read only (View records)"}</SelectItem>
+                        <SelectItem value="TenantAdmin">{t("team.roleAdmin")}</SelectItem>
+                        <SelectItem value="OperationsManager">{t("team.roleManager")}</SelectItem>
+                        <SelectItem value="ReadOnly">{t("team.roleReadOnly")}</SelectItem>
 
                       </SelectContent>
                     </Select>
@@ -240,7 +242,7 @@ export default function UserManagement() {
 
                   <DialogFooter className="pt-3">
                     <Button type="submit" disabled={creating} className="w-full h-9 text-xs font-semibold rounded-md shadow-sm">
-                      {creating ? (isVietnamese ? "Đang thêm..." : "Adding...") : (isVietnamese ? "Thêm nhân viên" : "Add member")}
+                      {creating ? t("team.adding") : t("team.addSubmit")}
                     </Button>
                   </DialogFooter>
                 </form>
@@ -257,8 +259,8 @@ export default function UserManagement() {
           keyExtractor={(u) => u.id}
           loading={loading}
           pageSize={15}
-          emptyTitle={isVietnamese ? "Chưa có nhân viên" : "No team members found"}
-          emptyDescription={isVietnamese ? "Thêm nhân viên đầu tiên để cùng cập nhật sổ." : "Add your first team member to collaborate in this workspace."}
+          emptyTitle={t("team.emptyTitle")}
+          emptyDescription={t("team.emptyDesc")}
         />
       </div>
     </DashboardLayout>

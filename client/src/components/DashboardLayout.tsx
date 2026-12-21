@@ -21,7 +21,7 @@ import { ActionableNotifications } from "@/components/business/ActionableNotific
 
 export function DashboardLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
-  const { t, isVietnamese } = useLanguage();
+  const { t } = useLanguage();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [securityOpen, setSecurityOpen] = useState(false);
@@ -174,7 +174,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-100 focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-primary-foreground focus:shadow-lg"
       >
-        {isVietnamese ? "Chuyển tới nội dung chính" : "Skip to main content"}
+        {t("layout.skipToMain")}
       </a>
       {open && <button type="button" aria-label="Close navigation" className="fixed inset-0 z-40 bg-[hsl(var(--brand-ink)/.45)] backdrop-blur-[2px] md:hidden" onClick={() => setOpen(false)} />}
 
@@ -207,7 +207,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
             <span className="h-2 w-2 rounded-full bg-[hsl(var(--success))]" />
             <span className="truncate">
               {user?.businessType
-                ? `${isVietnamese ? t(`profile.${user.businessType}`, getProfileOrDefault(user.businessType).shortLabel) : getProfileOrDefault(user.businessType).shortLabel} · ${t("header.notebook", "Sổ tay")}`
+                ? `${t(`profile.${user.businessType}`, getProfileOrDefault(user.businessType).shortLabel)} · ${t("header.notebook", "Sổ tay")}`
                 : t("header.notebook", "Sổ tay kinh doanh")}
             </span>
           </p>

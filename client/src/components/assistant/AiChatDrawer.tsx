@@ -62,7 +62,7 @@ export function AiChatDrawer({
   canMutate = true,
   draftPrompt,
 }: AiChatDrawerProps) {
-  const { language, isVietnamese, t } = useLanguage();
+  const { language, t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -366,7 +366,7 @@ export function AiChatDrawer({
   };
 
   const uiContext = contextFromPath(location.pathname, location.search);
-  const contextualPrompts = getContextualPrompts(uiContext, isVietnamese, t);
+  const contextualPrompts = getContextualPrompts(uiContext, language, t);
 
   const getContextBannerText = () => {
     const route = location.pathname;
@@ -564,7 +564,7 @@ export function AiChatDrawer({
                   <InteractiveProposalCard
                     proposal={m.proposal}
                     busy={isBusy}
-                    isVietnamese={isVietnamese}
+                    language={language}
                     currency={currency}
                     onDecision={(confirmed, actionInput) =>
                       handleDecision(m.id, m.proposal!, confirmed, actionInput)

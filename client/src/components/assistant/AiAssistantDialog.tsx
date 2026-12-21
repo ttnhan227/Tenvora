@@ -27,13 +27,11 @@ interface AiAssistantDialogProps {
 }
 
 export function AiAssistantDialog({ open, onOpenChange, canMutate = true }: AiAssistantDialogProps) {
-  const { isVietnamese } = useLanguage();
+  const { t } = useLanguage();
   const location = useLocation();
   const queryClient = useQueryClient();
   const endRef = useRef<HTMLDivElement>(null);
-  const greeting = isVietnamese
-    ? "Bạn có thể hỏi về doanh thu, công nợ và chi phí—hoặc bảo Tenvora chuẩn bị một giao dịch. Thao tác tài chính luôn được xem trước để bạn xác nhận."
-    : "Ask about revenue, balances, and expenses—or tell Tenvora to prepare a transaction. Financial actions are always previewed for your confirmation.";
+  const greeting = t("aiDialog.greeting");
   const [messages, setMessages] = useState<ChatMessage[]>([{ id: "welcome", sender: "tenvora", text: greeting }]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -72,22 +70,20 @@ export function AiAssistantDialog({ open, onOpenChange, canMutate = true }: AiAs
     if (looksLikeAction(text) && !canMutate) {
       setMessages((current) => [...current, {
         id: crypto.randomUUID(), sender: "tenvora",
-        text: isVietnamese
-          ? "Vai trò của bạn chỉ có quyền xem dữ liệu. Hãy nhờ quản trị viên hoặc quản lý vận hành thực hiện thay đổi này."
-          : "Your role has read-only access. Ask an administrator or operations manager to make this change.",
+        text: t("aiDialog.readOnlyMsg"),
       }]);
     } else if (looksLikeAction(text)) {
       const response = await aiAssistantService.proposeAction(text, uiContext);
       if (cancelled(response)) return;
       setMessages((current) => [...current, response.success && response.data
         ? { id: crypto.randomUUID(), sender: "tenvora", text: response.data.summary, proposal: response.data }
-        : { id: crypto.randomUUID(), sender: "tenvora", text: response.message || fallbackError(isVietnamese) }]);
+        : { id: crypto.randomUUID(), sender: "tenvora", text: response.message || t("aiDialog.fallbackError") }]);
     } else {
       const response = await aiAssistantService.chat(text, uiContext);
       if (cancelled(response)) return;
       setMessages((current) => [...current, {
         id: crypto.randomUUID(), sender: "tenvora",
-        text: response.success && response.data ? response.data.reply : response.message || fallbackError(isVietnamese),
+        text: response.success && response.data ? response.data.reply : response.message || t("aiDialog.fallbackError"),
       }]);
     }
     setBusy(false);
@@ -116,22 +112,20 @@ export function AiAssistantDialog({ open, onOpenChange, canMutate = true }: AiAs
     if (!response.success || !response.data) {
       setMessages((current) => [...current, {
         id: crypto.randomUUID(), sender: "tenvora",
-        text: response.message || fallbackError(isVietnamese),
+        text: response.message || t("aiDialog.fallbackError"),
       }]);
     }
     if (response.success && confirmed) await queryClient.invalidateQueries();
     setBusy(false);
     } catch {
-      setMessages((current) => [...current, { id: crypto.randomUUID(), sender: "tenvora", text: fallbackError(isVietnamese) }]);
+      setMessages((current) => [...current, { id: crypto.randomUUID(), sender: "tenvora", text: t("aiDialog.fallbackError") }]);
     } finally {
       decisionInFlight.current = false;
       setBusy(false);
     }
   };
 
-  const quickQuestions = isVietnamese
-    ? ["Hôm nay bán được bao nhiêu?", "Ai đang nợ tiền?", "Hôm nay đã chi bao nhiêu?"]
-    : ["How much did we sell today?", "Who owes us money?", "What did we spend today?"];
+  const quickQuestions = [t("aiDialog.q1"), t("aiDialog.q2"), t("aiDialog.q3")];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -139,7 +133,7 @@ export function AiAssistantDialog({ open, onOpenChange, canMutate = true }: AiAs
         <DialogHeader className="border-b px-5 py-4 text-left">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Sparkles className="h-5 w-5" /></span>
-            <div><DialogTitle>{isVietnamese ? "Tenvora" : "Tenvora"}</DialogTitle><DialogDescription>{isVietnamese ? "Hỏi hoặc thực hiện công việc ngay trong không gian hiện tại" : "Ask or act in the current workspace context"}</DialogDescription></div>
+            <div><DialogTitle>Tenvora</DialogTitle><DialogDescription>{t("aiDialog.subtitle")}</DialogDescription></div>
           </div>
         </DialogHeader>
 
@@ -158,20 +152,20 @@ export function AiAssistantDialog({ open, onOpenChange, canMutate = true }: AiAs
                     const original = messages.slice(0, messageIndex).reverse().find((item) => item.sender === "user")?.text ?? "";
                     void send(`${original} — ${label}`);
                   }}
-                  isVietnamese={isVietnamese}
+                  t={t}
                 />}
               </div>
             </div>
           ))}
-          {busy && <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{isVietnamese ? "Tenvora đang kiểm tra dữ liệu…" : "Tenvora is checking workspace data…"}</div>}
+          {busy && <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{t("aiDialog.checking")}</div>}
           <div ref={endRef} />
         </div>
 
         <div className="border-t p-4">
           {messages.length === 1 && <div className="mb-2 flex flex-wrap gap-1.5">{quickQuestions.map((question) => <button key={question} type="button" onClick={() => void send(question)} className="rounded-full bg-secondary px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground">{question}</button>)}</div>}
           <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void send(); }}>
-            <Input value={input} onChange={(event) => setInput(event.target.value)} placeholder={isVietnamese ? "Hỏi hoặc yêu cầu Tenvora…" : "Ask or tell Tenvora what to do…"} disabled={busy} />
-            <Button type="submit" size="icon" disabled={!input.trim() || busy} aria-label={isVietnamese ? "Gửi" : "Send"}><Send className="h-4 w-4" /></Button>
+            <Input value={input} onChange={(event) => setInput(event.target.value)} placeholder={t("aiDialog.placeholder")} disabled={busy} />
+            <Button type="submit" size="icon" disabled={!input.trim() || busy} aria-label={t("ai.send")}><Send className="h-4 w-4" /></Button>
           </form>
         </div>
       </DialogContent>
@@ -179,20 +173,20 @@ export function AiAssistantDialog({ open, onOpenChange, canMutate = true }: AiAs
   );
 }
 
-function ProposalCard({ proposal, busy, onDecision, onCandidate, isVietnamese }: { proposal: AiActionProposalResponse; busy: boolean; onDecision: (confirmed: boolean) => void; onCandidate: (label: string) => void; isVietnamese: boolean }) {
+function ProposalCard({ proposal, busy, onDecision, onCandidate, t }: { proposal: AiActionProposalResponse; busy: boolean; onDecision: (confirmed: boolean) => void; onCandidate: (label: string) => void; t: (key: string) => string }) {
   const isTerminal = ["Executed", "Cancelled", "Expired", "Failed"].includes(proposal.status);
   return (
     <div className="mt-3 border-t pt-3">
       {isTerminal && <p className="text-xs font-semibold text-muted-foreground">
         {proposal.status === "Executed"
-          ? (isVietnamese ? "Thao tác đã hoàn tất." : "Action completed.")
-          : (isVietnamese ? "Đề xuất này không còn đang chờ xử lý." : "This proposal is no longer pending.")}
+          ? t("aiDialog.actionCompleted")
+          : t("aiDialog.notPending")}
       </p>}
       {Object.keys(proposal.details).length > 0 && <dl className="grid gap-2 sm:grid-cols-2">{Object.entries(proposal.details).filter(([, value]) => value).map(([label, value]) => <div key={label}><dt className="text-[11px] opacity-65">{label}</dt><dd className="font-semibold">{value}</dd></div>)}</dl>}
       {proposal.candidates && proposal.candidates.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{proposal.candidates.map((candidate) => <button key={candidate.id} type="button" disabled={busy} onClick={() => onCandidate(candidate.label)} className="rounded-full border bg-background px-2.5 py-1 text-xs hover:bg-secondary disabled:opacity-50">{candidate.label}</button>)}</div>}
       <div className="mt-3 flex justify-end gap-2">
-        {!isTerminal && proposal.actionId && <Button size="sm" variant="outline" disabled={busy} onClick={() => onDecision(false)}><X className="h-3.5 w-3.5" />{isVietnamese ? "Hủy" : "Cancel"}</Button>}
-        {!isTerminal && proposal.requiresConfirmation && proposal.actionId && <Button size="sm" disabled={busy} onClick={() => onDecision(true)} className="bg-emerald-600 text-white hover:bg-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />{isVietnamese ? "Xác nhận" : "Confirm"}</Button>}
+        {!isTerminal && proposal.actionId && <Button size="sm" variant="outline" disabled={busy} onClick={() => onDecision(false)}><X className="h-3.5 w-3.5" />{t("common.cancel")}</Button>}
+        {!isTerminal && proposal.requiresConfirmation && proposal.actionId && <Button size="sm" disabled={busy} onClick={() => onDecision(true)} className="bg-emerald-600 text-white hover:bg-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />{t("aiDialog.confirm")}</Button>}
       </div>
     </div>
   );
@@ -200,8 +194,4 @@ function ProposalCard({ proposal, busy, onDecision, onCandidate, isVietnamese }:
 
 function looksLikeAction(text: string) {
   return /(vừa trả|trả nợ|thanh toán|paid|repaid|pay|ghi|record|thêm|tạo|create|add|bán cho|sold|chi\s|spent|expense|mua từ|nhập hàng|purchase|đổi|sửa|cập nhật|change|update|edit|xóa|xoá|lưu trữ|archive|remove|delete|hủy|huỷ|cancel|void|currency|tiền tệ)/i.test(text);
-}
-
-function fallbackError(isVietnamese: boolean) {
-  return isVietnamese ? "Tenvora chưa thể hoàn tất yêu cầu này. Vui lòng thử lại." : "Tenvora couldn't complete that request. Please try again.";
 }

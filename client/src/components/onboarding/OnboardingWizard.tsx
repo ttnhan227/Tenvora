@@ -40,7 +40,7 @@ interface OnboardingWizardProps {
 
 export function OnboardingWizard({ open, onOpenChange, onCompleted }: OnboardingWizardProps) {
   const { user, completeOnboarding } = useAuth();
-  const { isVietnamese, t } = useLanguage();
+  const { language, t } = useLanguage();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedType, setSelectedType] = useState<BusinessType>(
     (user?.businessType as BusinessType) || "retail"
@@ -49,7 +49,7 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
   const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber || "");
   const hasPrefilledCompany = Boolean(user?.companyName?.trim() && user.companyName.trim() !== "Tenvora");
   const [companyName, setCompanyName] = useState(user?.companyName || "");
-  const [currency, setCurrency] = useState(user?.preferredCurrency || (isVietnamese ? "VND" : "USD"));
+  const [currency, setCurrency] = useState(user?.preferredCurrency || (language === "vi" ? "VND" : "USD"));
   const [customCurrency, setCustomCurrency] = useState("");
   const [isCustomCurrency, setIsCustomCurrency] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -64,11 +64,11 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
       setStep(2);
     } else if (step === 2) {
       if (!companyName.trim()) {
-        setError(isVietnamese ? "Vui lòng nhập tên doanh nghiệp hoặc cửa hàng." : "Please enter your business or shop name.");
+        setError(t("onboarding.errBusinessName"));
         return;
       }
       if (isCustomCurrency && (!customCurrency.trim() || customCurrency.trim().length !== 3)) {
-        setError(isVietnamese ? "Vui lòng nhập mã tiền tệ gồm 3 chữ cái (ví dụ: AUD)." : "Please enter a valid 3-letter currency code (e.g. AUD).");
+        setError(t("onboarding.errCurrencyCode"));
         return;
       }
       setStep(3);
@@ -111,10 +111,10 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
         onOpenChange(false);
         onCompleted?.();
       } else {
-        setError(result.message || (isVietnamese ? "Không thể lưu thiết lập." : "Failed to save workspace setup."));
+        setError(result.message || t("onboarding.errSaveSetup"));
       }
     } catch {
-      setError(isVietnamese ? "Đã xảy ra lỗi. Vui lòng thử lại." : "An unexpected error occurred. Please try again.");
+      setError(t("onboarding.errUnexpected"));
     } finally {
       setIsSubmitting(false);
     }
@@ -130,14 +130,14 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
       const result = trimmedFull || trimmedPhone
         ? await completeOnboarding(
           companyName.trim() || user?.companyName || "My Business",
-          currency || (isVietnamese ? "VND" : "USD"),
+          currency || (language === "vi" ? "VND" : "USD"),
           selectedType || "retail",
           trimmedFull || undefined,
           trimmedPhone || undefined
         )
         : await completeOnboarding(
           companyName.trim() || user?.companyName || "My Business",
-          currency || (isVietnamese ? "VND" : "USD"),
+          currency || (language === "vi" ? "VND" : "USD"),
           selectedType || "retail"
         );
 
@@ -145,10 +145,10 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
         onOpenChange(false);
         onCompleted?.();
       } else {
-        setError(result.message || (isVietnamese ? "Không thể hoàn tất thiết lập." : "Failed to complete workspace setup."));
+        setError(result.message || t("onboarding.errCompleteSetup"));
       }
     } catch {
-      setError(isVietnamese ? "Đã xảy ra lỗi. Vui lòng thử lại." : "An unexpected error occurred. Please try again.");
+      setError(t("onboarding.errUnexpected"));
     } finally {
       setIsSubmitting(false);
     }
@@ -165,20 +165,17 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
         <DialogHeader className="space-y-2 text-left">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
             <Sparkles className="h-4 w-4" />
-            <span>{isVietnamese ? "Chào mừng đến Tenvora" : "Welcome to Tenvora"} · {isVietnamese ? "Bước" : "Step"} {step}/3</span>
+            <span>{t("onboarding.welcomeStep", { step })}</span>
           </div>
           <DialogTitle className="text-2xl font-bold tracking-tight sm:text-3xl">
-            {step === 1 && (isVietnamese ? "Bạn dùng Tenvora cho công việc gì?" : "What do you use Tenvora for?")}
-            {step === 2 && (isVietnamese ? "Thiết lập thông tin cơ bản" : "Let’s set up your business basics")}
-            {step === 3 && (isVietnamese ? "Cửa hàng của bạn đã sẵn sàng" : "Your shop is ready!")}
+            {step === 1 && t("onboarding.step1Title")}
+            {step === 2 && t("onboarding.step2Title")}
+            {step === 3 && t("onboarding.step3Title")}
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
-            {step === 1 &&
-              (isVietnamese ? "Chọn loại hình phù hợp nhất. Tenvora sẽ điều chỉnh sổ theo nhu cầu của bạn." : "Choose the flow that best matches what you do. We’ll tailor your notebook so you only see what matters.")}
-            {step === 2 &&
-              (isVietnamese ? "Đặt tên cho doanh nghiệp và chọn đơn vị tiền tệ bạn sử dụng." : "Give your business notebook a name and choose the currency you buy and sell with.")}
-            {step === 3 &&
-              (isVietnamese ? "Đây là thiết lập Tenvora đã chuẩn bị từ câu trả lời của bạn." : "Here’s how Tenvora has tuned your workspace based on your answers.")}
+            {step === 1 && t("onboarding.step1Desc")}
+            {step === 2 && t("onboarding.step2Desc")}
+            {step === 3 && t("onboarding.step3Desc")}
           </DialogDescription>
         </DialogHeader>
 
@@ -196,39 +193,43 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
           <div className="grid gap-3 sm:grid-cols-2">
             <OptionCard
               title={t("profile.retail")}
-              badge={isVietnamese ? "Hàng hoá & kho" : BUSINESS_PROFILES.retail.badge}
+              badge={t("onboarding.badge.retail")}
               description={t("profile.retailDesc")}
               icon={ShoppingBag}
               selected={selectedType === "retail"}
               onClick={() => setSelectedType("retail")}
-              isVietnamese={isVietnamese}
+              selectedLabel={t("onboarding.selected")}
+              clickLabel={t("onboarding.clickToSelect")}
             />
             <OptionCard
               title={t("profile.services")}
-              badge={isVietnamese ? "Khách hàng & dịch vụ" : BUSINESS_PROFILES.services.badge}
+              badge={t("onboarding.badge.services")}
               description={t("profile.servicesDesc")}
               icon={Briefcase}
               selected={selectedType === "services"}
               onClick={() => setSelectedType("services")}
-              isVietnamese={isVietnamese}
+              selectedLabel={t("onboarding.selected")}
+              clickLabel={t("onboarding.clickToSelect")}
             />
             <OptionCard
               title={t("profile.food")}
-              badge={isVietnamese ? "Bán hàng & chi phí" : BUSINESS_PROFILES.food.badge}
+              badge={t("onboarding.badge.food")}
               description={t("profile.foodDesc")}
               icon={Coffee}
               selected={selectedType === "food"}
               onClick={() => setSelectedType("food")}
-              isVietnamese={isVietnamese}
+              selectedLabel={t("onboarding.selected")}
+              clickLabel={t("onboarding.clickToSelect")}
             />
             <OptionCard
               title={t("profile.simple")}
-              badge={isVietnamese ? "Đơn giản & rõ ràng" : BUSINESS_PROFILES.simple.badge}
+              badge={t("onboarding.badge.simple")}
               description={t("profile.simpleDesc")}
               icon={BookOpenCheck}
               selected={selectedType === "simple"}
               onClick={() => setSelectedType("simple")}
-              isVietnamese={isVietnamese}
+              selectedLabel={t("onboarding.selected")}
+              clickLabel={t("onboarding.clickToSelect")}
             />
           </div>
         )}
@@ -240,13 +241,13 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
               <div className="space-y-2">
                 <Label htmlFor="full-name" className="text-sm font-bold flex items-center gap-1.5">
                   <User className="h-4 w-4 text-primary" />
-                  <span>{isVietnamese ? "Họ và tên" : "Your full name"}</span>
+                  <span>{t("onboarding.fullNameLabel")}</span>
                 </Label>
                 <Input
                   id="full-name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder={isVietnamese ? "Ví dụ: Trần Trọng Nhân, Minh Nguyễn..." : "e.g. Alex Nguyen, Jamie Lee..."}
+                  placeholder={t("onboarding.fullNamePlaceholder")}
                   className="h-11"
                 />
               </div>
@@ -254,13 +255,13 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
               <div className="space-y-2">
                 <Label htmlFor="phone-number" className="text-sm font-bold flex items-center gap-1.5">
                   <Phone className="h-4 w-4 text-primary" />
-                  <span>{isVietnamese ? "Số điện thoại" : "Phone number"}</span>
+                  <span>{t("onboarding.phoneLabel")}</span>
                 </Label>
                 <Input
                   id="phone-number"
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
-                  placeholder={isVietnamese ? "Ví dụ: 0912 345 678" : "e.g. +1 555 0100"}
+                  placeholder={t("onboarding.phonePlaceholder")}
                   className="h-11"
                 />
               </div>
@@ -269,11 +270,11 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="business-name" className="text-sm font-bold">
-                  {isVietnamese ? "Tên doanh nghiệp hoặc cửa hàng" : "Business or Shop Name"}
+                  {t("onboarding.businessNameLabel")}
                 </Label>
                 {hasPrefilledCompany && (
                   <span className="text-xs font-medium text-primary">
-                    {isVietnamese ? "Đã lấy từ đăng ký" : "Prefilled from sign-up"}
+                    {t("onboarding.prefilled")}
                   </span>
                 )}
               </div>
@@ -281,23 +282,23 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
                 id="business-name"
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
-                placeholder={isVietnamese ? "Ví dụ: Tiệm bánh Xanh, Tạp hoá An Nhiên..." : "e.g. Green Bakery, Tech Studio, Mini Mart..."}
+                placeholder={t("onboarding.businessNamePlaceholder")}
                 className="h-11"
               />
               <p className="text-xs text-muted-foreground">
-                {isVietnamese ? "Tên này xuất hiện trên phiếu bán, lịch sử khách hàng và trang tổng quan." : "Appears on your sales receipts, customer histories, and dashboard."}
+                {t("onboarding.businessNameHelp")}
               </p>
             </div>
 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <Label className="text-sm font-bold">{isVietnamese ? "Đơn vị tiền tệ chính" : "Primary currency"}</Label>
+                <Label className="text-sm font-bold">{t("onboarding.primaryCurrency")}</Label>
                 <button
                   type="button"
                   onClick={() => setIsCustomCurrency(!isCustomCurrency)}
                   className="text-xs font-semibold text-primary hover:underline"
                 >
-                  {isCustomCurrency ? (isVietnamese ? "Chọn tiền tệ phổ biến" : "Pick from common currencies") : (isVietnamese ? "Nhập tiền tệ khác" : "Enter other currency")}
+                  {isCustomCurrency ? t("onboarding.pickCommonCurrency") : t("onboarding.enterOtherCurrency")}
                 </button>
               </div>
 
@@ -337,15 +338,19 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
                     className="h-11 uppercase"
                   />
                   <p className="text-xs text-muted-foreground">
-                    {isVietnamese ? "Nhập mã ISO gồm 3 chữ cái của đơn vị tiền tệ." : "Enter the standard 3-letter ISO code for your currency."}
+                    {t("onboarding.isoCurrencyHelp")}
                   </p>
                 </div>
               )}
             </div>
 
             <div className="rounded-xl border bg-secondary/35 p-3.5 text-xs text-muted-foreground">
-              <span className="font-bold text-foreground">{isVietnamese ? "Xem trước: " : "Notebook preview: "}</span>
-              {isVietnamese ? "Sổ của " : "Your records for "}<span className="font-semibold text-foreground">{companyName || (isVietnamese ? "doanh nghiệp của bạn" : "Your business")}</span>{isVietnamese ? " sẽ dùng " : " will track money in "}<span className="font-semibold text-foreground">{activeCurrency}</span>{isVietnamese ? ` cho loại hình ${t(`profile.${selectedType}`)}.` : ` tailored for ${activeProfile.title}.`}
+              <span className="font-bold text-foreground">{t("onboarding.previewLabel")} </span>
+              {t("onboarding.previewText", {
+                company: companyName || t("onboarding.yourBusinessLower"),
+                currency: activeCurrency,
+                type: t(`profile.${selectedType}`),
+              })}
             </div>
           </div>
         )}
@@ -357,20 +362,20 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <span className="inline-block rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary">
-                    {isVietnamese ? t(`profile.${selectedType}`) : activeProfile.badge}
+                    {t(`onboarding.badge.${selectedType}`)}
                   </span>
-                  <h3 className="mt-2 break-words text-xl font-bold">{companyName || (isVietnamese ? "Doanh nghiệp của bạn" : "Your Business")}</h3>
-                  <p className="text-sm text-muted-foreground">{isVietnamese ? t(`profile.${selectedType}Desc`) : activeProfile.tagline}</p>
+                  <h3 className="mt-2 break-words text-xl font-bold">{companyName || t("onboarding.yourBusiness")}</h3>
+                  <p className="text-sm text-muted-foreground">{t(`profile.${selectedType}Desc`)}</p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="text-xs font-semibold text-muted-foreground">{isVietnamese ? "Tiền tệ" : "Notebook currency"}</p>
+                  <p className="text-xs font-semibold text-muted-foreground">{t("onboarding.notebookCurrency")}</p>
                   <p className="text-lg font-bold text-primary">{activeCurrency}</p>
                 </div>
               </div>
 
               <div className="mt-6 border-t pt-4">
                 <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  {isVietnamese ? "Các bước bắt đầu" : "Your tailored getting started guide"}
+                  {t("onboarding.gettingStartedTitle")}
                 </p>
                 <div className="mt-3 space-y-2.5">
                   {activeProfile.starterSteps.map((s, index) => (
@@ -379,8 +384,8 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
                         {index + 1}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="font-bold text-foreground">{isVietnamese ? onboardingStepTitle(s.actionHref) : s.title}</p>
-                        <p className="text-xs text-muted-foreground">{isVietnamese ? "Mở mục này để thêm bản ghi đầu tiên." : s.description}</p>
+                        <p className="font-bold text-foreground">{t(onboardingStepTitleKey(s.actionHref))}</p>
+                        <p className="text-xs text-muted-foreground">{t("onboarding.stepOpenHint")}</p>
                       </div>
                     </div>
                   ))}
@@ -392,14 +397,14 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
                   <Sparkles className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1 text-xs">
-                  <p className="font-bold text-foreground">{isVietnamese ? "Trợ lý AI & ghi sổ nhanh" : "AI assistant & quick records"}</p>
-                  <p className="text-muted-foreground">{isVietnamese ? "Gõ nội dung tự nhiên, sau đó kiểm tra và xác nhận trước khi lưu." : "Type naturally, then review and confirm before saving."}</p>
+                  <p className="font-bold text-foreground">{t("onboarding.aiTitle")}</p>
+                  <p className="text-muted-foreground">{t("onboarding.aiDesc")}</p>
                 </div>
               </div>
             </div>
 
             <p className="text-xs text-muted-foreground text-center">
-              {isVietnamese ? "Bạn có thể thay đổi các thiết lập này bất cứ lúc nào trong phần Cài đặt." : "You can always adjust these settings anytime from your workspace menu."}
+              {t("onboarding.adjustAnytime")}
             </p>
           </div>
         )}
@@ -423,14 +428,14 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
               disabled={isSubmitting}
               className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
             >
-              {isVietnamese ? "Dùng thiết lập mặc định" : "Use default setup"}
+              {t("onboarding.useDefault")}
             </button>
           )}
 
           <div className="flex items-center gap-2">
             {step < 3 ? (
               <Button type="button" onClick={handleNext} className="gap-2">
-                <span>{isVietnamese ? "Tiếp tục" : "Continue"}</span>
+                <span>{t("onboarding.continue")}</span>
                 <ArrowRight className="h-4 w-4" />
               </Button>
             ) : (
@@ -443,11 +448,11 @@ export function OnboardingWizard({ open, onOpenChange, onCompleted }: Onboarding
                 {isSubmitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>{isVietnamese ? "Đang mở cửa hàng..." : "Opening shop..."}</span>
+                    <span>{t("onboarding.openingShop")}</span>
                   </>
                 ) : (
                   <>
-                    <span>{isVietnamese ? "Mở cửa hàng" : "Launch my shop"}</span>
+                    <span>{t("onboarding.launchShop")}</span>
                     <ArrowRight className="h-4 w-4" />
                   </>
                 )}
@@ -467,7 +472,8 @@ function OptionCard({
   icon: Icon,
   selected,
   onClick,
-  isVietnamese,
+  selectedLabel,
+  clickLabel,
 }: {
   title: string;
   badge: string;
@@ -475,7 +481,8 @@ function OptionCard({
   icon: typeof Store;
   selected: boolean;
   onClick: () => void;
-  isVietnamese: boolean;
+  selectedLabel: string;
+  clickLabel: string;
 }) {
   return (
     <button
@@ -511,21 +518,21 @@ function OptionCard({
         {selected ? (
           <>
             <Check className="h-4 w-4" />
-            <span>{isVietnamese ? "Đã chọn" : "Selected"}</span>
+            <span>{selectedLabel}</span>
           </>
         ) : (
-          <span className="text-muted-foreground group-hover:text-foreground">{isVietnamese ? "Bấm để chọn" : "Click to select"}</span>
+          <span className="text-muted-foreground group-hover:text-foreground">{clickLabel}</span>
         )}
       </div>
     </button>
   );
 }
 
-function onboardingStepTitle(href: string) {
-  if (href.startsWith("/products")) return "Thêm hàng hoá";
-  if (href.startsWith("/customers")) return "Thêm khách hàng";
-  if (href.startsWith("/suppliers")) return "Thêm nhà cung cấp";
-  if (href.startsWith("/expenses")) return "Ghi khoản chi";
-  if (href.startsWith("/sales")) return "Ghi đơn bán";
-  return "Bắt đầu ghi sổ";
+function onboardingStepTitleKey(href: string) {
+  if (href.startsWith("/products")) return "onboarding.stepTitle.products";
+  if (href.startsWith("/customers")) return "onboarding.stepTitle.customers";
+  if (href.startsWith("/suppliers")) return "onboarding.stepTitle.suppliers";
+  if (href.startsWith("/expenses")) return "onboarding.stepTitle.expenses";
+  if (href.startsWith("/sales")) return "onboarding.stepTitle.sales";
+  return "onboarding.stepTitle.default";
 }

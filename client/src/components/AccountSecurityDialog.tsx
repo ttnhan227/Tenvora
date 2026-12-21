@@ -20,7 +20,7 @@ interface AccountSecurityDialogProps {
 
 export function AccountSecurityDialog({ open, onOpenChange }: AccountSecurityDialogProps) {
   const { user, setPassword } = useAuth();
-  const { isVietnamese, t } = useLanguage();
+  const { t } = useLanguage();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -120,17 +120,17 @@ export function AccountSecurityDialog({ open, onOpenChange }: AccountSecurityDia
         <DialogHeader>
           <div className="flex items-center gap-2 text-primary mb-1">
             <Shield className="h-5 w-5" />
-            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{isVietnamese ? "Tài khoản & Bảo mật" : "Account & Security"}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t("security.eyebrow")}</span>
           </div>
-          <DialogTitle>{isVietnamese ? "Thông tin bảo mật" : "Security Credentials"}</DialogTitle>
+          <DialogTitle>{t("security.title")}</DialogTitle>
           <DialogDescription>
-            {isVietnamese ? "Quản lý cách đăng nhập, tài khoản liên kết và mật khẩu của bạn." : "Manage sign-in options, connected accounts, and password access for your business profile."}
+            {t("security.desc")}
           </DialogDescription>
         </DialogHeader>
 
         {/* Connected Authentication Methods */}
         <div className="space-y-3 pt-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{isVietnamese ? "Phương thức đăng nhập" : "Sign-in methods"}</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t("security.signInMethods")}</p>
 
           <div className="grid gap-2 sm:grid-cols-2">
             {/* Google provider status */}
@@ -143,12 +143,12 @@ export function AccountSecurityDialog({ open, onOpenChange }: AccountSecurityDia
                   <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
                 </svg>
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold">{isVietnamese ? "Tài khoản Google" : "Google account"}</p>
+                  <p className="text-xs font-semibold">{t("security.googleAccount")}</p>
                   <p className="truncate text-[11px] text-muted-foreground">{user?.email}</p>
                 </div>
               </div>
               <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${isGoogleLinked ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-muted text-muted-foreground"}`}>
-                {isGoogleLinked ? (isVietnamese ? "Đã liên kết" : "Connected") : (isVietnamese ? "Chưa liên kết" : "Not connected")}
+                {isGoogleLinked ? t("security.connected") : t("security.notConnected")}
               </span>
             </div>
 
@@ -157,14 +157,14 @@ export function AccountSecurityDialog({ open, onOpenChange }: AccountSecurityDia
               <div className="flex items-center gap-2.5">
                 <KeyRound className="h-5 w-5 shrink-0 text-muted-foreground" />
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold">{isVietnamese ? "Mật khẩu" : "Password"}</p>
+                  <p className="text-xs font-semibold">{t("security.password")}</p>
                   <p className="text-[11px] text-muted-foreground">
-                    {hasPassword ? (isVietnamese ? "Đăng nhập bằng email" : "Standard email sign-in") : (isVietnamese ? "Chưa thiết lập mật khẩu" : "Password not configured")}
+                    {hasPassword ? t("security.emailSignIn") : t("security.passwordNotConfigured")}
                   </p>
                 </div>
               </div>
               <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${hasPassword ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-amber-500/10 text-amber-600 dark:text-amber-400"}`}>
-                {hasPassword ? (isVietnamese ? "Đang dùng" : "Active") : (isVietnamese ? "Chưa đặt" : "Not set")}
+                {hasPassword ? t("security.statusActive") : t("security.statusNotSet")}
               </span>
             </div>
           </div>
@@ -174,12 +174,10 @@ export function AccountSecurityDialog({ open, onOpenChange }: AccountSecurityDia
         <form onSubmit={handleSubmit} className="space-y-4 border-t pt-4" noValidate>
           <div className="space-y-1">
             <h4 className="text-sm font-bold text-foreground">
-              {hasPassword ? (isVietnamese ? "Đổi mật khẩu" : "Change Password") : (isVietnamese ? "Đặt mật khẩu" : "Set a Password")}
+              {hasPassword ? t("security.changePasswordTitle") : t("security.setPasswordTitle")}
             </h4>
             <p className="text-xs text-muted-foreground">
-              {hasPassword
-                ? (isVietnamese ? "Cập nhật mật khẩu hiện tại. Mật khẩu mới phải có ít nhất 12 ký tự." : "Update your existing password. Must be at least 12 characters.")
-                : (isVietnamese ? "Bạn đã đăng ký bằng Google. Hãy tạo mật khẩu nếu muốn đăng nhập trực tiếp bằng email." : "You signed up via Google. Create a password so you can also log in directly with your email and password.")}
+              {hasPassword ? t("security.changePasswordDesc") : t("security.setPasswordGoogleDesc")}
             </p>
           </div>
 
@@ -200,11 +198,11 @@ export function AccountSecurityDialog({ open, onOpenChange }: AccountSecurityDia
           {/* Current password (only for users who already have a password) */}
           {hasPassword && (
             <div className="space-y-1.5">
-              <Label htmlFor="current-password" className="text-xs font-medium">{isVietnamese ? "Mật khẩu hiện tại" : "Current password"}</Label>
+              <Label htmlFor="current-password" className="text-xs font-medium">{t("security.currentPassword")}</Label>
               <PasswordInput
                 id="current-password"
                 autoComplete="current-password"
-                placeholder={isVietnamese ? "Nhập mật khẩu hiện tại" : "Enter current password"}
+                placeholder={t("security.currentPasswordPlaceholder")}
                 value={currentPassword}
                 onChange={(e) => {
                   setCurrentPassword(e.target.value);
@@ -223,11 +221,11 @@ export function AccountSecurityDialog({ open, onOpenChange }: AccountSecurityDia
 
           {/* New password */}
           <div className="space-y-1.5">
-            <Label htmlFor="new-password" className="text-xs font-medium">{isVietnamese ? "Mật khẩu mới" : "New password"}</Label>
+            <Label htmlFor="new-password" className="text-xs font-medium">{t("security.newPassword")}</Label>
             <PasswordInput
               id="new-password"
               autoComplete="new-password"
-              placeholder={isVietnamese ? "Ít nhất 12 ký tự (hoa, thường, số)" : "12+ characters (upper, lower, number)"}
+              placeholder={t("security.newPasswordPlaceholder")}
               value={newPassword}
               onChange={(e) => {
                 setNewPassword(e.target.value);
@@ -245,11 +243,11 @@ export function AccountSecurityDialog({ open, onOpenChange }: AccountSecurityDia
 
           {/* Confirm password */}
           <div className="space-y-1.5">
-            <Label htmlFor="confirm-password" className="text-xs font-medium">{isVietnamese ? "Nhập lại mật khẩu mới" : "Confirm new password"}</Label>
+            <Label htmlFor="confirm-password" className="text-xs font-medium">{t("security.confirmPassword")}</Label>
             <PasswordInput
               id="confirm-password"
               autoComplete="new-password"
-              placeholder={isVietnamese ? "Nhập lại mật khẩu mới" : "Re-enter new password"}
+              placeholder={t("security.confirmPasswordPlaceholder")}
               value={confirmPassword}
               onChange={(e) => {
                 setConfirmPassword(e.target.value);
@@ -286,9 +284,9 @@ export function AccountSecurityDialog({ open, onOpenChange }: AccountSecurityDia
                   {t("common.saving")}
                 </>
               ) : hasPassword ? (
-                (isVietnamese ? "Đổi mật khẩu" : "Change password")
+                t("security.changePasswordBtn")
               ) : (
-                (isVietnamese ? "Đặt mật khẩu" : "Set password")
+                t("security.setPasswordBtn")
               )}
             </Button>
           </div>

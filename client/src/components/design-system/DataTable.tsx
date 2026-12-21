@@ -48,7 +48,7 @@ export function DataTable<T>({
   className,
   hoverable = true,
 }: DataTableProps<T>) {
-  const { isVietnamese } = useLanguage();
+  const { t } = useLanguage();
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [currentPage, setCurrentPage] = useState(1);
@@ -117,7 +117,7 @@ export function DataTable<T>({
                 <th scope="col" className="py-2 px-3 w-8 text-center">
                   <input
                     type="checkbox"
-                    aria-label={isVietnamese ? "Chọn tất cả dòng trên trang" : "Select all rows on this page"}
+                    aria-label={t("table.selectAllPage")}
                     checked={!!isAllSelected}
                     onChange={(e) => onSelectAll && onSelectAll(e.target.checked)}
                     className="rounded border-border text-primary focus:ring-ring h-3.5 w-3.5 cursor-pointer"
@@ -225,7 +225,7 @@ export function DataTable<T>({
                       >
                         <input
                           type="checkbox"
-                          aria-label={`${isVietnamese ? "Chọn dòng" : "Select row"} ${id}`}
+                          aria-label={t("table.selectRow", { id })}
                           checked={!!isSelected}
                           onChange={() => onToggleSelect(id)}
                           className="rounded border-border text-primary focus:ring-ring h-3.5 w-3.5 cursor-pointer"
@@ -274,7 +274,7 @@ export function DataTable<T>({
       {!loading && sortedData.length > pageSize && (
         <div className="px-4 py-3 border-t border-border bg-muted/40 flex items-center justify-between text-xs text-muted-foreground">
           <div>
-            {isVietnamese ? "Hiển thị" : "Showing"} {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, sortedData.length)} {isVietnamese ? "trên" : "of"} {sortedData.length} {isVietnamese ? "mục" : "entries"}
+            {t("table.showing")} {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, sortedData.length)} {t("table.of")} {sortedData.length} {t("table.entries")}
           </div>
           <div className="flex items-center gap-1.5">
             <Button
@@ -285,7 +285,7 @@ export function DataTable<T>({
               className="h-7 sm:h-6 px-2.5 sm:px-2 text-xs sm:text-[10px] font-mono border-border bg-card min-w-[32px]"
             >
               <ChevronLeft className="h-3 w-3 mr-0.5" />
-              {isVietnamese ? "Trước" : "Prev"}
+              {t("table.prev")}
             </Button>
             <span className="px-2 font-bold text-foreground">
               {currentPage} / {totalPages}
@@ -297,7 +297,7 @@ export function DataTable<T>({
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               className="h-7 sm:h-6 px-2.5 sm:px-2 text-xs sm:text-[10px] font-mono border-border bg-card min-w-[32px]"
             >
-              {isVietnamese ? "Sau" : "Next"}
+              {t("common.next")}
               <ChevronRight className="h-3 w-3 ml-0.5" />
             </Button>
           </div>

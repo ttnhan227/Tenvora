@@ -15,7 +15,7 @@ interface AiQuickRecordBarProps {
 }
 
 export function AiQuickRecordBar({ onRecordSuccess }: AiQuickRecordBarProps) {
-  const { isVietnamese } = useLanguage();
+  const { t } = useLanguage();
   const location = useLocation();
   const queryClient = useQueryClient();
   const [text, setText] = useState("");
@@ -36,7 +36,7 @@ export function AiQuickRecordBar({ onRecordSuccess }: AiQuickRecordBarProps) {
     setProposal(null);
     const response = await aiAssistantService.proposeAction(source, uiContext);
     if (response.success && response.data) setProposal(response.data);
-    else if (!isAiConsentDeclined(response)) setErrorMessage(response.message || (isVietnamese ? "Không thể chuẩn bị thao tác." : "Could not prepare that action."));
+    else if (!isAiConsentDeclined(response)) setErrorMessage(response.message || t("quickRecord.prepareError"));
     setIsWorking(false);
   };
 
@@ -59,35 +59,37 @@ export function AiQuickRecordBar({ onRecordSuccess }: AiQuickRecordBarProps) {
           onRecordSuccess?.();
         }
       } else {
-        setErrorMessage(response.message || (isVietnamese ? "Không thể hoàn tất thao tác." : "Could not complete the action."));
+        setErrorMessage(response.message || t("quickRecord.completeError"));
       }
     } catch {
-      setErrorMessage(isVietnamese ? "Không thể hoàn tất thao tác. Vui lòng thử lại." : "Could not complete the action. Please try again.");
+      setErrorMessage(t("quickRecord.completeRetryError"));
     } finally {
       decisionInFlight.current = false;
       setIsWorking(false);
     }
   };
 
-  const samples = isVietnamese
-    ? ["Anh Nam vừa trả 2 triệu", "Chi 500k tiền vận chuyển hôm nay", "Bán cho chị Lan 5kg gạo giá 125k"]
-    : ["Nam just paid 2 million", "Record 500k for transport today", "Sold Lan 5kg of rice for 125k"];
+  const samples = [
+    t("quickRecord.sample1"),
+    t("quickRecord.sample2"),
+    t("quickRecord.sample3"),
+  ];
 
   return (
     <section className="rounded-2xl border-2 border-primary/25 bg-linear-to-r from-card via-card to-primary/5 p-4 shadow-sm sm:p-5">
       <div className="flex items-center gap-2">
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground"><Sparkles className="h-4 w-4" /></span>
         <div>
-          <h2 className="font-bold">{isVietnamese ? "Nói với Tenvora" : "Tell Tenvora"}</h2>
-          <p className="text-xs text-muted-foreground">{isVietnamese ? "Tenvora sẽ kiểm tra dữ liệu và cho bạn xem trước khi ghi sổ." : "Tenvora checks your data and shows a preview before recording anything."}</p>
+          <h2 className="font-bold">{t("quickRecord.title")}</h2>
+          <p className="text-xs text-muted-foreground">{t("quickRecord.subtitle")}</p>
         </div>
       </div>
 
       <form className="mt-3 flex gap-2" onSubmit={(event) => { event.preventDefault(); void prepare(); }}>
-        <Input value={text} onChange={(event) => setText(event.target.value)} placeholder={isVietnamese ? "Ví dụ: anh Nam vừa trả 2 triệu" : "Example: Nam just paid 2 million"} disabled={isWorking} className="h-11" />
+        <Input value={text} onChange={(event) => setText(event.target.value)} placeholder={t("quickRecord.placeholder")} disabled={isWorking} className="h-11" />
         <Button type="submit" disabled={!text.trim() || isWorking} className="h-11 gap-2">
           {isWorking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          <span className="hidden sm:inline">{isVietnamese ? "Kiểm tra" : "Review"}</span>
+          <span className="hidden sm:inline">{t("quickRecord.review")}</span>
         </Button>
       </form>
 
@@ -118,11 +120,11 @@ export function AiQuickRecordBar({ onRecordSuccess }: AiQuickRecordBarProps) {
             </div>
           </div>
           <div className="mt-4 flex justify-end gap-2">
-            <Button type="button" variant="outline" disabled={isWorking} onClick={() => void decide(false)}><X className="h-4 w-4" />{isVietnamese ? "Hủy" : "Cancel"}</Button>
+            <Button type="button" variant="outline" disabled={isWorking} onClick={() => void decide(false)}><X className="h-4 w-4" />{t("common.cancel")}</Button>
             {proposal.requiresConfirmation && proposal.actionId && (
               <Button type="button" disabled={isWorking} onClick={() => void decide(true)} className="bg-emerald-600 text-white hover:bg-emerald-700">
                 {isWorking ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                {isVietnamese ? "Xác nhận ghi sổ" : "Confirm and record"}
+                {t("quickRecord.confirmRecord")}
               </Button>
             )}
           </div>

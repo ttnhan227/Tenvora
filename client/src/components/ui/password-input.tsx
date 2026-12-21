@@ -10,7 +10,7 @@ export type PasswordInputProps = Omit<React.ComponentProps<"input">, "type">;
 export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
   ({ className, disabled, ...props }, ref) => {
     const [visible, setVisible] = useState(false);
-    const { isVietnamese } = useLanguage();
+    const { t } = useLanguage();
 
     return (
       <div className="relative">
@@ -23,11 +23,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
         />
         <button
           type="button"
-          aria-label={
-            visible
-              ? (isVietnamese ? "Ẩn mật khẩu" : "Hide password")
-              : (isVietnamese ? "Hiện mật khẩu" : "Show password")
-          }
+          aria-label={visible ? t("auth.hidePassword") : t("auth.showPassword")}
           aria-pressed={visible}
           disabled={disabled}
           onClick={() => setVisible((prev) => !prev)}

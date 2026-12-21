@@ -5,6 +5,16 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 export type RecordStatus = "Active" | "Disabled" | "Added" | "Modified" | "Deleted";
 
+const STATUS_KEYS: Record<string, string> = {
+  active: "statusBadge.active",
+  disabled: "statusBadge.disabled",
+  added: "statusBadge.added",
+  created: "statusBadge.created",
+  modified: "statusBadge.modified",
+  updated: "statusBadge.updated",
+  deleted: "statusBadge.deleted",
+};
+
 interface StatusBadgeProps {
   status: RecordStatus | string;
   size?: "sm" | "md";
@@ -18,7 +28,7 @@ export function StatusBadge({
   showIcon = true,
   className,
 }: StatusBadgeProps) {
-  const { isVietnamese } = useLanguage();
+  const { t } = useLanguage();
   const norm = (status || "").toLowerCase().replace(/[\s_-]/g, "");
 
   let badgeStyle = "bg-secondary text-foreground/75 border-border";
@@ -55,7 +65,7 @@ export function StatusBadge({
     >
       <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", dotColor)} />
       {showIcon && <IconComponent className="h-3 w-3 shrink-0 opacity-90" />}
-      <span>{isVietnamese ? ({ active: "Đang hoạt động", disabled: "Đã vô hiệu hoá", added: "Đã thêm", created: "Đã tạo", modified: "Đã sửa", updated: "Đã cập nhật", deleted: "Đã xoá" }[norm] ?? status) : status}</span>
+      <span>{STATUS_KEYS[norm] ? t(STATUS_KEYS[norm]) : status}</span>
     </span>
   );
 }

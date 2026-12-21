@@ -63,7 +63,7 @@ const DATA_CATEGORIES = [
 
 export default function SettingsPage() {
   const { user, updateSettings, setPassword } = useAuth();
-  const { t, language, setLanguage, isVietnamese } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
   const queryClient = useQueryClient();
   const canManageWorkspace = user?.role === "TenantAdmin";
@@ -144,7 +144,7 @@ export default function SettingsPage() {
   const handleSaveStore = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!companyName.trim()) {
-      toast.error(isVietnamese ? "Vui lòng nhập tên cửa hàng / tiệm." : "Please enter your store name.");
+      toast.error(t("settings.enterStoreNameError"));
       return;
     }
 
@@ -218,7 +218,7 @@ export default function SettingsPage() {
         getApiErrorMessage(
           failure,
           t("settings.deleteDataError", "Could not delete your data. Try again."),
-          isVietnamese
+          language
         )
       );
     } finally {
@@ -253,10 +253,10 @@ export default function SettingsPage() {
         setNewPassword("");
         setConfirmPassword("");
       } else {
-        setPasswordError(res.message || (isVietnamese ? "Không thể cập nhật mật khẩu" : "Failed to update password"));
+        setPasswordError(res.message || t("settings.passwordUpdateFailed"));
       }
     } catch {
-      setPasswordError(isVietnamese ? "Đã xảy ra lỗi khi cập nhật mật khẩu." : "An unexpected error occurred while updating password.");
+      setPasswordError(t("settings.passwordUpdateUnexpected"));
     } finally {
       setIsSavingPassword(false);
     }
@@ -893,11 +893,11 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="rounded-xl border bg-muted/30 p-4 space-y-1">
-                    <p className="text-xs text-muted-foreground">{isVietnamese ? "Trạng thái đăng nhập Google" : "Google sign-in status"}</p>
+                    <p className="text-xs text-muted-foreground">{t("settings.googleSignInStatus")}</p>
                     <div className="flex items-center gap-2">
                       <span className="h-2 w-2 rounded-full bg-emerald-500" />
                       <p className="text-sm font-bold">
-                        {user?.googleLinked ? t("settings.googleConnected", "Đã liên kết với Google") : (isVietnamese ? "Tài khoản email" : "Email account")}
+                        {user?.googleLinked ? t("settings.googleConnected", "Đã liên kết với Google") : t("settings.emailAccount")}
                       </p>
                     </div>
                   </div>
@@ -920,8 +920,8 @@ export default function SettingsPage() {
                 </CardTitle>
                 <CardDescription>
                   {user?.hasPassword
-                    ? (isVietnamese ? "Nhập mật khẩu hiện tại và mật khẩu mới an toàn." : "Enter your current password and a secure new password.")
-                    : (isVietnamese ? "Tài khoản của bạn đăng ký qua Google. Bạn có thể đặt thêm mật khẩu để đăng nhập bằng cả hai cách." : "Your account uses Google. You can also set a password for direct email sign-in.")}
+                    ? t("settings.changePasswordDesc")
+                    : t("settings.setPasswordGoogleDesc")}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -959,7 +959,7 @@ export default function SettingsPage() {
                       autoComplete="new-password"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder={isVietnamese ? "Ít nhất 12 ký tự, gồm chữ hoa, thường & số" : "At least 12 characters with upper, lower & number"}
+                      placeholder={t("settings.newPasswordPlaceholder")}
                       className="min-h-[48px] rounded-xl text-base"
                       required
                     />
@@ -1009,9 +1009,7 @@ export default function SettingsPage() {
                   {t("settings.dataSection", "Dữ liệu của bạn")}
                 </CardTitle>
                 <CardDescription>
-                  {isVietnamese
-                    ? "Chọn dữ liệu cá nhân muốn xóa mà không cần xóa tài khoản. Sổ sách dùng chung của doanh nghiệp không bị xóa."
-                    : "Choose which personal data to delete without deleting your account. Your business records are not removed."}
+                  {t("settings.dataSectionDesc")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">

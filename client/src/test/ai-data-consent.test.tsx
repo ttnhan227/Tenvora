@@ -7,7 +7,17 @@ import apiClient from "@/services/apiClient";
 
 const account = vi.hoisted(() => ({ user: { id: "reviewer" } as { id: string } | null }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => account }));
-vi.mock("@/contexts/LanguageContext", () => ({ useLanguage: () => ({ isVietnamese: false }) }));
+vi.mock("@/contexts/LanguageContext", async () => {
+  const { translate } = await import("@/locales");
+  return {
+    useLanguage: () => ({
+      language: "en",
+      isVietnamese: false,
+      t: (key: string, paramsOrFallback?: Record<string, string | number> | string, fallback?: string) =>
+        translate("en", key, paramsOrFallback, fallback),
+    }),
+  };
+});
 vi.mock("@/services/apiClient", () => ({ default: { post: vi.fn() } }));
 
 afterEach(() => { account.user = { id: "reviewer" }; vi.clearAllMocks(); });

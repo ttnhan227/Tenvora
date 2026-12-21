@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AiActionInputOverrides, AiActionProposalResponse } from "@/services/aiService";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { translate, type SupportedLanguage } from "@/locales";
 
 const UNDOABLE_INTENTS = new Set([
   "sale",
@@ -32,11 +33,23 @@ const UNDOABLE_INTENTS = new Set([
 export interface InteractiveProposalCardProps {
   proposal: AiActionProposalResponse;
   busy: boolean;
+  language?: SupportedLanguage;
   isVietnamese?: boolean;
   currency?: string;
   onDecision: (confirmed: boolean, input?: AiActionInputOverrides) => Promise<boolean> | boolean;
   onUndo?: () => Promise<boolean> | boolean;
   onReply?: (text: string) => void;
+}
+
+function resolveProposalLanguage(
+  language: SupportedLanguage | undefined,
+  isVietnamese: boolean | undefined,
+  contextLanguage: SupportedLanguage,
+): SupportedLanguage {
+  if (language) return language;
+  if (isVietnamese === true) return "vi";
+  if (isVietnamese === false) return "en";
+  return contextLanguage;
 }
 
 function detail(proposal: AiActionProposalResponse, ...keys: string[]): string {
@@ -167,14 +180,20 @@ function completedContext(
 export function InteractiveProposalCard({
   proposal,
   busy,
+  language: languageProp,
   isVietnamese: isVietnameseProp,
   currency = "VND",
   onDecision,
   onUndo,
   onReply,
 }: InteractiveProposalCardProps) {
-  const { t, isVietnamese: contextIsVi } = useLanguage();
-  const isVietnamese = isVietnameseProp ?? contextIsVi;
+  const { language: contextLanguage } = useLanguage();
+  const lang = resolveProposalLanguage(languageProp, isVietnameseProp, contextLanguage);
+  const t = (
+    key: string,
+    paramsOrFallback?: Record<string, string | number> | string,
+    fallback?: string,
+  ) => translate(lang, key, paramsOrFallback, fallback);
   const isTerminal = ["Executed", "Cancelled", "Expired", "Failed", "Undone"].includes(proposal.status);
   const isProcessing = proposal.status === "Executing";
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -232,7 +251,7 @@ export function InteractiveProposalCard({
   const [expenseCategory, setExpenseCategory] = useState(
     () =>
       detail(proposal, "Category", "Danh mục") ||
-      (isVietnamese ? "Chi phí vận hành" : "Operating Expense")
+      t("proposal.defaultExpenseCategory")
   );
   const [expenseAmount, setExpenseAmount] = useState<number>(() =>
     parseInitialPrice(detail(proposal, "Amount", "Số tiền"))
@@ -318,7 +337,7 @@ export function InteractiveProposalCard({
     setIsSubmitting(true);
     try {
       const input: AiActionInputOverrides = {
-        category: expenseCategory.trim() || (isVietnamese ? "Chi phí khác" : "Other"),
+        category: expenseCategory.trim() || t("proposal.otherExpense"),
         amount: expenseAmount,
         description: expenseDescription.trim() || null,
       };
@@ -530,11 +549,7 @@ export function InteractiveProposalCard({
                   value={productName}
                   onChange={(e) => setProductName(e.target.value)}
                   disabled={isSubmitting || busy}
-                  placeholder={
-                    isVietnamese
-                      ? "Nhập tên sản phẩm (ví dụ: Cà phê sữa, Trà đào)..."
-                      : "Enter product name (e.g. Cappuccino, Green Tea)..."
-                  }
+                  placeholder={t("proposal.productNamePlaceholder")}
                   className="h-8 text-xs bg-background"
                   autoFocus
                 />
@@ -543,21 +558,19 @@ export function InteractiveProposalCard({
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
                   <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-                    {isVietnamese ? "Đơn vị tính" : "Unit"}
+                    {t("proposal.unitLabel")}
                   </label>
                   <Input
                     value={productUnit}
                     onChange={(e) => setProductUnit(e.target.value)}
                     disabled={isSubmitting || busy}
-                    placeholder={isVietnamese ? "ly, cái, hộp, kg..." : "item, cup, box..."}
+                    placeholder={t("proposal.unitPlaceholder")}
                     className="h-8 text-xs bg-background"
                   />
                 </div>
                 <div>
                   <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-                    {isVietnamese
-                      ? `Giá bán (${currency})${productPriceRequired ? " *" : ""}`
-                      : `Default Price (${currency})${productPriceRequired ? " *" : ""}`}
+                    {t("proposal.defaultPriceLabel", { currency, req: productPriceRequired ? " *" : "" })}
                   </label>
                   <Input
                     type="number"
@@ -638,11 +651,7 @@ export function InteractiveProposalCard({
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   disabled={isSubmitting || busy}
-                  placeholder={
-                    isVietnamese
-                      ? "Nhập tên khách hàng (ví dụ: Chị Lan, Anh Nam)..."
-                      : "Enter customer name (e.g. Sarah Connor)..."
-                  }
+                  placeholder={t("proposal.customerNamePlaceholder")}
                   className="h-8 text-xs bg-background"
                   autoFocus
                 />
@@ -651,25 +660,25 @@ export function InteractiveProposalCard({
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-                    {isVietnamese ? "Số điện thoại" : "Phone"}
+                    {t("common.phone")}
                   </label>
                   <Input
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     disabled={isSubmitting || busy}
-                    placeholder={isVietnamese ? "0912..." : "Phone..."}
+                    placeholder={t("proposal.phonePlaceholder")}
                     className="h-8 text-xs bg-background font-mono"
                   />
                 </div>
                 <div>
                   <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-                    {isVietnamese ? "Địa chỉ" : "Address"}
+                    {t("common.address")}
                   </label>
                   <Input
                     value={customerAddress}
                     onChange={(e) => setCustomerAddress(e.target.value)}
                     disabled={isSubmitting || busy}
-                    placeholder={isVietnamese ? "Địa chỉ..." : "Address..."}
+                    placeholder={t("proposal.addressPlaceholder")}
                     className="h-8 text-xs bg-background"
                   />
                 </div>
@@ -752,11 +761,7 @@ export function InteractiveProposalCard({
                   value={supplierName}
                   onChange={(e) => setSupplierName(e.target.value)}
                   disabled={isSubmitting || busy}
-                  placeholder={
-                    isVietnamese
-                      ? "Nhập tên nhà cung cấp (ví dụ: Đại lý Vinamilk)..."
-                      : "Enter supplier name (e.g. Acme Supplies)..."
-                  }
+                  placeholder={t("proposal.supplierNamePlaceholder")}
                   className="h-8 text-xs bg-background"
                   autoFocus
                 />
@@ -765,25 +770,25 @@ export function InteractiveProposalCard({
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-                    {isVietnamese ? "Số điện thoại" : "Phone"}
+                    {t("common.phone")}
                   </label>
                   <Input
                     value={supplierPhone}
                     onChange={(e) => setSupplierPhone(e.target.value)}
                     disabled={isSubmitting || busy}
-                    placeholder={isVietnamese ? "09..." : "Phone..."}
+                    placeholder={t("proposal.supplierPhonePlaceholder")}
                     className="h-8 text-xs bg-background font-mono"
                   />
                 </div>
                 <div>
                   <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-                    {isVietnamese ? "Địa chỉ" : "Address"}
+                    {t("common.address")}
                   </label>
                   <Input
                     value={supplierAddress}
                     onChange={(e) => setSupplierAddress(e.target.value)}
                     disabled={isSubmitting || busy}
-                    placeholder={isVietnamese ? "Địa chỉ..." : "Address..."}
+                    placeholder={t("proposal.addressPlaceholder")}
                     className="h-8 text-xs bg-background"
                   />
                 </div>
@@ -861,19 +866,19 @@ export function InteractiveProposalCard({
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
                   <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-                    {isVietnamese ? "Danh mục chi" : "Category"}
+                    {t("proposal.expenseCategoryLabel")}
                   </label>
                   <Input
                     value={expenseCategory}
                     onChange={(e) => setExpenseCategory(e.target.value)}
                     disabled={isSubmitting || busy}
-                    placeholder={isVietnamese ? "Tiền điện, nước..." : "Rent, utilities..."}
+                    placeholder={t("proposal.expenseCategoryPlaceholder")}
                     className="h-8 text-xs bg-background"
                   />
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-foreground block mb-1">
-                    {isVietnamese ? `Số tiền (${currency}) *` : `Amount (${currency}) *`}
+                    {t("proposal.amountLabel", { currency })}
                   </label>
                   <Input
                     type="number"
@@ -899,7 +904,7 @@ export function InteractiveProposalCard({
                   value={expenseDescription}
                   onChange={(e) => setExpenseDescription(e.target.value)}
                   disabled={isSubmitting || busy}
-                  placeholder={isVietnamese ? "Chi tiết nội dung chi..." : "Description..."}
+                  placeholder={t("proposal.descriptionPlaceholder")}
                   className="h-8 text-xs bg-background"
                 />
               </div>
@@ -989,11 +994,7 @@ export function InteractiveProposalCard({
                 value={clarifyText}
                 onChange={(e) => setClarifyText(e.target.value)}
                 disabled={busy}
-                placeholder={
-                  isVietnamese
-                    ? "Nhập câu trả lời trực tiếp tại đây..."
-                    : "Type your answer directly here..."
-                }
+                placeholder={t("proposal.clarifyPlaceholder")}
                 className="h-8 text-xs bg-background"
                 autoFocus
               />
@@ -1052,11 +1053,7 @@ export function InteractiveProposalCard({
               value={adjustText}
               onChange={(e) => setAdjustText(e.target.value)}
               disabled={busy}
-              placeholder={
-                isVietnamese
-                  ? "Cần điều chỉnh gì? (Ví dụ: khách nợ, giảm 20k, đổi số lượng)..."
-                  : "Need adjustment? (e.g. discount 20k, customer credit)..."
-              }
+              placeholder={t("proposal.adjustPlaceholder")}
               className="h-8 text-xs bg-background"
             />
             <Button
@@ -1074,9 +1071,7 @@ export function InteractiveProposalCard({
           {/* Action buttons */}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[10px] text-muted-foreground">
-              {isVietnamese
-                ? "Bấm nút hoặc gõ 'đồng ý' / 'hủy' trong ô chat."
-                : "Click a button or reply 'yes' / 'cancel' in chat."}
+              {t("proposal.replyHint")}
             </span>
             <div className="flex flex-wrap gap-2">
               <Button

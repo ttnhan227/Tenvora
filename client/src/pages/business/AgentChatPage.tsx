@@ -44,7 +44,7 @@ import { showToastWithUndo } from "@/lib/undoAction";
 import { telemetryService } from "@/services/telemetryService";
 
 export default function AgentChatPage() {
-  const { language, isVietnamese, t } = useLanguage();
+  const { language, t } = useLanguage();
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
   const messagesScrollRef = useRef<HTMLDivElement>(null);
@@ -504,7 +504,7 @@ export default function AgentChatPage() {
                     <InteractiveProposalCard
                       proposal={m.proposal}
                       busy={isBusy}
-                      isVietnamese={isVietnamese}
+                      language={language}
                       currency={currency}
                       onDecision={(confirmed, actionInput) =>
                         handleDecision(m.id, m.proposal!, confirmed, actionInput)
