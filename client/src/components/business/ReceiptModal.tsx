@@ -3,6 +3,7 @@ import { Printer, Copy, Check, QrCode } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { resolveLocaleTag } from "@/lib/formatting";
 import { Sale, businessMoney } from "@/services/businessService";
 
 interface ReceiptModalProps {
@@ -29,7 +30,7 @@ export function ReceiptModal({
   bankAccountName,
   receiptFooter,
 }: ReceiptModalProps) {
-  const { isVietnamese, t } = useLanguage();
+  const { language, t } = useLanguage();
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
 
@@ -54,21 +55,21 @@ export function ReceiptModal({
 
   const paymentStatusLabel = (() => {
     if (sale.status === "Voided") {
-      return t("receipt.statusVoided", isVietnamese ? "Đã hủy" : "Voided");
+      return t("receipt.statusVoided");
     }
     switch (sale.paymentStatus) {
       case "Paid":
-        return t("receipt.statusPaid", isVietnamese ? "Đã thanh toán" : "Paid");
+        return t("receipt.statusPaid");
       case "Partially paid":
-        return t("receipt.statusPartial", isVietnamese ? "Trả một phần" : "Partially paid");
+        return t("receipt.statusPartial");
       case "Unpaid":
-        return t("receipt.statusUnpaid", isVietnamese ? "Chưa thanh toán" : "Unpaid");
+        return t("receipt.statusUnpaid");
       default:
         return sale.paymentStatus;
     }
   })();
 
-  const dateFormatted = new Date(sale.soldAt).toLocaleString(isVietnamese ? "vi-VN" : "en-US", {
+  const dateFormatted = new Date(sale.soldAt).toLocaleString(resolveLocaleTag(language), {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -83,23 +84,23 @@ export function ReceiptModal({
   const handleCopyText = async () => {
     const lines = [
       `=== ${companyName.toUpperCase()} ===`,
-      `${isVietnamese ? "HÓA ĐƠN BÁN HÀNG" : "SALES RECEIPT"}`,
-      `${isVietnamese ? "Mã đơn" : "Invoice"}: ${sale.saleNumber}`,
-      `${isVietnamese ? "Ngày" : "Date"}: ${dateFormatted}`,
-      `${isVietnamese ? "Khách hàng" : "Customer"}: ${sale.customerName}`,
-      `${isVietnamese ? "Trạng thái" : "Status"}: ${paymentStatusLabel}`,
+      t("receipt.docHeading"),
+      `${t("receipt.invoice")}: ${sale.saleNumber}`,
+      `${t("reportGen.colDate")}: ${dateFormatted}`,
+      `${t("reportGen.colCustomer")}: ${sale.customerName}`,
+      `${t("reportGen.colStatus")}: ${paymentStatusLabel}`,
       "--------------------------------",
       ...sale.items.map(
         (item) =>
           `${item.productName} (${item.quantity} ${item.unit} x ${businessMoney(item.unitPrice, sale.currency)}) = ${businessMoney(item.lineTotal, sale.currency)}`
       ),
       "--------------------------------",
-      `${isVietnamese ? "Tổng tiền" : "Total"}: ${businessMoney(sale.totalAmount, sale.currency)}`,
-      `${isVietnamese ? "Đã trả" : "Paid"}: ${businessMoney(sale.paidAmount, sale.currency)}`,
-      `${isVietnamese ? "Còn nợ" : "Balance Due"}: ${businessMoney(sale.outstandingBalance, sale.currency)}`,
-      sale.notes ? `${isVietnamese ? "Ghi chú" : "Notes"}: ${sale.notes}` : "",
+      `${t("reportGen.colTotal")}: ${businessMoney(sale.totalAmount, sale.currency)}`,
+      `${t("reportGen.colPaid")}: ${businessMoney(sale.paidAmount, sale.currency)}`,
+      `${t("receipt.balanceDue")}: ${businessMoney(sale.outstandingBalance, sale.currency)}`,
+      sale.notes ? `${t("common.notes")}: ${sale.notes}` : "",
       "--------------------------------",
-      customFooter || (isVietnamese ? "Cảm ơn quý khách!" : "Thank you for your business!"),
+      customFooter || t("receipt.thankYou"),
     ]
       .filter(Boolean)
       .join("\n");
@@ -119,10 +120,10 @@ export function ReceiptModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Printer className="h-5 w-5 text-primary" />
-            {isVietnamese ? "Hóa đơn / Phiếu bán hàng" : "Sales Receipt"}
+            {t("receipt.modalTitle")}
           </DialogTitle>
           <DialogDescription>
-            {isVietnamese ? "Xem, sao chép hoặc in phiếu bán hàng này." : "Review, copy, or print this sales receipt."}
+            {t("receipt.modalDesc")}
           </DialogDescription>
         </DialogHeader>
 
@@ -130,21 +131,21 @@ export function ReceiptModal({
         <div className="relative mt-1 rounded-xl border bg-card p-4 font-mono text-xs sm:text-sm leading-relaxed shadow-sm" id="printable-receipt">
           <div className="text-center space-y-0.5 pb-2.5 border-b border-dashed border-border/80">
             <h3 className="font-bold text-sm tracking-wide text-foreground uppercase">{companyName}</h3>
-            <p className="text-[11px] text-muted-foreground">{isVietnamese ? "PHIẾU BÁN HÀNG" : "SALES RECEIPT"}</p>
+            <p className="text-[11px] text-muted-foreground">{t("receipt.docShortHeading")}</p>
             <p className="text-xs font-semibold text-foreground/80">{sale.saleNumber}</p>
           </div>
 
           <div className="py-2.5 text-xs space-y-1 border-b border-dashed border-border/80 text-muted-foreground">
             <div className="flex justify-between">
-              <span>{isVietnamese ? "Thời gian:" : "Date:"}</span>
+              <span>{t("receipt.time")}:</span>
               <span className="font-medium text-foreground">{dateFormatted}</span>
             </div>
             <div className="flex justify-between">
-              <span>{isVietnamese ? "Khách hàng:" : "Customer:"}</span>
+              <span>{t("reportGen.colCustomer")}:</span>
               <span className="font-medium text-foreground">{sale.customerName}</span>
             </div>
             <div className="flex justify-between">
-              <span>{isVietnamese ? "Trạng thái:" : "Status:"}</span>
+              <span>{t("reportGen.colStatus")}:</span>
               <span className="font-semibold text-foreground">{paymentStatusLabel}</span>
             </div>
           </div>
@@ -152,8 +153,8 @@ export function ReceiptModal({
           {/* Items */}
           <div className="py-2.5 border-b border-dashed border-border/80 space-y-1.5">
             <div className="flex justify-between text-xs font-bold text-muted-foreground">
-              <span>{isVietnamese ? "Mặt hàng" : "Item"}</span>
-              <span>{isVietnamese ? "Thành tiền" : "Total"}</span>
+              <span>{t("receipt.item")}</span>
+              <span>{t("reportGen.colTotal")}</span>
             </div>
             {sale.items.map((item) => (
               <div key={item.id} className="text-xs">
@@ -171,16 +172,16 @@ export function ReceiptModal({
           {/* Summary */}
           <div className="pt-2.5 space-y-1 text-xs">
             <div className="flex justify-between font-bold text-foreground text-sm">
-              <span>{isVietnamese ? "TỔNG TIỀN:" : "TOTAL:"}</span>
+              <span>{t("receipt.totalUpper")}</span>
               <span>{businessMoney(sale.totalAmount, sale.currency)}</span>
             </div>
             <div className="flex justify-between text-muted-foreground">
-              <span>{isVietnamese ? "Đã thanh toán:" : "Amount Paid:"}</span>
+              <span>{t("receipt.amountPaid")}:</span>
               <span className="font-medium text-foreground">{businessMoney(sale.paidAmount, sale.currency)}</span>
             </div>
             <div className="flex justify-between font-bold text-sm">
               <span className={sale.outstandingBalance > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}>
-                {isVietnamese ? "Còn nợ:" : "Balance Due:"}
+                {t("receipt.balanceDue")}:
               </span>
               <span className={sale.outstandingBalance > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}>
                 {businessMoney(sale.outstandingBalance, sale.currency)}
@@ -190,7 +191,7 @@ export function ReceiptModal({
 
           {sale.notes && (
             <div className="mt-2.5 pt-2 border-t border-dashed border-border/80 text-[11px] text-muted-foreground italic">
-              {isVietnamese ? "Ghi chú: " : "Note: "}{sale.notes}
+              {t("receipt.noteLabel")}: {sale.notes}
             </div>
           )}
 
@@ -198,7 +199,7 @@ export function ReceiptModal({
           {vietQrUrl && showQr && (
             <div className="mt-3 pt-3 border-t border-dashed border-border/80 text-center space-y-1">
               <p className="text-[11px] font-bold uppercase tracking-wider text-foreground">
-                {t("receipt.scanVietQr", isVietnamese ? "Quét mã VietQR chuyển khoản" : "Scan VietQR to Pay")}
+                {t("receipt.scanVietQr")}
               </p>
               <div className="flex justify-center py-1">
                 <img
@@ -219,18 +220,13 @@ export function ReceiptModal({
           )}
 
           <div className="mt-3 pt-2.5 border-t border-dashed border-border/80 text-center text-[11px] text-muted-foreground">
-            {customFooter || (isVietnamese ? "Cảm ơn quý khách và hẹn gặp lại!" : "Thank you for your business!")}
+            {customFooter || t("receipt.thankYouLong")}
           </div>
         </div>
 
         {isVnd && !hasVietQr && (
           <p className="text-xs text-muted-foreground">
-            {t(
-              "receipt.configureVietQrHint",
-              isVietnamese
-                ? "Thêm tài khoản ngân hàng trong Cài đặt để hiện mã VietQR trên phiếu bán hàng."
-                : "Add your bank account in Settings to show a VietQR payment code on receipts."
-            )}
+            {t("receipt.configureVietQrHint")}
           </p>
         )}
 
@@ -244,7 +240,7 @@ export function ReceiptModal({
               className="gap-1.5 text-xs"
             >
               <QrCode className="h-3.5 w-3.5" />
-              {showQr ? (isVietnamese ? "Ẩn QR" : "Hide QR") : "VietQR"}
+              {showQr ? t("receipt.hideQr") : "VietQR"}
             </Button>
           )}
           <Button
@@ -255,7 +251,7 @@ export function ReceiptModal({
             className="gap-1.5 text-xs"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-            {copied ? (isVietnamese ? "Đã chép!" : "Copied!") : (isVietnamese ? "Sao chép" : "Copy")}
+            {copied ? t("receipt.copiedExclaim") : t("receipt.copy")}
           </Button>
           <Button
             type="button"
@@ -265,7 +261,7 @@ export function ReceiptModal({
             className="gap-1.5 text-xs"
           >
             <Printer className="h-3.5 w-3.5" />
-            {isVietnamese ? "In" : "Print"}
+            {t("receipt.print")}
           </Button>
           <Button
             type="button"
@@ -273,7 +269,7 @@ export function ReceiptModal({
             onClick={() => onOpenChange(false)}
             className="text-xs font-semibold"
           >
-            {isVietnamese ? "Đóng" : "Done"}
+            {t("common.done")}
           </Button>
         </DialogFooter>
       </DialogContent>

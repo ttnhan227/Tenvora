@@ -32,7 +32,8 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useBusinessPermissions } from "@/hooks/useBusinessPermissions";
-import { formatAppDate, formatAppDateTime } from "@/lib/formatting";
+import { formatAppDate, formatAppDateTime, resolveLocaleTag } from "@/lib/formatting";
+import { translate, type SupportedLanguage } from "@/locales";
 import {
   businessMoney,
   businessService,
@@ -65,7 +66,7 @@ function generateSupplierStatementHtml(params: {
   closingBalance: number;
   fromDate: string;
   toDate: string;
-  isVietnamese: boolean;
+  language: SupportedLanguage;
 }): string {
   const {
     companyName,
@@ -76,37 +77,30 @@ function generateSupplierStatementHtml(params: {
     closingBalance,
     fromDate,
     toDate,
-    isVietnamese,
+    language,
   } = params;
+  const tr = (key: string) => translate(language, key);
   const currency = statement.supplier.currency || "VND";
-  const locale = isVietnamese ? "vi-VN" : "en-US";
+  const locale = resolveLocaleTag(language);
   const money = (val: number) => businessMoney(val, currency);
   const periodLabel =
     fromDate || toDate
       ? `${fromDate || "..."} — ${toDate || "..."}`
-      : isVietnamese
-      ? "Tất cả thời gian"
-      : "All time";
+      : tr("stmt.allTime");
 
   const rowsHtml =
     entries.length === 0
       ? `<tr><td colspan="6" style="text-align:center;padding:18px;color:#57655d;">${escapeHtml(
-          isVietnamese ? "Không có giao dịch trong khoảng thời gian này." : "No transactions in this date range.",
+          tr("stmt.noTransactionsRange"),
         )}</td></tr>`
       : entries
           .map((entry) => {
             const typeLabel =
               entry.type === "Purchase"
-                ? isVietnamese
-                  ? "Đơn nhập hàng"
-                  : "Purchase"
+                ? tr("supDetail.typePurchase")
                 : entry.type === "Payment reversal"
-                ? isVietnamese
-                  ? "Hoàn tác thanh toán"
-                  : "Payment reversal"
-                : isVietnamese
-                ? "Thanh toán"
-                : "Payment";
+                ? tr("supDetail.typePaymentReversal")
+                : tr("stmt.typePayment");
             return `<tr>
               <td>${escapeHtml(new Date(entry.date).toLocaleDateString(locale))}</td>
               <td>${escapeHtml(typeLabel)}</td>
@@ -119,7 +113,7 @@ function generateSupplierStatementHtml(params: {
           .join("");
 
   return `<!DOCTYPE html>
-<html lang="${isVietnamese ? "vi" : "en"}">
+<html lang="${language}">
 <head>
   <meta charset="UTF-8">
   <title>${escapeHtml(companyName)} - ${escapeHtml(statement.supplier.name)}</title>
@@ -152,35 +146,35 @@ function generateSupplierStatementHtml(params: {
   <div class="sheet">
     <div class="header">
       <div>
-        <div class="eyebrow">${escapeHtml(isVietnamese ? "Sao kê công nợ nhà cung cấp" : "Supplier account statement")}</div>
+        <div class="eyebrow">${escapeHtml(tr("supDetail.stmtEyebrow"))}</div>
         <h1>${escapeHtml(companyName)}</h1>
         <div>${escapeHtml(statement.supplier.name)}${statement.supplier.phone ? ` · ${escapeHtml(statement.supplier.phone)}` : ""}</div>
       </div>
       <div class="meta">
-        <div><strong>${escapeHtml(isVietnamese ? "Kỳ đối soát" : "Period")}:</strong> ${escapeHtml(periodLabel)}</div>
-        <div><strong>${escapeHtml(isVietnamese ? "Ngày in" : "Printed")}:</strong> ${escapeHtml(new Date().toLocaleDateString(locale))}</div>
+        <div><strong>${escapeHtml(tr("stmt.periodLabel"))}:</strong> ${escapeHtml(periodLabel)}</div>
+        <div><strong>${escapeHtml(tr("supDetail.printed"))}:</strong> ${escapeHtml(new Date().toLocaleDateString(locale))}</div>
       </div>
     </div>
     <div class="kpis">
-      <div class="kpi"><div class="kpi-label">${escapeHtml(isVietnamese ? "Tổng tiền nhập" : "Total purchases")}</div><div class="kpi-value">${escapeHtml(money(totalDebits))}</div></div>
-      <div class="kpi"><div class="kpi-label">${escapeHtml(isVietnamese ? "Đã thanh toán" : "Total paid")}</div><div class="kpi-value credit">${escapeHtml(money(totalCredits))}</div></div>
-      <div class="kpi"><div class="kpi-label">${escapeHtml(isVietnamese ? "Cửa hàng còn nợ NCC" : "We owe")}</div><div class="kpi-value debt">${escapeHtml(money(closingBalance))}</div></div>
+      <div class="kpi"><div class="kpi-label">${escapeHtml(tr("supDetail.totalPurchases"))}</div><div class="kpi-value">${escapeHtml(money(totalDebits))}</div></div>
+      <div class="kpi"><div class="kpi-label">${escapeHtml(tr("customers.csvTotalPaid"))}</div><div class="kpi-value credit">${escapeHtml(money(totalCredits))}</div></div>
+      <div class="kpi"><div class="kpi-label">${escapeHtml(tr("supDetail.weOweCol"))}</div><div class="kpi-value debt">${escapeHtml(money(closingBalance))}</div></div>
     </div>
     <table>
       <thead>
         <tr>
-          <th>${escapeHtml(isVietnamese ? "Ngày" : "Date")}</th>
-          <th>${escapeHtml(isVietnamese ? "Loại" : "Type")}</th>
-          <th>${escapeHtml(isVietnamese ? "Chứng từ" : "Reference")}</th>
-          <th class="num">${escapeHtml(isVietnamese ? "Nhập hàng" : "Purchased")}</th>
-          <th class="num">${escapeHtml(isVietnamese ? "Đã trả" : "Paid")}</th>
-          <th class="num">${escapeHtml(isVietnamese ? "Còn nợ NCC" : "Balance")}</th>
+          <th>${escapeHtml(tr("reportGen.colDate"))}</th>
+          <th>${escapeHtml(tr("stmt.colType"))}</th>
+          <th>${escapeHtml(tr("stmt.colRef"))}</th>
+          <th class="num">${escapeHtml(tr("suppliers.purchaseBtn"))}</th>
+          <th class="num">${escapeHtml(tr("biz.paidOut"))}</th>
+          <th class="num">${escapeHtml(tr("supDetail.weOweCol"))}</th>
         </tr>
       </thead>
       <tbody>${rowsHtml}</tbody>
       <tfoot>
         <tr>
-          <td colspan="3">${escapeHtml(isVietnamese ? "TỔNG CỘNG" : "TOTAL")}</td>
+          <td colspan="3">${escapeHtml(tr("reportGen.totalUpper"))}</td>
           <td class="num">${escapeHtml(money(totalDebits))}</td>
           <td class="num credit">${escapeHtml(money(totalCredits))}</td>
           <td class="num">${escapeHtml(money(closingBalance))}</td>
@@ -235,7 +229,7 @@ function printSupplierStatement(html: string): void {
 export default function SupplierDetailPage() {
   const { id = "" } = useParams();
   const { user } = useAuth();
-  const { isVietnamese, t } = useLanguage();
+  const { language, t } = useLanguage();
   const { canManageRecords } = useBusinessPermissions();
 
   const [payOpen, setPayOpen] = useState(false);
@@ -256,9 +250,7 @@ export default function SupplierDetailPage() {
   });
 
   const methodLabel = (method: string) =>
-    isVietnamese
-      ? ({ Cash: "Tiền mặt", "Bank transfer": "Chuyển khoản", Card: "Thẻ", Other: "Khác" }[method] ?? method)
-      : method;
+    ({ Cash: t("biz.methodCash"), "Bank transfer": t("biz.methodTransfer"), Card: t("biz.methodCard"), Other: t("biz.methodOther") }[method] ?? method);
 
   const filteredStatement = useMemo(() => {
     const st = statementQuery.data;
@@ -324,7 +316,7 @@ export default function SupplierDetailPage() {
                 <Button variant="outline" asChild className="gap-2">
                   <Link to={`/purchases?create=1&supplier=${supplier.id}`}>
                     <Plus className="h-4 w-4" />
-                    {isVietnamese ? "Nhập hàng" : "New purchase"}
+                    {t("suppliers.purchaseBtn")}
                   </Link>
                 </Button>
               )}
@@ -339,7 +331,7 @@ export default function SupplierDetailPage() {
         </div>
 
         {detailQuery.isLoading ? (
-          <LoadingState label={isVietnamese ? "Đang mở hồ sơ nhà cung cấp…" : "Loading supplier details…"} />
+          <LoadingState label={t("supDetail.loading")} />
         ) : detailQuery.isError ? (
           <QueryErrorState
             error={detailQuery.error}
@@ -351,8 +343,8 @@ export default function SupplierDetailPage() {
         ) : !supplier ? (
           <EmptyState
             icon={Truck}
-            title={isVietnamese ? "Không tìm thấy nhà cung cấp" : "Supplier not found"}
-            description={isVietnamese ? "Nhà cung cấp này không tồn tại hoặc đã bị xóa." : "This supplier does not exist."}
+            title={t("supDetail.notFoundTitle")}
+            description={t("supDetail.notFoundDesc")}
           />
         ) : (
           <>
@@ -391,16 +383,16 @@ export default function SupplierDetailPage() {
 
               <div className="mt-6 grid gap-4 sm:grid-cols-3">
                 <MoneyCard
-                  label={isVietnamese ? "Tổng tiền đã nhập" : "Total purchased"}
+                  label={t("supDetail.totalPurchases")}
                   value={businessMoney(supplier.totalPurchases, supplier.currency)}
-                  detail={isVietnamese ? `${supplier.purchaseCount} đơn nhập hàng` : `${supplier.purchaseCount} purchases`}
+                  detail={t("suppliers.purchaseCount", { count: supplier.purchaseCount })}
                   icon={Truck}
                   tone="plain"
                 />
                 <MoneyCard
-                  label={isVietnamese ? "Đã thanh toán" : "Total paid"}
+                  label={t("customers.csvTotalPaid")}
                   value={businessMoney(supplier.totalPaid, supplier.currency)}
-                  detail={isVietnamese ? "Đã thanh toán cho NCC" : "Paid to supplier"}
+                  detail={t("supDetail.paidToSupplier")}
                   icon={WalletCards}
                   tone="good"
                 />
@@ -409,12 +401,8 @@ export default function SupplierDetailPage() {
                   value={businessMoney(supplier.outstandingBalance, supplier.currency)}
                   detail={
                     supplier.outstandingBalance > 0
-                      ? isVietnamese
-                        ? "Số dư cửa hàng còn nợ NCC"
-                        : "Remaining balance we owe"
-                      : isVietnamese
-                      ? "Đã thanh toán đủ"
-                      : "Settled in full"
+                      ? t("supDetail.remainingWeOwe")
+                      : t("biz.settledInFull")
                   }
                   icon={FileText}
                   tone={supplier.outstandingBalance > 0 ? "attention" : "plain"}
@@ -424,17 +412,13 @@ export default function SupplierDetailPage() {
 
             <section className="space-y-3">
               <h2 className="text-lg font-bold">
-                {isVietnamese ? `Đơn nhập hàng (${purchases.length})` : `Purchases (${purchases.length})`}
+                {t("supDetail.purchasesHeading", { count: purchases.length })}
               </h2>
               {purchases.length === 0 ? (
                 <EmptyState
                   icon={Truck}
-                  title={isVietnamese ? "Chưa có đơn nhập hàng" : "No purchases yet"}
-                  description={
-                    isVietnamese
-                      ? "Các đơn nhập hàng từ nhà cung cấp này sẽ hiển thị tại đây."
-                      : "Purchases recorded from this supplier will appear here."
-                  }
+                  title={t("purchases.emptyTitleNew")}
+                  description={t("supDetail.noPurchasesDesc")}
                 />
               ) : (
                 <div className="space-y-3">
@@ -453,7 +437,7 @@ export default function SupplierDetailPage() {
                       <div className="text-right">
                         <p className="text-lg font-bold tabular-nums">{businessMoney(p.totalAmount, p.currency)}</p>
                         <p className="text-xs text-muted-foreground">
-                          {isVietnamese ? "Đã trả" : "Paid"}: {businessMoney(p.paidAmount, p.currency)}
+                          {t("biz.paidOut")}: {businessMoney(p.paidAmount, p.currency)}
                         </p>
                         {p.outstandingBalance > 0 && p.status !== "Voided" && (
                           <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
@@ -470,7 +454,7 @@ export default function SupplierDetailPage() {
             {payments.length > 0 && (
               <section className="space-y-3">
                 <h2 className="text-lg font-bold">
-                  {isVietnamese ? `Lịch sử thanh toán (${payments.length})` : `Payment history (${payments.length})`}
+                  {t("supDetail.paymentHistoryHeading", { count: payments.length })}
                 </h2>
                 <div className="paper-card divide-y">
                   {payments.map((payment) => (
@@ -492,7 +476,7 @@ export default function SupplierDetailPage() {
                         </p>
                         {payment.isReversed && (
                           <span className="text-[11px] font-semibold text-destructive">
-                            {isVietnamese ? "Đã hoàn tác" : "Reversed"}
+                            {t("biz.reversed")}
                           </span>
                         )}
                       </div>
@@ -576,7 +560,7 @@ export default function SupplierDetailPage() {
           </div>
 
           {statementQuery.isLoading ? (
-            <LoadingState label={isVietnamese ? "Đang tải sao kê…" : "Loading statement…"} />
+            <LoadingState label={t("supDetail.loadingStatement")} />
           ) : statementQuery.isError ? (
             <QueryErrorState
               error={statementQuery.error}
@@ -590,7 +574,7 @@ export default function SupplierDetailPage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="rounded-xl border bg-muted/20 p-3">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {isVietnamese ? "Tổng tiền nhập" : "Total purchased"}
+                    {t("supDetail.totalPurchases")}
                   </p>
                   <p className="mt-1 text-lg font-bold tabular-nums">
                     {businessMoney(filteredStatement.totalDebits, statementQuery.data.supplier.currency)}
@@ -598,7 +582,7 @@ export default function SupplierDetailPage() {
                 </div>
                 <div className="rounded-xl border bg-muted/20 p-3">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {isVietnamese ? "Đã thanh toán" : "Total paid"}
+                    {t("customers.csvTotalPaid")}
                   </p>
                   <p className="mt-1 text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                     {businessMoney(filteredStatement.totalCredits, statementQuery.data.supplier.currency)}
@@ -618,18 +602,18 @@ export default function SupplierDetailPage() {
                 <table className="w-full text-sm">
                   <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
                     <tr>
-                      <th className="px-3 py-2 text-left">{isVietnamese ? "Ngày" : "Date"}</th>
-                      <th className="px-3 py-2 text-left">{isVietnamese ? "Giao dịch" : "Transaction"}</th>
-                      <th className="px-3 py-2 text-right">{isVietnamese ? "Nhập hàng" : "Purchased"}</th>
-                      <th className="px-3 py-2 text-right">{isVietnamese ? "Đã trả" : "Paid"}</th>
-                      <th className="px-3 py-2 text-right">{isVietnamese ? "Còn nợ NCC" : "Balance"}</th>
+                      <th className="px-3 py-2 text-left">{t("reportGen.colDate")}</th>
+                      <th className="px-3 py-2 text-left">{t("supDetail.colTransaction")}</th>
+                      <th className="px-3 py-2 text-right">{t("suppliers.purchaseBtn")}</th>
+                      <th className="px-3 py-2 text-right">{t("biz.paidOut")}</th>
+                      <th className="px-3 py-2 text-right">{t("supDetail.weOweCol")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
                     {filteredStatement.entries.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">
-                          {isVietnamese ? "Chưa có giao dịch trong kỳ này." : "No transactions in this period."}
+                          {t("supDetail.noTransactionsPeriod")}
                         </td>
                       </tr>
                     ) : (
@@ -679,14 +663,14 @@ export default function SupplierDetailPage() {
                       closingBalance: filteredStatement.closingBalance,
                       fromDate,
                       toDate,
-                      isVietnamese,
+                      language,
                     });
                     printSupplierStatement(html);
                   }}
                   className="gap-2"
                 >
                   <Printer className="h-4 w-4" />
-                  {isVietnamese ? "In sao kê" : "Print statement"}
+                  {t("supDetail.printStatement")}
                 </Button>
               </div>
             </div>

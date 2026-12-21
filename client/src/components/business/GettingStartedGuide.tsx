@@ -19,13 +19,6 @@ import { Button } from "@/components/ui/button";
 import { getProfileOrDefault, BusinessType } from "@/data/businessProfiles";
 import { useLanguage } from "@/contexts/LanguageContext";
 
-const viProfileCopy: Record<BusinessType, { shortLabel: string; badge: string; description: string; steps: Array<[string, string, string]> }> = {
-  retail: { shortLabel: "Bán lẻ", badge: "Hàng hoá & kho", description: "Phù hợp với cửa hàng tạp hoá, thời trang, điện tử và các điểm bán hàng hoá.", steps: [["Thêm hàng hoá đầu tiên", "Lưu tên, giá và đơn vị để ghi đơn nhanh hơn.", "Thêm hàng hoá"], ["Ghi đơn bán đầu tiên", "Chọn hàng, khách mua và tình trạng thanh toán.", "Ghi đơn bán"], ["Thêm nhà cung cấp", "Theo dõi hàng nhập và số tiền còn nợ nhà cung cấp.", "Thêm nhà cung cấp"]] },
-  services: { shortLabel: "Dịch vụ", badge: "Khách hàng & hoá đơn", description: "Phù hợp với tư vấn, sửa chữa, làm đẹp, làm tự do và các doanh nghiệp dịch vụ.", steps: [["Thêm khách hàng đầu tiên", "Lưu thông tin liên hệ và lịch sử thanh toán.", "Thêm khách hàng"], ["Ghi đơn dịch vụ", "Tính tiền dịch vụ với thanh toán đủ hoặc một phần.", "Ghi đơn bán"], ["Ghi chi phí công việc", "Theo dõi vật tư, đi lại và các chi phí liên quan.", "Thêm khoản chi"]] },
-  food: { shortLabel: "Ăn uống", badge: "Bán hàng & chi phí hằng ngày", description: "Phù hợp với quán ăn, cà phê, tiệm bánh và các điểm bán đồ ăn thức uống.", steps: [["Ghi đơn bán đầu tiên", "Ghi món, số tiền và phương thức thanh toán.", "Ghi đơn bán"], ["Ghi nguyên liệu và chi phí", "Theo dõi thực phẩm, đá, gas, ly và điện nước.", "Thêm khoản chi"], ["Xem tiền đã thu trong ngày", "Theo dõi doanh thu và thanh toán tự động.", "Xem sổ bán hàng"]] },
-  simple: { shortLabel: "Sổ thu chi", badge: "Đơn giản & rõ ràng", description: "Sổ thu chi gọn nhẹ cho người chỉ cần theo dõi tiền vào và tiền ra.", steps: [["Ghi tiền vào", "Ghi khoản tiền doanh nghiệp nhận được hôm nay.", "Ghi khoản thu"], ["Ghi tiền ra", "Ghi tiền thuê, hoá đơn và các chi phí hằng ngày.", "Ghi khoản chi"], ["Kiểm tra sổ", "Xem tổng tiền bán, đã thu và đã chi.", "Xem sổ ghi chép"]] },
-};
-
 interface GettingStartedGuideProps {
   companyName: string;
   currency: string;
@@ -39,13 +32,13 @@ export function GettingStartedGuide({
   businessType,
   hasActivity,
 }: GettingStartedGuideProps) {
-  const { isVietnamese, t } = useLanguage();
+  const { t } = useLanguage();
   const [dismissed, setDismissed] = useState(false);
   const profile = getProfileOrDefault(businessType as BusinessType);
-  const localized = viProfileCopy[profile.type];
-  const shortLabel = isVietnamese ? localized.shortLabel : profile.shortLabel;
-  const badge = isVietnamese ? localized.badge : profile.badge;
-  const description = isVietnamese ? localized.description : profile.description;
+  const prefix = `guide.${profile.type}`;
+  const shortLabel = t(`${prefix}.shortLabel`);
+  const badge = t(`${prefix}.badge`);
+  const description = t(`${prefix}.description`);
 
   if (dismissed) {
     return (
@@ -53,13 +46,13 @@ export function GettingStartedGuide({
         <span className="flex items-center gap-2">
           <Sparkles className="h-3.5 w-3.5 text-primary" />
           <span>
-            {isVietnamese ? "Đã thiết lập cho" : "Configured for"} <strong className="text-foreground">{shortLabel}</strong> · {isVietnamese ? "Tiền tệ" : "Currency"}:{" "}
+            {t("guide.configuredFor")} <strong className="text-foreground">{shortLabel}</strong> · {t("common.currency")}:{" "}
             <strong className="text-foreground">{currency}</strong>
           </span>
         </span>
         <div className="flex items-center gap-2">
           <Link to="/settings" className="font-semibold text-primary hover:underline">
-            {isVietnamese ? "Tuỳ chỉnh" : "Customize"}
+            {t("guide.customize")}
           </Link>
           <span className="text-border">·</span>
           <button
@@ -67,7 +60,7 @@ export function GettingStartedGuide({
             onClick={() => setDismissed(false)}
             className="font-semibold text-muted-foreground hover:text-foreground"
           >
-            {isVietnamese ? "Hiện hướng dẫn" : "Show guide"}
+            {t("guide.showGuide")}
           </button>
         </div>
       </div>
@@ -76,7 +69,7 @@ export function GettingStartedGuide({
 
   return (
     <section
-      aria-label={isVietnamese ? "Hướng dẫn bắt đầu" : "Getting started guide"}
+      aria-label={t("guide.ariaLabel")}
       className="paper-card relative overflow-hidden border-primary/25 bg-linear-to-br from-card via-card to-accent/25 p-5 sm:p-6"
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -87,15 +80,15 @@ export function GettingStartedGuide({
               <span>{badge}</span>
             </span>
             <span className="text-xs text-muted-foreground">
-              {isVietnamese ? "Dùng đơn vị" : "Operating in"} <strong className="text-foreground">{currency}</strong>
+              {t("guide.operatingIn")} <strong className="text-foreground">{currency}</strong>
             </span>
           </div>
 
           <h2 className="mt-2 text-xl font-bold sm:text-2xl">
-            {hasActivity ? (isVietnamese ? `Chào mừng bạn trở lại ${companyName}` : `Welcome back to ${companyName}`) : (isVietnamese ? `Bắt đầu thiết lập ${companyName}` : `Let’s get ${companyName} up and running`)}
+            {hasActivity ? t("guide.welcomeBack", { name: companyName }) : t("guide.getRunning", { name: companyName })}
           </h2>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
-            {description} {isVietnamese ? "Dưới đây là các bước đầu tiên nên làm." : "Here are the recommended first steps to keep your notebook organized."}
+            {description} {t("guide.recommendedSteps")}
           </p>
         </div>
 
@@ -108,13 +101,13 @@ export function GettingStartedGuide({
           >
             <Link to="/settings">
               <Settings2 className="h-3.5 w-3.5 text-muted-foreground" />
-              <span>{isVietnamese ? "Mở cài đặt" : "Open settings"}</span>
+              <span>{t("guide.openSettings")}</span>
             </Link>
           </Button>
           <button
             type="button"
-            aria-label={isVietnamese ? "Ẩn hướng dẫn" : "Dismiss guide"}
-            title={isVietnamese ? "Ẩn hướng dẫn" : "Dismiss guide"}
+            aria-label={t("guide.dismissGuide")}
+            title={t("guide.dismissGuide")}
             onClick={() => setDismissed(true)}
             className="friendly-focus inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary"
           >
@@ -152,10 +145,10 @@ export function GettingStartedGuide({
       <div className="mt-6 grid gap-3 sm:grid-cols-3">
         {profile.starterSteps.map((step, index) => {
           const StepIcon = getStepIcon(index, profile.type);
-          const viStep = localized.steps[index];
-          const title = isVietnamese ? viStep[0] : step.title;
-          const stepDescription = isVietnamese ? viStep[1] : step.description;
-          const actionLabel = isVietnamese ? viStep[2] : step.actionLabel;
+          const stepKey = `${prefix}.s${index + 1}`;
+          const title = t(`${stepKey}.title`);
+          const stepDescription = t(`${stepKey}.desc`);
+          const actionLabel = t(`${stepKey}.cta`);
           return (
             <div
               key={step.title}
@@ -166,7 +159,7 @@ export function GettingStartedGuide({
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary text-primary">
                     <StepIcon className="h-4 w-4" />
                   </span>
-                  <span className="text-xs font-bold text-muted-foreground">{isVietnamese ? "Bước" : "Step"} {index + 1}</span>
+                  <span className="text-xs font-bold text-muted-foreground">{t("guide.stepN", { n: index + 1 })}</span>
                 </div>
                 <h3 className="mt-3 text-sm font-bold text-foreground">{title}</h3>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{stepDescription}</p>

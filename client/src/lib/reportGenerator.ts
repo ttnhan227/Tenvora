@@ -1,4 +1,6 @@
 import { BusinessActivity, BusinessCustomer, BusinessExpense, Purchase, Sale, Supplier, businessMoney } from "@/services/businessService";
+import { resolveLocaleTag } from "@/lib/formatting";
+import { translate, type SupportedLanguage } from "@/locales";
 
 export interface BusinessReportData {
   companyName: string;
@@ -10,7 +12,8 @@ export interface BusinessReportData {
   periodLabel: string;
   dateRangeLabel?: string;
   generatedAt?: string;
-  isVietnamese: boolean;
+  language?: SupportedLanguage;
+  isVietnamese?: boolean;
 
   // Executive figures
   totalSales: number;
@@ -37,6 +40,12 @@ export interface BusinessReportData {
   recentActivity?: BusinessActivity[];
 }
 
+function resolveReportLanguage(data: Pick<BusinessReportData, "language" | "isVietnamese">): SupportedLanguage {
+  if (data.language) return data.language;
+  if (data.isVietnamese) return "vi";
+  return "en";
+}
+
 export function generateBusinessReportHtml(data: BusinessReportData): string {
   const {
     companyName,
@@ -46,7 +55,6 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
     currency,
     periodLabel,
     dateRangeLabel,
-    isVietnamese,
     totalSales,
     salesCount,
     totalCollected,
@@ -64,8 +72,12 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
     unpaidSuppliers = [],
   } = data;
 
+  const lang = resolveReportLanguage(data);
+  const localeTag = resolveLocaleTag(lang);
+  const tr = (key: string, params?: Record<string, string | number>) => translate(lang, key, params);
+
   const genDate = new Date();
-  const formattedGenDate = genDate.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US", {
+  const formattedGenDate = genDate.toLocaleDateString(localeTag, {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -78,7 +90,7 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
   // Group expenses by category
   const expenseByCategory: Record<string, number> = {};
   for (const exp of expenses) {
-    const cat = exp.category || (isVietnamese ? "Chi phí khác" : "Other expenses");
+    const cat = exp.category || tr("reportGen.otherExpenses");
     expenseByCategory[cat] = (expenseByCategory[cat] || 0) + exp.amount;
   }
   const expenseCategoryEntries = Object.entries(expenseByCategory).sort((a, b) => b[1] - a[1]);
@@ -88,11 +100,11 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
   const profitBg = netProfit >= 0 ? "#ecfdf5" : "#fef2f2";
 
   return `<!DOCTYPE html>
-<html lang="${isVietnamese ? "vi" : "en"}">
+<html lang="${lang}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${isVietnamese ? "Báo cáo kinh doanh" : "Business Statement"} - ${escapeHtml(companyName)} (${escapeHtml(periodLabel)})</title>
+  <title>${escapeHtml(tr("reportGen.title"))} - ${escapeHtml(companyName)} (${escapeHtml(periodLabel)})</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -539,7 +551,7 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
           <path d="M6 6h10"></path>
           <path d="M6 10h10"></path>
         </svg>
-        TENVORA STORE MANAGER &bull; ${isVietnamese ? "BÁO CÁO TÀI CHÍNH" : "FINANCIAL STATEMENT"}
+        TENVORA STORE MANAGER &bull; ${escapeHtml(tr("reportGen.brandTag"))}
       </div>
       <div class="actions">
         <button type="button" id="tenvora-print-btn" class="btn btn-light">
@@ -548,7 +560,7 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
             <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
             <rect x="6" y="14" width="12" height="8"></rect>
           </svg>
-          ${isVietnamese ? "In / Lưu thành PDF" : "Print / Save as PDF"}
+          ${escapeHtml(tr("reportGen.printPdf"))}
         </button>
       </div>
     </div>
@@ -559,20 +571,20 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
         <div>
           <h1 class="company-title">${escapeHtml(companyName)}</h1>
           <div style="display: flex; gap: 8px; align-items: center; margin-top: 4px;">
-            <span class="company-badge">${escapeHtml(businessType || (isVietnamese ? "Cửa hàng bán lẻ" : "Retail Store"))}</span>
-            ${ownerName ? `<span style="font-size: 13px; color: var(--ink-muted);">&bull; ${isVietnamese ? "Chủ cơ sở" : "Owner"}: <strong>${escapeHtml(ownerName)}</strong></span>` : ""}
-            ${phone ? `<span style="font-size: 13px; color: var(--ink-muted);">&bull; SĐT: ${escapeHtml(phone)}</span>` : ""}
+            <span class="company-badge">${escapeHtml(businessType || tr("reportGen.retailStore"))}</span>
+            ${ownerName ? `<span style="font-size: 13px; color: var(--ink-muted);">&bull; ${escapeHtml(tr("reportGen.owner"))}: <strong>${escapeHtml(ownerName)}</strong></span>` : ""}
+            ${phone ? `<span style="font-size: 13px; color: var(--ink-muted);">&bull; ${escapeHtml(tr("reportGen.phoneShort"))}: ${escapeHtml(phone)}</span>` : ""}
           </div>
         </div>
         <div class="report-meta">
-          <div>${isVietnamese ? "Thời gian tạo" : "Generated"}: <strong>${formattedGenDate}</strong></div>
-          <div>${isVietnamese ? "Đơn vị tiền tệ" : "Currency"}: <strong>${currency}</strong></div>
-          ${dateRangeLabel ? `<div>${isVietnamese ? "Khoảng thời gian" : "Period range"}: <strong>${escapeHtml(dateRangeLabel)}</strong></div>` : ""}
+          <div>${escapeHtml(tr("reportGen.generated"))}: <strong>${formattedGenDate}</strong></div>
+          <div>${escapeHtml(tr("reportGen.currency"))}: <strong>${currency}</strong></div>
+          ${dateRangeLabel ? `<div>${escapeHtml(tr("reportGen.periodRange"))}: <strong>${escapeHtml(dateRangeLabel)}</strong></div>` : ""}
         </div>
       </div>
 
       <div class="report-headline">
-        <div class="report-name">${isVietnamese ? "BÁO CÁO HOẠT ĐỘNG & TỔNG KẾT KINH DOANH" : "BUSINESS & FINANCIAL STATEMENT"}</div>
+        <div class="report-name">${escapeHtml(tr("reportGen.headline"))}</div>
         <div class="period-badge">${escapeHtml(periodLabel)}</div>
       </div>
     </header>
@@ -582,27 +594,27 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
       <!-- KPI Executive Grid -->
       <section class="kpi-grid">
         <div class="kpi-card">
-          <div class="kpi-label">${isVietnamese ? "Tổng doanh thu" : "Gross Revenue"}</div>
+          <div class="kpi-label">${escapeHtml(tr("reportGen.grossRevenue"))}</div>
           <div class="kpi-value">${money(totalSales)}</div>
-          <div class="kpi-detail">${salesCount} ${isVietnamese ? "đơn hàng ghi nhận" : "sales completed"}</div>
+          <div class="kpi-detail">${salesCount} ${escapeHtml(tr("reportGen.salesCompleted"))}</div>
         </div>
 
         <div class="kpi-card">
-          <div class="kpi-label">${isVietnamese ? "Tiền mặt thực thu" : "Cash Collected"}</div>
+          <div class="kpi-label">${escapeHtml(tr("reportGen.cashCollected"))}</div>
           <div class="kpi-value">${money(totalCollected)}</div>
-          <div class="kpi-detail">${isVietnamese ? "Thanh toán đã nhận" : "Customer payments received"}</div>
+          <div class="kpi-detail">${escapeHtml(tr("reportGen.paymentsReceived"))}</div>
         </div>
 
         <div class="kpi-card">
-          <div class="kpi-label">${isVietnamese ? "Tổng chi tiêu & nhập hàng" : "Outflow & Spend"}</div>
+          <div class="kpi-label">${escapeHtml(tr("reportGen.outflowSpend"))}</div>
           <div class="kpi-value">${money(totalExpenses + totalPurchases)}</div>
-          <div class="kpi-detail">${money(totalExpenses)} ${isVietnamese ? "chi phí" : "exp."} + ${money(totalPurchases)} ${isVietnamese ? "nhập" : "purch."}</div>
+          <div class="kpi-detail">${money(totalExpenses)} ${escapeHtml(tr("reportGen.expShort"))} + ${money(totalPurchases)} ${escapeHtml(tr("reportGen.purchShort"))}</div>
         </div>
 
         <div class="kpi-card highlight">
-          <div class="kpi-label">${isVietnamese ? "Lợi nhuận kinh doanh" : "Net Operating Profit"}</div>
+          <div class="kpi-label">${escapeHtml(tr("reportGen.netOperatingProfit"))}</div>
           <div class="kpi-value profit">${money(netProfit)}</div>
-          <div class="kpi-detail">${isVietnamese ? "Tỷ suất LN" : "Margin"}: ~${profitMargin}%</div>
+          <div class="kpi-detail">${escapeHtml(tr("reportGen.margin"))}: ~${profitMargin}%</div>
         </div>
       </section>
 
@@ -611,10 +623,10 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
         <div class="debt-card">
           <div>
             <div style="font-size: 12px; font-weight: 700; color: var(--amber); text-transform: uppercase;">
-              ${isVietnamese ? "Khoản phải thu (Khách còn nợ)" : "Accounts Receivable"}
+              ${escapeHtml(tr("reportGen.receivablesTitle"))}
             </div>
             <div style="font-size: 12px; color: var(--ink-muted); margin-top: 2px;">
-              ${unpaidCustomers.length} ${isVietnamese ? "khách hàng chưa thanh toán đủ" : "customers with balances"}
+              ${unpaidCustomers.length} ${escapeHtml(tr("reportGen.customersWithBalances"))}
             </div>
           </div>
           <div style="font-family: 'Plus Jakarta Sans', 'Be Vietnam Pro', sans-serif; font-size: 20px; font-weight: 700; color: var(--amber);" class="tabular">
@@ -625,10 +637,10 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
         <div class="debt-card">
           <div>
             <div style="font-size: 12px; font-weight: 700; color: var(--ink); text-transform: uppercase;">
-              ${isVietnamese ? "Khoản phải trả (Nợ nhà cung cấp)" : "Accounts Payable"}
+              ${escapeHtml(tr("reportGen.payablesTitle"))}
             </div>
             <div style="font-size: 12px; color: var(--ink-muted); margin-top: 2px;">
-              ${unpaidSuppliers.length} ${isVietnamese ? "nhà cung cấp cần thanh toán" : "suppliers with balances"}
+              ${unpaidSuppliers.length} ${escapeHtml(tr("reportGen.suppliersWithBalances"))}
             </div>
           </div>
           <div style="font-family: 'Plus Jakarta Sans', 'Be Vietnam Pro', sans-serif; font-size: 20px; font-weight: 700; color: var(--ink);" class="tabular">
@@ -641,8 +653,8 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
       ${expenseCategoryEntries.length > 0 ? `
       <section>
         <h2 class="section-title">
-          ${isVietnamese ? "1. Phân bổ chi phí hoạt động" : "1. Operating Expenses Breakdown"}
-          <span class="count-tag">${expenseCategoryEntries.length} ${isVietnamese ? "danh mục" : "categories"}</span>
+          ${escapeHtml(tr("reportGen.secExpenses"))}
+          <span class="count-tag">${expenseCategoryEntries.length} ${escapeHtml(tr("reportGen.categoriesUnit"))}</span>
         </h2>
         <div class="expense-grid">
           ${expenseCategoryEntries.map(([cat, amt]) => `
@@ -656,10 +668,10 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
           <table class="data-table" style="margin-top: 12px;">
             <thead>
               <tr>
-                <th style="width: 14%;">${isVietnamese ? "Ngày" : "Date"}</th>
-                <th style="width: 20%;">${isVietnamese ? "Danh mục" : "Category"}</th>
-                <th>${isVietnamese ? "Diễn giải" : "Description"}</th>
-                <th class="text-right" style="width: 18%;">${isVietnamese ? "Số tiền" : "Amount"}</th>
+                <th style="width: 14%;">${escapeHtml(tr("reportGen.colDate"))}</th>
+                <th style="width: 20%;">${escapeHtml(tr("reportGen.colCategory"))}</th>
+                <th>${escapeHtml(tr("reportGen.colDescription"))}</th>
+                <th class="text-right" style="width: 18%;">${escapeHtml(tr("reportGen.colAmount"))}</th>
               </tr>
             </thead>
             <tbody>
@@ -680,33 +692,35 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
       <!-- Section: Sales Invoices -->
       <section>
         <h2 class="section-title">
-          ${isVietnamese ? "2. Danh sách đơn bán hàng trong kỳ" : "2. Sales Ledger"}
-          <span class="count-tag">${sales.length} ${isVietnamese ? "đơn bán" : "sales"}</span>
+          ${escapeHtml(tr("reportGen.secSales"))}
+          <span class="count-tag">${sales.length} ${escapeHtml(tr("reportGen.salesUnit"))}</span>
         </h2>
         ${sales.length === 0 ? `
           <p style="color: var(--ink-muted); font-style: italic; margin-bottom: 20px;">
-            ${isVietnamese ? "Không có đơn bán nào phát sinh trong kỳ này." : "No sales recorded during this period."}
+            ${escapeHtml(tr("reportGen.noSalesPeriod"))}
           </p>
         ` : `
           <table class="data-table">
             <thead>
               <tr>
-                <th style="width: 14%;">${isVietnamese ? "Mã đơn" : "Invoice #"}</th>
-                <th style="width: 14%;">${isVietnamese ? "Ngày bán" : "Date"}</th>
-                <th>${isVietnamese ? "Khách hàng" : "Customer"}</th>
-                <th class="text-right" style="width: 16%;">${isVietnamese ? "Tổng tiền" : "Total"}</th>
-                <th class="text-right" style="width: 16%;">${isVietnamese ? "Đã thu" : "Collected"}</th>
-                <th class="text-right" style="width: 16%;">${isVietnamese ? "Còn nợ" : "Balance"}</th>
-                <th class="text-center" style="width: 12%;">${isVietnamese ? "Trạng thái" : "Status"}</th>
+                <th style="width: 14%;">${escapeHtml(tr("reportGen.colInvoice"))}</th>
+                <th style="width: 14%;">${escapeHtml(tr("reportGen.colSaleDate"))}</th>
+                <th>${escapeHtml(tr("reportGen.colCustomer"))}</th>
+                <th class="text-right" style="width: 16%;">${escapeHtml(tr("reportGen.colTotal"))}</th>
+                <th class="text-right" style="width: 16%;">${escapeHtml(tr("reportGen.colCollected"))}</th>
+                <th class="text-right" style="width: 16%;">${escapeHtml(tr("reportGen.colBalance"))}</th>
+                <th class="text-center" style="width: 12%;">${escapeHtml(tr("reportGen.colStatus"))}</th>
               </tr>
             </thead>
             <tbody>
               ${sales.map(s => {
                 const statusClass = s.paymentStatus === "Paid" ? "status-paid" : s.paymentStatus === "Partially paid" ? "status-partial" : "status-unpaid";
-                const statusText = isVietnamese
-                  ? s.paymentStatus === "Paid" ? "Đã thu" : s.paymentStatus === "Partially paid" ? "Thu một phần" : "Chưa thu"
-                  : s.paymentStatus;
-                const d = new Date(s.soldAt).toLocaleDateString(isVietnamese ? "vi-VN" : "en-US", { year: "numeric", month: "2-digit", day: "2-digit" });
+                const statusText = s.paymentStatus === "Paid"
+                  ? tr("receipt.statusPaid")
+                  : s.paymentStatus === "Partially paid"
+                  ? tr("receipt.statusPartial")
+                  : tr("receipt.statusUnpaid");
+                const d = new Date(s.soldAt).toLocaleDateString(localeTag, { year: "numeric", month: "2-digit", day: "2-digit" });
                 return `
                 <tr>
                   <td class="font-bold">${escapeHtml(s.saleNumber)}</td>
@@ -715,14 +729,14 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
                   <td class="text-right tabular font-semibold">${money(s.totalAmount)}</td>
                   <td class="text-right tabular">${money(s.paidAmount)}</td>
                   <td class="text-right tabular font-bold" style="${s.outstandingBalance > 0 ? "color: var(--amber);" : ""}">${money(s.outstandingBalance)}</td>
-                  <td class="text-center"><span class="status-badge ${statusClass}">${statusText}</span></td>
+                  <td class="text-center"><span class="status-badge ${statusClass}">${escapeHtml(statusText)}</span></td>
                 </tr>
                 `;
               }).join("")}
             </tbody>
             <tfoot>
               <tr style="background: var(--card-bg); font-weight: 700;">
-                <td colspan="3">${isVietnamese ? "TỔNG CỘNG" : "TOTAL"}</td>
+                <td colspan="3">${escapeHtml(tr("reportGen.totalUpper"))}</td>
                 <td class="text-right tabular font-bold">${money(totalSales)}</td>
                 <td class="text-right tabular font-bold">${money(totalCollected)}</td>
                 <td class="text-right tabular font-bold" style="color: var(--amber);">${money(outstandingCustomers)}</td>
@@ -737,23 +751,23 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
       ${purchases.length > 0 ? `
       <section>
         <h2 class="section-title">
-          ${isVietnamese ? "3. Sổ nhập hàng từ nhà cung cấp" : "3. Inventory Purchases"}
-          <span class="count-tag">${purchases.length} ${isVietnamese ? "phiếu nhập" : "bills"}</span>
+          ${escapeHtml(tr("reportGen.secPurchases"))}
+          <span class="count-tag">${purchases.length} ${escapeHtml(tr("reportGen.billsUnit"))}</span>
         </h2>
         <table class="data-table">
           <thead>
             <tr>
-              <th style="width: 14%;">${isVietnamese ? "Mã phiếu" : "Purchase #"}</th>
-              <th style="width: 14%;">${isVietnamese ? "Ngày nhập" : "Date"}</th>
-              <th>${isVietnamese ? "Nhà cung cấp" : "Supplier"}</th>
-              <th class="text-right" style="width: 16%;">${isVietnamese ? "Tổng tiền" : "Total"}</th>
-              <th class="text-right" style="width: 16%;">${isVietnamese ? "Đã trả" : "Paid"}</th>
-              <th class="text-right" style="width: 16%;">${isVietnamese ? "Còn nợ" : "Balance"}</th>
+              <th style="width: 14%;">${escapeHtml(tr("reportGen.colPurchaseNo"))}</th>
+              <th style="width: 14%;">${escapeHtml(tr("reportGen.colPurchaseDate"))}</th>
+              <th>${escapeHtml(tr("reportGen.colSupplier"))}</th>
+              <th class="text-right" style="width: 16%;">${escapeHtml(tr("reportGen.colTotal"))}</th>
+              <th class="text-right" style="width: 16%;">${escapeHtml(tr("reportGen.colPaid"))}</th>
+              <th class="text-right" style="width: 16%;">${escapeHtml(tr("reportGen.colBalance"))}</th>
             </tr>
           </thead>
           <tbody>
             ${purchases.map(p => {
-              const d = new Date(p.purchasedAt).toLocaleDateString(isVietnamese ? "vi-VN" : "en-US", { year: "numeric", month: "2-digit", day: "2-digit" });
+              const d = new Date(p.purchasedAt).toLocaleDateString(localeTag, { year: "numeric", month: "2-digit", day: "2-digit" });
               return `
               <tr>
                 <td class="font-bold">${escapeHtml(p.purchaseNumber)}</td>
@@ -768,7 +782,7 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
           </tbody>
           <tfoot>
             <tr style="background: var(--card-bg); font-weight: 700;">
-              <td colspan="3">${isVietnamese ? "TỔNG NHẬP HÀNG" : "TOTAL PURCHASES"}</td>
+              <td colspan="3">${escapeHtml(tr("reportGen.totalPurchasesUpper"))}</td>
               <td class="text-right tabular font-bold">${money(totalPurchases)}</td>
               <td class="text-right tabular font-bold">${money(purchases.reduce((acc, p) => acc + p.paidAmount, 0))}</td>
               <td class="text-right tabular font-bold" style="color: var(--amber);">${money(outstandingSuppliers)}</td>
@@ -782,16 +796,16 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
       ${unpaidCustomers.length > 0 ? `
       <section>
         <h2 class="section-title">
-          ${isVietnamese ? "4. Khách hàng còn công nợ cần thu" : "4. Outstanding Customer Balances"}
-          <span class="count-tag">${unpaidCustomers.length} ${isVietnamese ? "khách nợ" : "customers"}</span>
+          ${escapeHtml(tr("reportGen.secUnpaidCustomers"))}
+          <span class="count-tag">${unpaidCustomers.length} ${escapeHtml(tr("reportGen.debtorsUnit"))}</span>
         </h2>
         <table class="data-table">
           <thead>
             <tr>
-              <th>${isVietnamese ? "Tên khách hàng" : "Customer Name"}</th>
-              <th style="width: 25%;">${isVietnamese ? "Số điện thoại" : "Phone"}</th>
-              <th class="text-center" style="width: 15%;">${isVietnamese ? "Số đơn" : "Sales Count"}</th>
-              <th class="text-right" style="width: 25%;">${isVietnamese ? "Số tiền còn nợ" : "Outstanding Balance"}</th>
+              <th>${escapeHtml(tr("reportGen.colCustomerName"))}</th>
+              <th style="width: 25%;">${escapeHtml(tr("reportGen.colPhone"))}</th>
+              <th class="text-center" style="width: 15%;">${escapeHtml(tr("reportGen.colSalesCount"))}</th>
+              <th class="text-right" style="width: 25%;">${escapeHtml(tr("reportGen.colOutstandingBalance"))}</th>
             </tr>
           </thead>
           <tbody>
@@ -811,14 +825,14 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
       <!-- Accounting Signatures -->
       <section class="signature-section">
         <div class="signature-box">
-          <div class="signature-title">${isVietnamese ? "Người lập biểu" : "Prepared By"}</div>
-          <div class="signature-hint">(${isVietnamese ? "Ký và ghi rõ họ tên" : "Signature & Full Name"})</div>
+          <div class="signature-title">${escapeHtml(tr("reportGen.preparedBy"))}</div>
+          <div class="signature-hint">(${escapeHtml(tr("reportGen.signatureHint"))})</div>
           <div class="signature-name">${escapeHtml(ownerName || "Tenvora Admin")}</div>
         </div>
 
         <div class="signature-box">
-          <div class="signature-title">${isVietnamese ? "Chủ cơ sở kinh doanh" : "Authorized Store Owner"}</div>
-          <div class="signature-hint">(${isVietnamese ? "Ký và ghi rõ họ tên" : "Signature & Full Name"})</div>
+          <div class="signature-title">${escapeHtml(tr("reportGen.authorizedOwner"))}</div>
+          <div class="signature-hint">(${escapeHtml(tr("reportGen.signatureHint"))})</div>
           <div class="signature-name">${escapeHtml(companyName)}</div>
         </div>
       </section>
@@ -826,8 +840,8 @@ export function generateBusinessReportHtml(data: BusinessReportData): string {
 
     <!-- Document Footer -->
     <footer class="report-footer">
-      <div>${isVietnamese ? "Tenvora - Hệ thống quản lý kinh doanh thông minh" : "Tenvora Store Management System"}</div>
-      <div>${isVietnamese ? "Báo cáo nội bộ &bull; Bảo mật" : "Internal Business Report &bull; Confidential"}</div>
+      <div>${escapeHtml(tr("reportGen.footerBrand"))}</div>
+      <div>${tr("reportGen.footerConfidential")}</div>
     </footer>
   </div>
 </body>
@@ -922,44 +936,50 @@ export function printReport(data: BusinessReportData): void {
   );
 }
 
-export function exportReportCsv(data: BusinessReportData, filename?: string): void {
-  const { isVietnamese, currency, sales = [], expenses = [], purchases = [] } = data;
-  const money = (val: number) => businessMoney(val, currency);
+export function buildReportCsv(data: BusinessReportData): string {
+  const { currency, sales = [], expenses = [], purchases = [] } = data;
+  const lang = resolveReportLanguage(data);
+  const localeTag = resolveLocaleTag(lang);
+  const tr = (key: string) => translate(lang, key);
 
   const lines: string[] = [
-    `"${isVietnamese ? "BÁO CÁO KINH DOANH TENVORA" : "TENVORA BUSINESS STATEMENT"}"`,
-    `"${isVietnamese ? "Cửa hàng" : "Store"}","${data.companyName.replace(/"/g, '""')}"`,
-    `"${isVietnamese ? "Kỳ báo cáo" : "Period"}","${data.periodLabel.replace(/"/g, '""')}"`,
-    `"${isVietnamese ? "Ngày tạo" : "Generated"}","${new Date().toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")}"`,
-    `"${isVietnamese ? "Đơn vị tiền tệ" : "Currency"}","${currency}"`,
+    `"${tr("reportGen.titleUpper")}"`,
+    `"${tr("reportGen.csvStore")}","${data.companyName.replace(/"/g, '""')}"`,
+    `"${tr("reportGen.csvPeriod")}","${data.periodLabel.replace(/"/g, '""')}"`,
+    `"${tr("reportGen.generatedDate")}","${new Date().toLocaleDateString(localeTag)}"`,
+    `"${tr("reportGen.currency")}","${currency}"`,
     "",
-    `"=== ${isVietnamese ? "TỔNG QUAN TÀI CHÍNH" : "FINANCIAL SUMMARY"} ==="`,
-    `"${isVietnamese ? "Chỉ số" : "Metric"}","${isVietnamese ? "Giá trị" : "Value"}"`,
-    `"${isVietnamese ? "Tổng doanh thu bán hàng" : "Gross Revenue"}","${data.totalSales}"`,
-    `"${isVietnamese ? "Tiền mặt thực thu" : "Cash Collected"}","${data.totalCollected}"`,
-    `"${isVietnamese ? "Tổng chi phí vận hành" : "Operating Expenses"}","${data.totalExpenses}"`,
-    `"${isVietnamese ? "Tổng tiền nhập hàng" : "Inventory Purchases"}","${data.totalPurchases}"`,
-    `"${isVietnamese ? "Lợi nhuận gộp" : "Gross Profit"}","${data.grossProfit ?? (data.totalSales - (data.totalCogs ?? 0))}"`,
-    `"${isVietnamese ? "Giá trị tồn kho" : "Inventory Valuation"}","${data.inventoryValuation ?? 0}"`,
-    `"${isVietnamese ? "Lợi nhuận kinh doanh" : "Net Profit"}","${data.netProfit}"`,
-    `"${isVietnamese ? "Khách còn nợ" : "Accounts Receivable"}","${data.outstandingCustomers}"`,
-    `"${isVietnamese ? "Nợ nhà cung cấp" : "Accounts Payable"}","${data.outstandingSuppliers}"`,
+    `"=== ${tr("reportGen.csvFinancialSummary")} ==="`,
+    `"${tr("reportGen.csvMetric")}","${tr("reportGen.csvValue")}"`,
+    `"${tr("reportGen.csvGrossRevenue")}","${data.totalSales}"`,
+    `"${tr("reportGen.cashCollected")}","${data.totalCollected}"`,
+    `"${tr("reportGen.csvOperatingExpenses")}","${data.totalExpenses}"`,
+    `"${tr("reportGen.csvInventoryPurchases")}","${data.totalPurchases}"`,
+    `"${tr("reportGen.csvGrossProfit")}","${data.grossProfit ?? (data.totalSales - (data.totalCogs ?? 0))}"`,
+    `"${tr("reportGen.csvInventoryValuation")}","${data.inventoryValuation ?? 0}"`,
+    `"${tr("reportGen.netOperatingProfit")}","${data.netProfit}"`,
+    `"${tr("reportGen.csvAccountsReceivable")}","${data.outstandingCustomers}"`,
+    `"${tr("reportGen.csvAccountsPayable")}","${data.outstandingSuppliers}"`,
     "",
-    `"=== ${isVietnamese ? "CHI TIẾT ĐƠN BÁN HÀNG" : "SALES LEDGER"} ==="`,
-    `"${isVietnamese ? "Mã đơn" : "Invoice #"}","${isVietnamese ? "Ngày" : "Date"}","${isVietnamese ? "Khách hàng" : "Customer"}","${isVietnamese ? "Tổng tiền" : "Total"}","${isVietnamese ? "Đã thu" : "Paid"}","${isVietnamese ? "Còn nợ" : "Balance"}","${isVietnamese ? "Trạng thái" : "Status"}"`,
+    `"=== ${tr("reportGen.csvSalesLedger")} ==="`,
+    `"${tr("reportGen.colInvoice")}","${tr("reportGen.colDate")}","${tr("reportGen.colCustomer")}","${tr("reportGen.colTotal")}","${tr("reportGen.csvPaidOut")}","${tr("reportGen.colBalance")}","${tr("reportGen.colStatus")}"`,
     ...sales.map(s => `"${s.saleNumber}","${s.soldAt.slice(0, 10)}","${(s.customerName || "").replace(/"/g, '""')}","${s.totalAmount}","${s.paidAmount}","${s.outstandingBalance}","${s.paymentStatus}"`),
     "",
-    `"=== ${isVietnamese ? "CHI PHÍ HOẠT ĐỘNG" : "OPERATING EXPENSES"} ==="`,
-    `"${isVietnamese ? "Ngày" : "Date"}","${isVietnamese ? "Danh mục" : "Category"}","${isVietnamese ? "Diễn giải" : "Description"}","${isVietnamese ? "Số tiền" : "Amount"}"`,
+    `"=== ${tr("reportGen.csvOperatingExpensesHeader")} ==="`,
+    `"${tr("reportGen.colDate")}","${tr("reportGen.colCategory")}","${tr("reportGen.colDescription")}","${tr("reportGen.colAmount")}"`,
     ...expenses.map(e => `"${e.expenseDate.slice(0, 10)}","${(e.category || "").replace(/"/g, '""')}","${(e.description || "").replace(/"/g, '""')}","${e.amount}"`),
     "",
-    `"=== ${isVietnamese ? "NHẬP HÀNG NHÀ CUNG CẤP" : "INVENTORY PURCHASES"} ==="`,
-    `"${isVietnamese ? "Mã phiếu" : "Bill #"}","${isVietnamese ? "Ngày" : "Date"}","${isVietnamese ? "Nhà cung cấp" : "Supplier"}","${isVietnamese ? "Tổng tiền" : "Total"}","${isVietnamese ? "Đã trả" : "Paid"}","${isVietnamese ? "Còn nợ" : "Balance"}"`,
+    `"=== ${tr("reportGen.csvInventoryPurchasesHeader")} ==="`,
+    `"${tr("reportGen.csvBillNo")}","${tr("reportGen.colDate")}","${tr("reportGen.colSupplier")}","${tr("reportGen.colTotal")}","${tr("reportGen.colPaid")}","${tr("reportGen.colBalance")}"`,
     ...purchases.map(p => `"${p.purchaseNumber}","${p.purchasedAt.slice(0, 10)}","${(p.supplierName || "").replace(/"/g, '""')}","${p.totalAmount}","${p.paidAmount}","${p.outstandingBalance}"`),
   ];
 
+  return lines.join("\r\n");
+}
+
+export function exportReportCsv(data: BusinessReportData, filename?: string): void {
   // Prepend UTF-8 BOM
-  const csvContent = "\uFEFF" + lines.join("\r\n");
+  const csvContent = "\uFEFF" + buildReportCsv(data);
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

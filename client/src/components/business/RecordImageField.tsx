@@ -19,7 +19,7 @@ export function RecordImageField({ label, helpText, value, folder = "records", o
   const helpId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [processing, setProcessing] = useState(false);
-  const { isVietnamese } = useLanguage();
+  const { t } = useLanguage();
 
   const selectImage = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -66,14 +66,12 @@ export function RecordImageField({ label, helpText, value, folder = "records", o
               className="gap-2"
             >
               {processing ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
-              {value
-                ? (isVietnamese ? "Thay ảnh" : "Replace image")
-                : (isVietnamese ? "Chọn ảnh" : "Choose image")}
+              {value ? t("recordImage.replace") : t("recordImage.choose")}
             </Button>
             {value && (
               <Button type="button" variant="ghost" size="sm" onClick={() => onChange(undefined, true)} className="gap-2 text-destructive hover:text-destructive">
                 <Trash2 className="h-4 w-4" />
-                {isVietnamese ? "Xóa ảnh" : "Remove"}
+                {t("recordImage.remove")}
               </Button>
             )}
           </div>

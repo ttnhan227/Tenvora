@@ -51,7 +51,7 @@ const emptyCustomer: CustomerInput = {
 };
 
 export default function CustomersPage() {
-  const { isVietnamese, t } = useLanguage();
+  const { t } = useLanguage();
   const { canManageRecords } = useBusinessPermissions();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -141,15 +141,7 @@ export default function CustomersPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.customers });
       queryClient.invalidateQueries({ queryKey: queryKeys.customersPaged });
       setDialogOpen(false);
-      toast.success(
-        editing
-          ? isVietnamese
-            ? "Đã cập nhật khách hàng"
-            : "Customer updated"
-          : isVietnamese
-          ? "Đã thêm khách hàng"
-          : "Customer added"
-      );
+      toast.success(editing ? t("customers.toastUpdated") : t("customers.toastAdded"));
       if (!editing && returnTo?.startsWith("/") && !returnTo.startsWith("//")) {
         navigate(returnTo);
       }
@@ -160,7 +152,7 @@ export default function CustomersPage() {
         queryClient.invalidateQueries({ queryKey: queryKeys.customers });
         queryClient.invalidateQueries({ queryKey: queryKeys.customersPaged });
       }
-      const msg = apiError(error, isVietnamese ? "Không thể lưu khách hàng." : "Could not save the customer.");
+      const msg = apiError(error, t("customers.toastSaveError"));
       setFormError(msg);
       toast.error(msg);
     },
@@ -173,11 +165,9 @@ export default function CustomersPage() {
       queryClient.invalidateQueries({ queryKey: ["business-customers-paged"] });
       queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
       setDeletingCustomer(null);
-      toast.success(result.deletedPermanently
-        ? isVietnamese ? "Đã xoá khách hàng" : "Customer deleted"
-        : isVietnamese ? "Đã lưu trữ khách hàng để bảo toàn lịch sử giao dịch" : "Customer archived to preserve transaction history");
+      toast.success(result.deletedPermanently ? t("customers.toastDeleted") : t("customers.toastArchived"));
     },
-    onError: (error) => toast.error(apiError(error, isVietnamese ? "Không thể xoá khách hàng." : "Could not delete the customer.")),
+    onError: (error) => toast.error(apiError(error, t("customers.toastDeleteError"))),
   });
 
   const quickRepayMutation = useMutation({
@@ -197,16 +187,17 @@ export default function CustomersPage() {
       const curr = quickRepayCustomer?.currency ?? "USD";
       setQuickRepayCustomer(null);
       toast.success(
-        isVietnamese ? `Đã thu ${businessMoney(repayAmount, curr)} từ ${name}` : `Collected ${businessMoney(repayAmount, curr)} from ${name}`,
+        t("customers.repaySuccessTitle", { amount: businessMoney(repayAmount, curr), name }),
         {
-          description: isVietnamese
-            ? `Đã phân bổ thanh toán qua ${result?.affectedSales.length ?? 0} đơn bán cũ nhất. Số dư còn lại: ${businessMoney(result?.remainingBalance ?? 0, curr)}.`
-            : `Allocated across ${result?.affectedSales.length ?? 0} oldest sales. Remaining debt: ${businessMoney(result?.remainingBalance ?? 0, curr)}.`,
+          description: t("customers.repaySuccessDesc", {
+            count: result?.affectedSales.length ?? 0,
+            remaining: businessMoney(result?.remainingBalance ?? 0, curr),
+          }),
         }
       );
     },
     onError: (err) => {
-      toast.error(apiError(err, isVietnamese ? "Không thể ghi nhận thanh toán công nợ." : "Could not record debt payment."));
+      toast.error(apiError(err, t("customers.repayError")));
     },
   });
 
@@ -260,20 +251,20 @@ export default function CustomersPage() {
       exportToCsv(
         `customers-${new Date().toISOString().split("T")[0]}`,
         [
-          { header: isVietnamese ? "Tên khách hàng" : "Customer Name", accessor: (c) => c.name },
-          { header: isVietnamese ? "Số điện thoại" : "Phone", accessor: (c) => c.phone ?? "" },
+          { header: t("reportGen.colCustomerName"), accessor: (c) => c.name },
+          { header: t("reportGen.colPhone"), accessor: (c) => c.phone ?? "" },
           { header: "Email", accessor: (c) => c.email ?? "" },
-          { header: isVietnamese ? "Địa chỉ" : "Address", accessor: (c) => c.address ?? "" },
-          { header: isVietnamese ? "Tổng tiền mua" : "Total Sales", accessor: (c) => c.totalSales },
-          { header: isVietnamese ? "Đã thanh toán" : "Total Paid", accessor: (c) => c.totalPaid },
-          { header: isVietnamese ? "Còn nợ" : "Outstanding Balance", accessor: (c) => c.outstandingBalance },
-          { header: isVietnamese ? "Số đơn" : "Sales Count", accessor: (c) => c.salesCount },
-          { header: isVietnamese ? "Ghi chú" : "Notes", accessor: (c) => c.notes ?? "" },
+          { header: t("common.address"), accessor: (c) => c.address ?? "" },
+          { header: t("customers.csvTotalSales"), accessor: (c) => c.totalSales },
+          { header: t("customers.csvTotalPaid"), accessor: (c) => c.totalPaid },
+          { header: t("reportGen.colOutstandingBalance"), accessor: (c) => c.outstandingBalance },
+          { header: t("reportGen.colSalesCount"), accessor: (c) => c.salesCount },
+          { header: t("common.notes"), accessor: (c) => c.notes ?? "" },
         ],
         allCustomers
       );
     } catch (err) {
-      toast.error(apiError(err, isVietnamese ? "Không thể xuất CSV." : "Could not export CSV."));
+      toast.error(apiError(err, t("biz.exportError")));
     } finally {
       setExportingCsv(false);
     }
@@ -283,24 +274,20 @@ export default function CustomersPage() {
     <DashboardLayout>
       <div className="space-y-6">
         <PageHeader
-          eyebrow={isVietnamese ? "Người mua hàng của bạn" : "People you sell to"}
+          eyebrow={t("customers.eyebrow")}
           title={t("nav.customers")}
-          description={
-            isVietnamese
-              ? "Lưu thông tin liên hệ, đơn bán, khoản thanh toán và công nợ của từng khách hàng."
-              : "Keep names, contact details, sales, payments, and current balances together."
-          }
+          description={t("customers.pageDesc")}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               {canManageRecords && <Button onClick={openCreate} className="gap-2 sm:order-last">
                 <Plus className="h-4 w-4" />
-                {isVietnamese ? "Thêm khách hàng" : "Add customer"}
+                {t("customers.addBtn")}
               </Button>}
-              {canManageRecords && <Button asChild variant="outline" size="sm" className="h-9 sm:h-10 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground"><Link to="/imports?type=customers"><FileUp className="h-4 w-4" />{isVietnamese ? "Nhập danh sách" : "Import list"}</Link></Button>}
+              {canManageRecords && <Button asChild variant="outline" size="sm" className="h-9 sm:h-10 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground"><Link to="/imports?type=customers"><FileUp className="h-4 w-4" />{t("biz.importList")}</Link></Button>}
               {rawCustomers.length > 0 && (
                 <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={exportingCsv} className="h-9 sm:h-10 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground">
                   <Download className="h-4 w-4" />
-                  {exportingCsv ? (isVietnamese ? "Đang xuất..." : "Exporting...") : (isVietnamese ? "Xuất CSV" : "Export CSV")}
+                  {exportingCsv ? t("biz.exporting") : t("biz.exportCsv")}
                 </Button>
               )}
             </div>
@@ -317,7 +304,7 @@ export default function CustomersPage() {
                   setSearch(event.target.value);
                   setPage(1);
                 }}
-                placeholder={isVietnamese ? "Tìm theo tên, điện thoại hoặc email" : "Search by name, phone, or email"}
+                placeholder={t("biz.searchContactPlaceholder")}
                 className="pl-9"
               />
             </div>
@@ -335,7 +322,7 @@ export default function CustomersPage() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {isVietnamese ? "Đang giao dịch" : "Active"}
+                {t("biz.activeTrading")}
               </button>
               <button
                 type="button"
@@ -349,7 +336,7 @@ export default function CustomersPage() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {isVietnamese ? "Đã lưu trữ" : "Archived"}
+                {t("common.archived")}
               </button>
               <button
                 type="button"
@@ -363,7 +350,7 @@ export default function CustomersPage() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {isVietnamese ? "Tất cả" : "All"}
+                {t("common.all")}
               </button>
             </div>
 
@@ -372,12 +359,12 @@ export default function CustomersPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">{isVietnamese ? "Tất cả công nợ" : "All debt status"}</SelectItem>
+                <SelectItem value="all">{t("customers.debtAll")}</SelectItem>
                 <SelectItem value="has_debt">
-                  {isVietnamese ? "Đang có nợ phải thu" : "Customers with debt"}
+                  {t("customers.debtHasDebt")}
                 </SelectItem>
                 <SelectItem value="zero_balance">
-                  {isVietnamese ? "Đã thanh toán đủ" : "Settled / No debt"}
+                  {t("customers.debtZero")}
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -385,7 +372,7 @@ export default function CustomersPage() {
 
           {totalOutstanding > 0 && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span>{isVietnamese ? "Công nợ trên trang này:" : "Receivables on this page:"}</span>
+              <span>{t("customers.receivablesOnPage")}</span>
               <span className="font-bold text-amber-600 dark:text-amber-400">
                 {businessMoney(totalOutstanding, currency)}
               </span>
@@ -394,7 +381,7 @@ export default function CustomersPage() {
         </div>
 
         {isLoading ? (
-          <LoadingState label={isVietnamese ? "Đang mở danh sách khách hàng…" : "Opening your customer list…"} />
+          <LoadingState label={t("customers.loading")} />
         ) : isError ? (
           <QueryErrorState error={error} onRetry={() => { void refetch(); }} retrying={isFetching} />
         ) : filteredCustomers.length === 0 ? (
@@ -402,25 +389,17 @@ export default function CustomersPage() {
             icon={Users}
             title={
               search || debtFilter !== "all"
-                ? isVietnamese
-                  ? "Không tìm thấy khách hàng phù hợp"
-                  : "No customers match that search"
-                : isVietnamese
-                ? "Chưa có khách hàng"
-                : "No customers yet"
+                ? t("customers.emptySearchTitle")
+                : t("customers.emptyTitleNew")
             }
             description={
               search || debtFilter !== "all"
-                ? isVietnamese
-                  ? "Hãy thử tên, số điện thoại hoặc xoá bộ lọc nợ."
-                  : "Try a name, phone number, or clearing the debt filter."
-                : isVietnamese
-                ? "Thêm người hoặc doanh nghiệp đầu tiên bạn bán hàng. Số dư sẽ tự cập nhật sau mỗi đơn bán và khoản thanh toán."
-                : "Add the first person or business you sell to. Their balance will update automatically with every sale and payment."
+                ? t("customers.emptySearchDesc")
+                : t("customers.emptyDescNew")
             }
             action={
               !search && debtFilter === "all" && (
-                canManageRecords && <Button onClick={openCreate}>{isVietnamese ? "Thêm khách hàng đầu tiên" : "Add first customer"}</Button>
+                canManageRecords && <Button onClick={openCreate}>{t("customers.addFirst")}</Button>
               )
             }
           />
@@ -432,11 +411,11 @@ export default function CustomersPage() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <Link to={`/customers/${customer.id}`} className="font-semibold text-foreground hover:text-primary">{customer.name}</Link>
-                      {customer.status === "Archived" && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-400">{isVietnamese ? "Đã lưu trữ" : "Archived"}</span>}
+                      {customer.status === "Archived" && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-400">{t("common.archived")}</span>}
                     </div>
                     <p className="mt-1 truncate text-sm text-muted-foreground">
                       {[customer.phone, customer.email].filter(Boolean).join(" · ") ||
-                        (isVietnamese ? "Chưa có thông tin liên hệ" : "No contact details")}
+                        t("biz.noContactDetails")}
                     </p>
                   </div>
                   <div className="sm:text-right">
@@ -451,12 +430,8 @@ export default function CustomersPage() {
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {customer.outstandingBalance > 0
-                        ? isVietnamese
-                          ? `còn nợ · ${customer.salesCount} đơn bán`
-                          : `outstanding · ${customer.salesCount} sales`
-                        : isVietnamese
-                        ? `hết nợ · ${customer.salesCount} đơn bán`
-                        : `settled · ${customer.salesCount} sales`}
+                        ? t("customers.outstandingSales", { count: customer.salesCount })
+                        : t("customers.settledSales", { count: customer.salesCount })}
                     </p>
                   </div>
                   <div className="flex items-center gap-1 sm:justify-end">
@@ -466,17 +441,17 @@ export default function CustomersPage() {
                         size="sm"
                         className="h-8 gap-1 border-emerald-300/80 bg-emerald-50 px-2.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
                         onClick={() => openQuickRepay(customer)}
-                        aria-label={`${isVietnamese ? "Thu nợ" : "Collect"} ${customer.name}`}
+                        aria-label={`${t("customers.collectBtn")} ${customer.name}`}
                       >
                         <WalletCards size={14} className="text-emerald-600 dark:text-emerald-400" />
-                        <span>{isVietnamese ? "Thu nợ" : "Collect"}</span>
+                        <span>{t("customers.collectBtn")}</span>
                       </Button>
                     )}
-                    {canManageRecords && <Button variant="ghost" size="icon" aria-label={`${isVietnamese ? "Sửa" : "Edit"} ${customer.name}`} onClick={() => openEdit(customer)}><Pencil size={16} /></Button>}
-                    {canManageRecords && <Button variant="ghost" size="icon" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`${isVietnamese ? "Xoá" : "Delete"} ${customer.name}`} onClick={() => setDeletingCustomer(customer)}><Trash2 size={16} /></Button>}
+                    {canManageRecords && <Button variant="ghost" size="icon" aria-label={`${t("common.edit")} ${customer.name}`} onClick={() => openEdit(customer)}><Pencil size={16} /></Button>}
+                    {canManageRecords && <Button variant="ghost" size="icon" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`${t("common.delete")} ${customer.name}`} onClick={() => setDeletingCustomer(customer)}><Trash2 size={16} /></Button>}
                     <Button variant="ghost" size="icon" asChild>
                       <Link
-                        aria-label={`${isVietnamese ? "Xem" : "View"} ${customer.name}`}
+                        aria-label={`${t("common.view")} ${customer.name}`}
                         to={`/customers/${customer.id}`}
                       >
                         <ArrowRight size={16} />
@@ -499,33 +474,25 @@ export default function CustomersPage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <span className="notebook-label w-fit">{isVietnamese ? "Thông tin khách hàng" : "Customer card"}</span>
+            <span className="notebook-label w-fit">{t("customers.cardLabel")}</span>
             <DialogTitle className="mt-2">
-              {editing
-                ? isVietnamese
-                  ? "Sửa khách hàng"
-                  : "Edit customer"
-                : isVietnamese
-                ? "Thêm khách hàng"
-                : "Add customer"}
+              {editing ? t("customers.editCustomer") : t("customers.addBtn")}
             </DialogTitle>
             <DialogDescription>
-              {isVietnamese
-                ? "Lưu thông tin giúp bạn nhận biết và liên hệ khách hàng này."
-                : "Save the details you use to recognize and contact this customer."}
+              {t("customers.dialogDesc")}
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={submit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="customer-name">{isVietnamese ? "Tên khách hàng" : "Name"} *</Label>
+              <Label htmlFor="customer-name">{t("customers.name")} *</Label>
               <Input
                 id="customer-name"
                 autoFocus
                 required
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder={isVietnamese ? "Tên khách hàng hoặc tên công ty" : "Customer or company name"}
+                placeholder={t("customers.namePlaceholder")}
               />
             </div>
 
@@ -537,12 +504,12 @@ export default function CustomersPage() {
                   onChange={(e) => setForm({ ...form, status: e.target.checked ? "Active" : "Archived" })}
                   className="h-4 w-4 rounded border-input text-primary accent-primary cursor-pointer focus:ring-2 focus:ring-ring focus:ring-offset-2"
                 />
-                {isVietnamese ? "Đang giao dịch (có sẵn cho đơn bán mới)" : "Active and available for new sales"}
+                {t("customers.activeForSales")}
               </label>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="customer-phone">{isVietnamese ? "Điện thoại" : "Phone"}</Label>
+                <Label htmlFor="customer-phone">{t("common.phone")}</Label>
                 <Input
                   id="customer-phone"
                   value={form.phone}
@@ -562,21 +529,21 @@ export default function CustomersPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="customer-address">{isVietnamese ? "Địa chỉ" : "Address"}</Label>
+              <Label htmlFor="customer-address">{t("common.address")}</Label>
               <Input
                 id="customer-address"
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
-                placeholder={isVietnamese ? "Số nhà, tên đường, phường/xã…" : "Street address, ward, city…"}
+                placeholder={t("customers.addressPlaceholder")}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="customer-notes">{isVietnamese ? "Ghi chú" : "Notes"}</Label>
+              <Label htmlFor="customer-notes">{t("common.notes")}</Label>
               <Textarea
                 id="customer-notes"
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                placeholder={isVietnamese ? "Thông tin hữu ích cần nhớ, hạn mức nợ…" : "Payment terms, special notes…"}
+                placeholder={t("customers.notesPlaceholder")}
               />
             </div>
 
@@ -591,11 +558,7 @@ export default function CustomersPage() {
                 {t("common.cancel")}
               </Button>
               <Button disabled={save.isPending}>
-                {save.isPending
-                  ? t("common.saving")
-                  : isVietnamese
-                  ? "Lưu khách hàng"
-                  : "Save customer"}
+                {save.isPending ? t("common.saving") : t("customers.saveBtn")}
               </Button>
             </DialogFooter>
           </form>
@@ -604,7 +567,7 @@ export default function CustomersPage() {
       <SafeDeleteDialog
         open={!!deletingCustomer}
         onOpenChange={(open) => !open && setDeletingCustomer(null)}
-        recordType={isVietnamese ? "khách hàng" : "customer"}
+        recordType={t("customers.recordType")}
         recordName={deletingCustomer?.name ?? ""}
         historyAware
         isPending={remove.isPending}
@@ -614,14 +577,12 @@ export default function CustomersPage() {
       <Dialog open={!!quickRepayCustomer} onOpenChange={(open) => !open && setQuickRepayCustomer(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <span className="notebook-label w-fit">{isVietnamese ? "Thu tiền nợ" : "Quick Debt Repay"}</span>
+            <span className="notebook-label w-fit">{t("customers.quickRepayLabel")}</span>
             <DialogTitle className="mt-1">
-              {isVietnamese ? `Thu nợ từ ${quickRepayCustomer?.name}` : `Collect debt from ${quickRepayCustomer?.name}`}
+              {t("customers.quickRepayTitle", { name: quickRepayCustomer?.name ?? "" })}
             </DialogTitle>
             <DialogDescription>
-              {isVietnamese
-                ? "Khoản thu này sẽ tự động trừ vào các đơn nợ cũ nhất trước."
-                : "Payment automatically settles the oldest outstanding sales first."}
+              {t("customers.quickRepayDesc")}
             </DialogDescription>
           </DialogHeader>
 
@@ -635,7 +596,7 @@ export default function CustomersPage() {
             >
               <div className="rounded-lg border border-amber-200/80 bg-amber-50/60 p-3.5 dark:border-amber-900/40 dark:bg-amber-950/20">
                 <p className="text-xs font-medium uppercase tracking-wide text-amber-700 dark:text-amber-300">
-                  {isVietnamese ? "Tổng nợ hiện tại" : "Current outstanding debt"}
+                  {t("customers.currentOutstanding")}
                 </p>
                 <p className="mt-1 text-2xl font-bold tracking-tight text-amber-800 dark:text-amber-200">
                   {businessMoney(quickRepayCustomer.outstandingBalance, quickRepayCustomer.currency)}
@@ -644,7 +605,7 @@ export default function CustomersPage() {
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="quick-repay-amount">{isVietnamese ? "Số tiền khách trả" : "Payment amount"} *</Label>
+                  <Label htmlFor="quick-repay-amount">{t("customers.paymentAmountLabel")} *</Label>
                   <Button
                     type="button"
                     variant="ghost"
@@ -652,7 +613,7 @@ export default function CustomersPage() {
                     className="h-6 px-2 text-xs text-primary"
                     onClick={() => setRepayAmount(quickRepayCustomer.outstandingBalance)}
                   >
-                    {isVietnamese ? "Trả hết" : "Pay full"}
+                    {t("customers.payFullBtn")}
                   </Button>
                 </div>
                 <CurrencyInput
@@ -667,35 +628,33 @@ export default function CustomersPage() {
                 />
                 {repayAmount > quickRepayCustomer.outstandingBalance && (
                   <p role="alert" className="text-xs font-medium text-destructive">
-                    {isVietnamese
-                      ? `Số tiền nhập không được vượt quá công nợ hiện tại (${businessMoney(quickRepayCustomer.outstandingBalance, quickRepayCustomer.currency)}).`
-                      : `Amount cannot exceed the current outstanding debt (${businessMoney(quickRepayCustomer.outstandingBalance, quickRepayCustomer.currency)}).`}
+                    {t("supplierPay.exceedError", { max: businessMoney(quickRepayCustomer.outstandingBalance, quickRepayCustomer.currency) })}
                   </p>
                 )}
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="quick-repay-method">{isVietnamese ? "Hình thức nhận" : "Payment method"}</Label>
+                <Label htmlFor="quick-repay-method">{t("customers.repayMethodLabel")}</Label>
                 <Select value={repayMethod} onValueChange={setRepayMethod}>
                   <SelectTrigger id="quick-repay-method">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Cash">{isVietnamese ? "Tiền mặt" : "Cash"}</SelectItem>
-                    <SelectItem value="Bank transfer">{isVietnamese ? "Chuyển khoản" : "Bank transfer"}</SelectItem>
-                    <SelectItem value="Card">{isVietnamese ? "Thẻ" : "Card"}</SelectItem>
-                    <SelectItem value="Other">{isVietnamese ? "Khác" : "Other"}</SelectItem>
+                    <SelectItem value="Cash">{t("biz.methodCash")}</SelectItem>
+                    <SelectItem value="Bank transfer">{t("biz.methodTransfer")}</SelectItem>
+                    <SelectItem value="Card">{t("biz.methodCard")}</SelectItem>
+                    <SelectItem value="Other">{t("biz.methodOther")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="quick-repay-notes">{isVietnamese ? "Ghi chú (tuỳ chọn)" : "Note / memo (optional)"}</Label>
+                <Label htmlFor="quick-repay-notes">{t("customers.repayNoteLabel")}</Label>
                 <Input
                   id="quick-repay-notes"
                   value={repayNotes}
                   onChange={(e) => setRepayNotes(e.target.value)}
-                  placeholder={isVietnamese ? "Khách trả tiền mặt tại quầy..." : "Paid in cash at shop counter..."}
+                  placeholder={t("customers.repayNotePlaceholder")}
                 />
               </div>
 
@@ -708,8 +667,8 @@ export default function CustomersPage() {
                   className="bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-700 dark:hover:bg-emerald-600"
                 >
                   {quickRepayMutation.isPending
-                    ? (isVietnamese ? "Đang xử lý..." : "Recording...")
-                    : (isVietnamese ? "Xác nhận thu nợ" : "Confirm payment")}
+                    ? t("biz.recording")
+                    : t("customers.confirmCollectBtn")}
                 </Button>
               </DialogFooter>
             </form>

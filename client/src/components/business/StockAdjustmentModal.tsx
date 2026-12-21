@@ -24,7 +24,7 @@ export function StockAdjustmentModal({
   product,
   onSuccess,
 }: StockAdjustmentModalProps) {
-  const { isVietnamese, t } = useLanguage();
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
 
   const [adjustmentType, setAdjustmentType] = useState<"adjust" | "set">("set");
@@ -75,20 +75,16 @@ export function StockAdjustmentModal({
       queryClient.invalidateQueries({ queryKey: ["product-movements"] });
       queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
       toast.success(
-        isVietnamese
-          ? `Đã cập nhật tồn kho cho "${product?.name}"`
-          : `Stock adjusted for "${product?.name}"`,
+        t("stockAdj.toastSuccess", { name: product?.name ?? "" }),
         {
-          description: isVietnamese
-            ? `Tồn kho mới: ${resultStock} ${product?.unit}`
-            : `New stock level: ${resultStock} ${product?.unit}`,
+          description: t("stockAdj.toastDesc", { qty: resultStock, unit: product?.unit ?? "" }),
         }
       );
       onOpenChange(false);
       onSuccess?.();
     },
     onError: (error) => {
-      toast.error(apiError(error, isVietnamese ? "Không thể điều chỉnh tồn kho." : "Could not adjust stock."));
+      toast.error(apiError(error, t("stockAdj.toastError")));
     },
   });
 
@@ -96,24 +92,24 @@ export function StockAdjustmentModal({
     e.preventDefault();
     if (!product) return;
     if (calculatedAdjustment === 0) {
-      toast.error(isVietnamese ? "Số lượng điều chỉnh phải khác 0." : "Adjustment quantity cannot be zero.");
+      toast.error(t("stockAdj.errZero"));
       return;
     }
     if (resultStock < 0) {
-      toast.error(isVietnamese ? "Tồn kho sau điều chỉnh không thể âm." : "Stock quantity cannot become negative.");
+      toast.error(t("stockAdj.errNegative"));
       return;
     }
     mutation.mutate();
   };
 
   const reasons = [
-    { value: "Physical Count Correction", vi: "Kiểm kê định kỳ / Sửa số thực tế", en: "Physical count correction" },
-    { value: "Damaged Goods", vi: "Hàng hoá bị hỏng / vỡ", en: "Damaged goods" },
-    { value: "Spoilage / Expired", vi: "Hết hạn sử dụng / Hỏng hóc", en: "Spoiled or expired" },
-    { value: "Loss / Shrinkage", vi: "Thất thoát / Hao hụt kho", en: "Loss or shrinkage" },
-    { value: "Internal Use", vi: "Xuất dùng nội bộ cửa hàng", en: "Internal store use" },
-    { value: "Return to Supplier", vi: "Xuất trả nhà cung cấp", en: "Return to supplier" },
-    { value: "Other", vi: "Lý do khác", en: "Other reason" },
+    { value: "Physical Count Correction", label: t("stockAdj.reasonCount") },
+    { value: "Damaged Goods", label: t("stockAdj.reasonDamaged") },
+    { value: "Spoilage / Expired", label: t("stockAdj.reasonSpoiled") },
+    { value: "Loss / Shrinkage", label: t("stockAdj.reasonLoss") },
+    { value: "Internal Use", label: t("stockAdj.reasonInternal") },
+    { value: "Return to Supplier", label: t("stockAdj.reasonReturn") },
+    { value: "Other", label: t("stockAdj.reasonOther") },
   ];
 
   return (
@@ -122,12 +118,10 @@ export function StockAdjustmentModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <SlidersHorizontal className="h-5 w-5 text-primary" />
-            <span>{isVietnamese ? "Điều chỉnh tồn kho" : "Adjust Stock"}</span>
+            <span>{t("stockAdj.modalTitle")}</span>
           </DialogTitle>
           <DialogDescription>
-            {isVietnamese
-              ? `Ghi nhận kiểm kê hoặc hao hụt cho "${product?.name}". Mọi thay đổi đều được lưu vào nhật ký kho.`
-              : `Record counts, spoilage, or loss for "${product?.name}". All changes are audited.`}
+            {t("stockAdj.modalDesc", { name: product?.name ?? "" })}
           </DialogDescription>
         </DialogHeader>
 
@@ -135,7 +129,7 @@ export function StockAdjustmentModal({
           {/* Current Stock Banner */}
           <div className="flex items-center justify-between rounded-xl bg-muted/40 p-3 border">
             <span className="text-xs text-muted-foreground font-medium">
-              {isVietnamese ? "Tồn kho sổ sách hiện tại" : "Current recorded stock"}
+              {t("stockAdj.currentStock")}
             </span>
             <span className="font-bold text-foreground text-sm">
               {currentStock} {product?.unit}
@@ -156,7 +150,7 @@ export function StockAdjustmentModal({
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              {isVietnamese ? "Nhập số đếm thực tế" : "Set actual count"}
+              {t("stockAdj.modeSet")}
             </button>
             <button
               type="button"
@@ -167,14 +161,14 @@ export function StockAdjustmentModal({
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              {isVietnamese ? "Tăng / Giảm (+ / -)" : "Add / Subtract (+ / -)"}
+              {t("stockAdj.modeAdjust")}
             </button>
           </div>
 
           {adjustmentType === "adjust" ? (
             <div className="space-y-2">
               <Label htmlFor="adjust-qty">
-                {isVietnamese ? "Số lượng thay đổi (+ để thêm, - để trừ)" : "Quantity change (+ to add, - to subtract)"} *
+                {t("stockAdj.qtyChangeLabel")} *
               </Label>
               <Input
                 id="adjust-qty"
@@ -183,13 +177,13 @@ export function StockAdjustmentModal({
                 required
                 value={adjustQty === 0 ? "" : adjustQty}
                 onChange={(e) => setAdjustQty(e.target.value === "" ? 0 : Number(e.target.value))}
-                placeholder={isVietnamese ? "Ví dụ: -2 hoặc 10" : "e.g. -2 or 10"}
+                placeholder={t("stockAdj.qtyChangePlaceholder")}
               />
             </div>
           ) : (
             <div className="space-y-2">
               <Label htmlFor="new-total-qty">
-                {isVietnamese ? "Số lượng thực tế sau kiểm đếm" : "Actual physical count"} *
+                {t("stockAdj.actualCountLabel")} *
               </Label>
               <Input
                 id="new-total-qty"
@@ -206,15 +200,15 @@ export function StockAdjustmentModal({
 
           {/* Reason Selection */}
           <div className="space-y-2">
-            <Label htmlFor="adjust-reason">{isVietnamese ? "Lý do điều chỉnh" : "Adjustment reason"} *</Label>
+            <Label htmlFor="adjust-reason">{t("stockAdj.reasonLabel")} *</Label>
             <Select value={reason} onValueChange={setReason}>
               <SelectTrigger id="adjust-reason">
-                <SelectValue placeholder={isVietnamese ? "Chọn lý do" : "Select reason"} />
+                <SelectValue placeholder={t("stockAdj.selectReason")} />
               </SelectTrigger>
               <SelectContent>
                 {reasons.map((r) => (
                   <SelectItem key={r.value} value={r.value}>
-                    {isVietnamese ? r.vi : r.en}
+                    {r.label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -223,16 +217,12 @@ export function StockAdjustmentModal({
 
           {/* Notes */}
           <div className="space-y-2">
-            <Label htmlFor="adjust-notes">{isVietnamese ? "Ghi chú cụ thể" : "Notes / Explanation"}</Label>
+            <Label htmlFor="adjust-notes">{t("stockAdj.notesLabel")}</Label>
             <Textarea
               id="adjust-notes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder={
-                isVietnamese
-                  ? "Ví dụ: Vỡ 2 hộp khi dọn kho sáng nay, kiểm kê cuối tháng..."
-                  : "e.g. 2 boxes damaged during delivery..."
-              }
+              placeholder={t("stockAdj.notesPlaceholder")}
               rows={2}
             />
           </div>
@@ -240,7 +230,7 @@ export function StockAdjustmentModal({
           {/* Live Preview Card */}
           <div className="rounded-xl border p-3 bg-muted/20 space-y-1 text-xs">
             <div className="font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
-              {isVietnamese ? "Xem trước kết quả tồn kho" : "Stock Level Preview"}
+              {t("stockAdj.previewLabel")}
             </div>
             <div className="flex items-center justify-between font-medium">
               <span className="text-muted-foreground">{currentStock}</span>
@@ -267,7 +257,7 @@ export function StockAdjustmentModal({
             {resultStock < 0 && (
               <div className="flex items-center gap-1.5 text-destructive pt-1 font-semibold">
                 <AlertCircle className="h-3.5 w-3.5" />
-                <span>{isVietnamese ? "Tồn kho không thể âm!" : "Stock cannot be negative!"}</span>
+                <span>{t("stockAdj.negativeAlert")}</span>
               </div>
             )}
           </div>
@@ -282,9 +272,7 @@ export function StockAdjustmentModal({
             >
               {mutation.isPending
                 ? t("common.saving")
-                : isVietnamese
-                ? "Lưu điều chỉnh"
-                : "Save Adjustment"}
+                : t("stockAdj.saveBtn")}
             </Button>
           </DialogFooter>
         </form>

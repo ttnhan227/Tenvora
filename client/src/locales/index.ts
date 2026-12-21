@@ -18,6 +18,40 @@ export const translationsMap: Record<SupportedLanguage, Record<string, string>> 
   id: idTranslations,
 };
 
+export function interpolate(template: string, params?: Record<string, string | number>): string {
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (_, key) => {
+    return key in params ? String(params[key]) : `{${key}}`;
+  });
+}
+
+export function translate(
+  language: SupportedLanguage,
+  key: string,
+  paramsOrFallback?: Record<string, string | number> | string,
+  fallback?: string
+): string {
+  let params: Record<string, string | number> | undefined;
+  let explicitFallback: string | undefined = fallback;
+
+  if (typeof paramsOrFallback === "string") {
+    explicitFallback = paramsOrFallback;
+  } else if (typeof paramsOrFallback === "object" && paramsOrFallback !== null) {
+    params = paramsOrFallback;
+  }
+
+  const dict = translationsMap[language] || translationsMap.en;
+  if (key in dict) {
+    return interpolate(dict[key], params);
+  }
+
+  if (language !== "en" && key in translationsMap.en) {
+    return interpolate(translationsMap.en[key], params);
+  }
+
+  return interpolate(explicitFallback ?? key, params);
+}
+
 export {
   enTranslations,
   viTranslations,

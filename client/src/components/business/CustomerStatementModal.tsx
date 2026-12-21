@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { resolveLocaleTag } from "@/lib/formatting";
+import { translate, type SupportedLanguage } from "@/locales";
 import { businessMoney, businessService, CustomerStatement, CustomerStatementEntry } from "@/services/businessService";
 import { LoadingState } from "@/components/business/BusinessUI";
 
@@ -42,7 +44,7 @@ function generateCustomerStatementHtml(params: {
   closingBalance: number;
   fromDate: string;
   toDate: string;
-  isVietnamese: boolean;
+  language: SupportedLanguage;
 }): string {
   const {
     companyName,
@@ -53,33 +55,25 @@ function generateCustomerStatementHtml(params: {
     closingBalance,
     fromDate,
     toDate,
-    isVietnamese,
+    language,
   } = params;
+  const tr = (key: string, p?: Record<string, string | number>) => translate(language, key, p);
   const currency = statement.customer.currency || "VND";
-  const locale = isVietnamese ? "vi-VN" : "en-US";
+  const locale = resolveLocaleTag(language);
   const money = (val: number) => businessMoney(val, currency);
   const periodLabel =
     fromDate || toDate
       ? `${fromDate || "..."} — ${toDate || "..."}`
-      : isVietnamese
-      ? "Tất cả thời gian"
-      : "All time";
+      : tr("stmt.allTime");
 
   const rowsHtml =
     entries.length === 0
       ? `<tr><td colspan="7" style="text-align:center;padding:18px;color:#57655d;">${escapeHtml(
-          isVietnamese ? "Không có giao dịch trong khoảng thời gian này." : "No transactions in this date range.",
+          tr("stmt.noTransactionsRange"),
         )}</td></tr>`
       : entries
           .map((entry) => {
-            const typeLabel =
-              entry.type === "Sale"
-                ? isVietnamese
-                  ? "Đơn bán hàng"
-                  : "Sale"
-                : isVietnamese
-                ? "Thanh toán"
-                : "Payment";
+            const typeLabel = entry.type === "Sale" ? tr("stmt.typeSale") : tr("stmt.typePayment");
             return `<tr>
               <td>${escapeHtml(new Date(entry.date).toLocaleDateString(locale))}</td>
               <td>${escapeHtml(typeLabel)}</td>
@@ -93,7 +87,7 @@ function generateCustomerStatementHtml(params: {
           .join("");
 
   return `<!DOCTYPE html>
-<html lang="${isVietnamese ? "vi" : "en"}">
+<html lang="${language}">
 <head>
   <meta charset="UTF-8">
   <title>${escapeHtml(companyName)} - ${escapeHtml(statement.customer.name)}</title>
@@ -128,37 +122,37 @@ function generateCustomerStatementHtml(params: {
     <div class="header">
       <div>
         <h1>${escapeHtml(companyName)}</h1>
-        <p class="eyebrow">${escapeHtml(isVietnamese ? "SỔ THEO DÕI CÔNG NỢ KHÁCH HÀNG" : "CUSTOMER STATEMENT OF ACCOUNT")}</p>
+        <p class="eyebrow">${escapeHtml(tr("stmt.eyebrow"))}</p>
         <p style="margin-top:10px;"><strong>${escapeHtml(statement.customer.name)}</strong>${statement.customer.phone ? ` · ${escapeHtml(statement.customer.phone)}` : ""}</p>
         ${statement.customer.address ? `<p style="color:#57655d;font-size:12px;">${escapeHtml(statement.customer.address)}</p>` : ""}
       </div>
       <div class="meta">
-        <div>${escapeHtml(isVietnamese ? "Kỳ đối soát" : "Period")}: <strong>${escapeHtml(periodLabel)}</strong></div>
-        <div>${escapeHtml(isVietnamese ? "Ngày in" : "Date Printed")}: <strong>${escapeHtml(new Date().toLocaleDateString(locale))}</strong></div>
-        <div>${escapeHtml(isVietnamese ? "Tiền tệ" : "Currency")}: <strong>${escapeHtml(currency)}</strong></div>
+        <div>${escapeHtml(tr("stmt.periodLabel"))}: <strong>${escapeHtml(periodLabel)}</strong></div>
+        <div>${escapeHtml(tr("stmt.datePrinted"))}: <strong>${escapeHtml(new Date().toLocaleDateString(locale))}</strong></div>
+        <div>${escapeHtml(tr("stmt.currencyShort"))}: <strong>${escapeHtml(currency)}</strong></div>
       </div>
     </div>
     <div class="kpis">
-      <div class="kpi"><div class="kpi-label">${escapeHtml(isVietnamese ? "Tổng mua (Phát sinh tăng)" : "Total Debits (Sales)")}</div><div class="kpi-val">${escapeHtml(money(totalDebits))}</div></div>
-      <div class="kpi"><div class="kpi-label">${escapeHtml(isVietnamese ? "Tổng thanh toán (Đã trả)" : "Total Credits (Paid)")}</div><div class="kpi-val credit">${escapeHtml(money(totalCredits))}</div></div>
-      <div class="kpi"><div class="kpi-label">${escapeHtml(isVietnamese ? "Số dư nợ hiện tại" : "Closing Balance Due")}</div><div class="kpi-val">${escapeHtml(money(closingBalance))}</div></div>
+      <div class="kpi"><div class="kpi-label">${escapeHtml(tr("stmt.totalDebitsSales"))}</div><div class="kpi-val">${escapeHtml(money(totalDebits))}</div></div>
+      <div class="kpi"><div class="kpi-label">${escapeHtml(tr("stmt.totalCreditsPaid"))}</div><div class="kpi-val credit">${escapeHtml(money(totalCredits))}</div></div>
+      <div class="kpi"><div class="kpi-label">${escapeHtml(tr("stmt.closingBalanceDue"))}</div><div class="kpi-val">${escapeHtml(money(closingBalance))}</div></div>
     </div>
     <table>
       <thead>
         <tr>
-          <th>${escapeHtml(isVietnamese ? "Ngày" : "Date")}</th>
-          <th>${escapeHtml(isVietnamese ? "Loại" : "Type")}</th>
-          <th>${escapeHtml(isVietnamese ? "Chứng từ" : "Ref")}</th>
-          <th>${escapeHtml(isVietnamese ? "Diễn giải" : "Description")}</th>
-          <th class="num">${escapeHtml(isVietnamese ? "Tiền mua hàng" : "Billed")}</th>
-          <th class="num">${escapeHtml(isVietnamese ? "Đã trả (-)" : "Credit (-)")}</th>
-          <th class="num">${escapeHtml(isVietnamese ? "Số dư nợ" : "Balance")}</th>
+          <th>${escapeHtml(tr("reportGen.colDate"))}</th>
+          <th>${escapeHtml(tr("stmt.colType"))}</th>
+          <th>${escapeHtml(tr("stmt.colRef"))}</th>
+          <th>${escapeHtml(tr("reportGen.colDescription"))}</th>
+          <th class="num">${escapeHtml(tr("stmt.colBilled"))}</th>
+          <th class="num">${escapeHtml(tr("stmt.colCredit"))}</th>
+          <th class="num">${escapeHtml(tr("stmt.colBalance"))}</th>
         </tr>
       </thead>
       <tbody>${rowsHtml}</tbody>
       <tfoot>
         <tr>
-          <td colspan="4" class="num">${escapeHtml(isVietnamese ? "TỔNG CỘNG" : "TOTAL")}</td>
+          <td colspan="4" class="num">${escapeHtml(tr("reportGen.totalUpper"))}</td>
           <td class="num">${escapeHtml(money(totalDebits))}</td>
           <td class="num credit">${escapeHtml(money(totalCredits))}</td>
           <td class="num">${escapeHtml(money(closingBalance))}</td>
@@ -166,8 +160,8 @@ function generateCustomerStatementHtml(params: {
       </tfoot>
     </table>
     <div class="sigs">
-      <div class="sig-box"><strong>${escapeHtml(isVietnamese ? "Người lập biểu" : "Prepared By")}</strong><div class="sig-line">${escapeHtml(isVietnamese ? "(Ký, họ tên)" : "(Signature)")}</div></div>
-      <div class="sig-box"><strong>${escapeHtml(isVietnamese ? "Xác nhận của khách hàng" : "Customer Acknowledgment")}</strong><div class="sig-line">${escapeHtml(isVietnamese ? "(Ký, họ tên)" : "(Signature)")}</div></div>
+      <div class="sig-box"><strong>${escapeHtml(tr("reportGen.preparedBy"))}</strong><div class="sig-line">${escapeHtml(tr("stmt.sigShort"))}</div></div>
+      <div class="sig-box"><strong>${escapeHtml(tr("stmt.customerAck"))}</strong><div class="sig-line">${escapeHtml(tr("stmt.sigShort"))}</div></div>
     </div>
   </div>
 </body>
@@ -227,7 +221,8 @@ export function CustomerStatementModal({
   customerName,
   companyName = "Tenvora Store",
 }: CustomerStatementModalProps) {
-  const { isVietnamese, t } = useLanguage();
+  const { language, t } = useLanguage();
+  const locale = resolveLocaleTag(language);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
 
@@ -292,7 +287,7 @@ export function CustomerStatementModal({
       closingBalance: filtered.closingBalance,
       fromDate,
       toDate,
-      isVietnamese,
+      language,
     });
     printCustomerStatement(html);
   };
@@ -306,14 +301,14 @@ export function CustomerStatementModal({
         <DialogHeader className="no-print flex flex-row flex-wrap items-center justify-between gap-2 pr-8">
           <DialogTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5 text-primary" />
-            <span>{isVietnamese ? "Sổ chi tiết công nợ khách hàng" : "Customer Account Statement"}</span>
+            <span>{t("stmt.modalTitle")}</span>
           </DialogTitle>
           <DialogDescription className="sr-only">
-            {isVietnamese ? `Chi tiết giao dịch và công nợ của khách hàng ${customerName}.` : `Customer transaction and outstanding balance details for ${customerName}.`}
+            {t("stmt.modalDesc", { name: customerName })}
           </DialogDescription>
           <Button size="sm" onClick={handlePrint} disabled={!statement} className="gap-1.5 font-bold">
             <Printer className="h-4 w-4" />
-            <span>{isVietnamese ? "In sao kê / Lưu PDF" : "Print / Save PDF"}</span>
+            <span>{t("stmt.printPdf")}</span>
           </Button>
         </DialogHeader>
 
@@ -322,7 +317,7 @@ export function CustomerStatementModal({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="statement-from-date" className="text-xs font-semibold">
-                {t("statement.fromDate", isVietnamese ? "Từ ngày" : "From date")}
+                {t("statement.fromDate")}
               </Label>
               <Input
                 id="statement-from-date"
@@ -334,7 +329,7 @@ export function CustomerStatementModal({
             </div>
             <div className="space-y-1">
               <Label htmlFor="statement-to-date" className="text-xs font-semibold">
-                {t("statement.toDate", isVietnamese ? "Đến ngày" : "To date")}
+                {t("statement.toDate")}
               </Label>
               <Input
                 id="statement-to-date"
@@ -347,10 +342,10 @@ export function CustomerStatementModal({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => applyPreset("30d")} className="h-7 text-xs">
-              {t("statement.last30Days", isVietnamese ? "30 ngày qua" : "Last 30 days")}
+              {t("statement.last30Days")}
             </Button>
             <Button type="button" variant="outline" size="sm" onClick={() => applyPreset("month")} className="h-7 text-xs">
-              {t("statement.thisMonth", isVietnamese ? "Tháng này" : "This month")}
+              {t("statement.thisMonth")}
             </Button>
             {(fromDate || toDate) && (
               <Button
@@ -364,17 +359,17 @@ export function CustomerStatementModal({
                 className="h-7 gap-1 text-xs text-muted-foreground"
               >
                 <X className="h-3.5 w-3.5" />
-                {t("statement.clearFilter", isVietnamese ? "Xoá lọc ngày" : "Clear filter")}
+                {t("statement.clearFilter")}
               </Button>
             )}
           </div>
         </div>
 
         {isLoading ? (
-          <LoadingState label={isVietnamese ? "Đang chuẩn bị sao kê..." : "Compiling account statement..."} />
+          <LoadingState label={t("stmt.compiling")} />
         ) : !statement ? (
           <p className="text-center py-8 text-muted-foreground">
-            {isVietnamese ? "Không có dữ liệu sao kê." : "No statement data found."}
+            {t("stmt.noData")}
           </p>
         ) : (
           <div className="space-y-6 pt-2 font-sans" id="printable-statement">
@@ -383,22 +378,22 @@ export function CustomerStatementModal({
               <div>
                 <h2 className="text-xl font-bold font-serif">{companyName}</h2>
                 <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold mt-0.5">
-                  {isVietnamese ? "SỔ THEO DÕI CÔNG NỢ KHÁCH HÀNG" : "CUSTOMER STATEMENT OF ACCOUNT"}
+                  {t("stmt.eyebrow")}
                 </p>
                 <div className="mt-3 text-sm space-y-0.5">
                   <div>
-                    <span className="text-muted-foreground">{isVietnamese ? "Khách hàng" : "Customer"}: </span>
+                    <span className="text-muted-foreground">{t("reportGen.colCustomer")}: </span>
                     <strong className="text-foreground">{statement.customer.name}</strong>
                   </div>
                   {statement.customer.phone && (
                     <div className="text-xs text-muted-foreground">
-                      <span>{isVietnamese ? "Điện thoại" : "Phone"}: </span>
+                      <span>{t("common.phone")}: </span>
                       <span>{statement.customer.phone}</span>
                     </div>
                   )}
                   {statement.customer.address && (
                     <div className="text-xs text-muted-foreground">
-                      <span>{isVietnamese ? "Địa chỉ" : "Address"}: </span>
+                      <span>{t("common.address")}: </span>
                       <span>{statement.customer.address}</span>
                     </div>
                   )}
@@ -407,11 +402,11 @@ export function CustomerStatementModal({
 
               <div className="text-right text-xs text-muted-foreground space-y-1">
                 <div>
-                  {isVietnamese ? "Ngày in" : "Date Printed"}:{" "}
-                  <strong className="text-foreground">{new Date().toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")}</strong>
+                  {t("stmt.datePrinted")}:{" "}
+                  <strong className="text-foreground">{new Date().toLocaleDateString(locale)}</strong>
                 </div>
                 <div>
-                  {isVietnamese ? "Đơn vị tiền tệ" : "Currency"}: <strong className="text-foreground">{currency}</strong>
+                  {t("reportGen.currency")}: <strong className="text-foreground">{currency}</strong>
                 </div>
               </div>
             </div>
@@ -420,7 +415,7 @@ export function CustomerStatementModal({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xl border p-3 bg-muted/20">
                 <div className="text-xs text-muted-foreground font-medium">
-                  {isVietnamese ? "Tổng mua (Phát sinh tăng)" : "Total Debits (Sales)"}
+                  {t("stmt.totalDebitsSales")}
                 </div>
                 <div className="text-lg font-bold font-serif text-foreground mt-1 tabular-nums">
                   {money(filtered.totalDebits)}
@@ -429,7 +424,7 @@ export function CustomerStatementModal({
 
               <div className="rounded-xl border p-3 bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/40">
                 <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
-                  {isVietnamese ? "Tổng thanh toán (Đã trả)" : "Total Credits (Paid)"}
+                  {t("stmt.totalCreditsPaid")}
                 </div>
                 <div className="text-lg font-bold font-serif text-emerald-800 dark:text-emerald-300 mt-1 tabular-nums">
                   {money(filtered.totalCredits)}
@@ -438,7 +433,7 @@ export function CustomerStatementModal({
 
               <div className="rounded-xl border p-3 bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/40">
                 <div className="text-xs text-amber-700 dark:text-amber-400 font-medium">
-                  {isVietnamese ? "Số dư nợ hiện tại" : "Closing Balance Due"}
+                  {t("stmt.closingBalanceDue")}
                 </div>
                 <div className="text-lg font-bold font-serif text-amber-800 dark:text-amber-300 mt-1 tabular-nums">
                   {money(filtered.closingBalance)}
@@ -452,25 +447,25 @@ export function CustomerStatementModal({
                 <thead>
                   <tr className="bg-muted/50 border-b">
                     <th className="py-2.5 px-3 font-semibold text-muted-foreground">
-                      {isVietnamese ? "Ngày" : "Date"}
+                      {t("reportGen.colDate")}
                     </th>
                     <th className="py-2.5 px-3 font-semibold text-muted-foreground">
-                      {isVietnamese ? "Loại giao dịch" : "Type"}
+                      {t("stmt.colTypeLong")}
                     </th>
                     <th className="py-2.5 px-3 font-semibold text-muted-foreground">
-                      {isVietnamese ? "Chứng từ" : "Ref"}
+                      {t("stmt.colRef")}
                     </th>
                     <th className="py-2.5 px-3 font-semibold text-muted-foreground">
-                      {isVietnamese ? "Nội dung diễn giải" : "Description"}
+                      {t("stmt.colDescLong")}
                     </th>
                     <th className="py-2.5 px-3 font-semibold text-muted-foreground text-right">
-                      {isVietnamese ? "Tiền mua hàng" : "Billed"}
+                      {t("stmt.colBilled")}
                     </th>
                     <th className="py-2.5 px-3 font-semibold text-muted-foreground text-right">
-                      {isVietnamese ? "Đã trả (-)" : "Credit (-)"}
+                      {t("stmt.colCredit")}
                     </th>
                     <th className="py-2.5 px-3 font-semibold text-muted-foreground text-right">
-                      {isVietnamese ? "Số dư nợ" : "Balance"}
+                      {t("stmt.colBalance")}
                     </th>
                   </tr>
                 </thead>
@@ -479,26 +474,26 @@ export function CustomerStatementModal({
                     <tr>
                       <td colSpan={7} className="py-6 text-center text-muted-foreground">
                         {fromDate || toDate
-                          ? (isVietnamese ? "Không có giao dịch trong khoảng thời gian đã chọn." : "No transactions in the selected date range.")
-                          : (isVietnamese ? "Chưa có phát sinh giao dịch nào." : "No transactions recorded yet.")}
+                          ? t("stmt.noTransactionsSelectedRange")
+                          : t("stmt.noTransactionsYet")}
                       </td>
                     </tr>
                   ) : (
                     filtered.entries.map((entry, idx) => (
                       <tr key={idx} className="hover:bg-muted/20">
                         <td className="py-2 px-3 whitespace-nowrap text-muted-foreground">
-                          {new Date(entry.date).toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")}
+                          {new Date(entry.date).toLocaleDateString(locale)}
                         </td>
                         <td className="py-2 px-3 whitespace-nowrap">
                           {entry.type === "Sale" ? (
                             <span className="inline-flex items-center gap-1 text-foreground font-medium">
                               <ArrowDownRight className="h-3 w-3 text-muted-foreground" />
-                              {isVietnamese ? "Đơn bán hàng" : "Sale"}
+                              {t("stmt.typeSale")}
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
                               <ArrowUpRight className="h-3 w-3 text-emerald-600" />
-                              {isVietnamese ? "Thanh toán" : "Payment"}
+                              {t("stmt.typePayment")}
                             </span>
                           )}
                         </td>
@@ -524,7 +519,7 @@ export function CustomerStatementModal({
                 <tfoot>
                   <tr className="bg-muted/40 font-bold border-t text-foreground">
                     <td colSpan={4} className="py-2.5 px-3 text-right">
-                      {isVietnamese ? "TỔNG CỘNG" : "TOTAL"}
+                      {t("reportGen.totalUpper")}
                     </td>
                     <td className="py-2.5 px-3 text-right tabular-nums">
                       {money(filtered.totalDebits)}
@@ -544,15 +539,15 @@ export function CustomerStatementModal({
             <div className="pt-8 flex justify-between text-center text-xs text-muted-foreground">
               <div className="w-40">
                 <p className="font-semibold text-foreground mb-12">
-                  {isVietnamese ? "Người lập biểu" : "Prepared By"}
+                  {t("reportGen.preparedBy")}
                 </p>
-                <p className="border-t pt-1 border-dashed">{isVietnamese ? "(Ký, họ tên)" : "(Signature)"}</p>
+                <p className="border-t pt-1 border-dashed">{t("stmt.sigShort")}</p>
               </div>
               <div className="w-40">
                 <p className="font-semibold text-foreground mb-12">
-                  {isVietnamese ? "Xác nhận của khách hàng" : "Customer Acknowledgment"}
+                  {t("stmt.customerAck")}
                 </p>
-                <p className="border-t pt-1 border-dashed">{isVietnamese ? "(Ký, họ tên)" : "(Signature)"}</p>
+                <p className="border-t pt-1 border-dashed">{t("stmt.sigShort")}</p>
               </div>
             </div>
           </div>

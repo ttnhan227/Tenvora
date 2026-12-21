@@ -49,7 +49,7 @@ export function SupplierPaymentModal({
   currency = "VND",
   onSuccess,
 }: SupplierPaymentModalProps) {
-  const { t, isVietnamese } = useLanguage();
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
 
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>(propSupplierId ?? "");
@@ -108,9 +108,11 @@ export function SupplierPaymentModal({
       }
 
       toast.success(t("Supplier payment recorded"), {
-        description: isVietnamese
-          ? `Đã thanh toán ${businessMoney(result.totalAllocated, currency)} cho ${result.affectedPurchases.length} đơn nhập hàng. Số dư nợ còn lại: ${businessMoney(result.remainingBalance, currency)}.`
-          : `Allocated ${businessMoney(result.totalAllocated, currency)} across ${result.affectedPurchases.length} purchases. Remaining balance: ${businessMoney(result.remainingBalance, currency)}.`,
+        description: t("supplierPay.toastDesc", {
+          allocated: businessMoney(result.totalAllocated, currency),
+          count: result.affectedPurchases.length,
+          remaining: businessMoney(result.remainingBalance, currency),
+        }),
       });
 
       onOpenChange(false);
@@ -143,14 +145,10 @@ export function SupplierPaymentModal({
             {t("Supplier Quick-Pay")}
           </span>
           <DialogTitle className="mt-2">
-            {isVietnamese
-              ? `Thanh toán công nợ cho ${activeSupplier?.name || "nhà cung cấp"}`
-              : `Pay supplier: ${activeSupplier?.name || "Supplier"}`}
+            {t("supplierPay.title", { name: activeSupplier?.name || t("supplierPay.defaultName") })}
           </DialogTitle>
           <DialogDescription>
-            {isVietnamese
-              ? "Khoản thanh toán sẽ tự động trừ vào các đơn nhập cũ nhất trước."
-              : "The payment will automatically settle the oldest unpaid purchases first."}
+            {t("supplierPay.desc")}
           </DialogDescription>
         </DialogHeader>
 
@@ -206,9 +204,7 @@ export function SupplierPaymentModal({
             />
             {activeSupplier && activeSupplier.outstandingBalance > 0 && amount > effectiveMaxAmount && (
               <p role="alert" className="text-xs font-medium text-destructive">
-                {isVietnamese
-                  ? `Số tiền nhập không được vượt quá công nợ hiện tại (${businessMoney(effectiveMaxAmount, currency)}).`
-                  : `Amount cannot exceed the current outstanding debt (${businessMoney(effectiveMaxAmount, currency)}).`}
+                {t("supplierPay.exceedError", { max: businessMoney(effectiveMaxAmount, currency) })}
               </p>
             )}
           </div>

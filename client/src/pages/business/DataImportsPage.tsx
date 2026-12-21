@@ -70,15 +70,6 @@ const importIcons = {
 
 const importKinds = Object.keys(importDefinitions) as ImportKind[];
 
-const vietnameseImportCopy: Record<ImportKind, { label: string; description: string }> = {
-  customers: { label: "Khách hàng", description: "Danh bạ khách hàng và thông tin liên hệ." },
-  suppliers: { label: "Nhà cung cấp", description: "Danh bạ nhà cung cấp và thông tin liên hệ." },
-  products: { label: "Hàng hoá & tồn kho", description: "Danh mục, giá bán, giá vốn, tồn đầu kỳ và mức tồn tối thiểu." },
-  sales: { label: "Hóa đơn bán hàng", description: "Mỗi dòng là một mặt hàng; các dòng cùng mã chứng từ tạo thành một đơn bán." },
-  purchases: { label: "Hóa đơn mua hàng", description: "Mỗi dòng là một mặt hàng; hàng liên kết sẽ tự động tăng tồn kho." },
-  expenses: { label: "Chi phí", description: "Các khoản chi phí hoạt động hiện tại hoặc trong quá khứ." },
-};
-
 function text(value: unknown) {
   return importString(value as never);
 }
@@ -104,7 +95,7 @@ function matchProduct(products: Product[], name: string, sku: string): Product |
 }
 
 export default function DataImportsPage() {
-  const { isVietnamese } = useLanguage();
+  const { t } = useLanguage();
   const { canManageRecords } = useBusinessPermissions();
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -132,7 +123,6 @@ export default function DataImportsPage() {
   const { data: sales = [] } = useQuery({ queryKey: ["sales", "import-existing"], queryFn: () => businessService.getSales(), enabled: canManageRecords });
   const { data: purchases = [] } = useQuery({ queryKey: ["purchases", "import-existing"], queryFn: () => businessService.getPurchases(), enabled: canManageRecords });
 
-  const copy = (english: string, vietnamese: string) => isVietnamese ? vietnamese : english;
   const definition = importDefinitions[kind];
 
   const resetFile = () => {
@@ -314,9 +304,9 @@ export default function DataImportsPage() {
 
       const parsed = await readImportFile(file, definition, initialMap);
       setRows(parsed);
-      if (parsed.length === 0) setFileError(copy("No data rows were found.", "Không tìm thấy dòng dữ liệu nào."));
+      if (parsed.length === 0) setFileError(t("imports.noDataRows"));
     } catch (error) {
-      setFileError(error instanceof Error ? error.message : copy("Could not read this file.", "Không thể đọc file này."));
+      setFileError(error instanceof Error ? error.message : t("imports.couldNotReadFile"));
     } finally {
       setIsReading(false);
     }
@@ -366,7 +356,7 @@ export default function DataImportsPage() {
     }
     if (["sales", "purchases", "expenses"].includes(kind) && jobs.length > 100) {
       setIsImporting(false);
-      setFileError(copy("Import at most 100 financial documents at a time so every record can be validated safely.", "Mỗi lần chỉ nhập tối đa 100 chứng từ tài chính để hệ thống kiểm tra an toàn từng bản ghi."));
+      setFileError(t("imports.max100Docs"));
       return;
     }
     setProgress({ current: 0, total: jobs.length });
@@ -434,7 +424,7 @@ export default function DataImportsPage() {
       } catch (error) {
         failed += 1;
         markRows(group, "failed");
-        toast.error(apiError(error, `${copy("Could not import", "Không thể nhập")} ${text(group[0].data.documentRef) || `${copy("row", "dòng")} ${group[0].rowNumber}`}`));
+        toast.error(apiError(error, `${t("imports.couldNotImport")} ${text(group[0].data.documentRef) || `${t("imports.rowLower")} ${group[0].rowNumber}`}`));
       }
       setProgress({ current: index + 1, total: jobs.length });
     }
@@ -447,7 +437,7 @@ export default function DataImportsPage() {
       queryClient.invalidateQueries({ queryKey: ["purchases"] }), queryClient.invalidateQueries({ queryKey: ["business-expenses"] }),
       queryClient.invalidateQueries({ queryKey: ["business-dashboard"] }),
     ]);
-    if (failed === 0) toast.success(copy(`Imported ${imported} ${kind === "sales" || kind === "purchases" ? "documents" : "records"}.`, `Đã nhập ${imported} ${kind === "sales" || kind === "purchases" ? "chứng từ" : "bản ghi"}.`));
+    if (failed === 0) toast.success(t(kind === "sales" || kind === "purchases" ? "imports.importedDocs" : "imports.importedRecords", { count: imported }));
   };
 
   const summary = (row: AnalyzedRow) => {
@@ -461,21 +451,18 @@ export default function DataImportsPage() {
       <DashboardLayout>
         <div className="space-y-6">
           <PageHeader
-            eyebrow={copy("Protected workspace", "Khu vực được bảo vệ")}
-            title={copy("Data Import Center", "Trung tâm nhập dữ liệu")}
-            description={copy(
-              "Imports can create or change many financial records at once, so this page is available only to Tenant Admins and Operations Managers.",
-              "Nhập dữ liệu có thể tạo hoặc thay đổi nhiều bản ghi tài chính cùng lúc, vì vậy trang này chỉ dành cho Quản trị viên doanh nghiệp và Quản lý vận hành."
-            )}
+            eyebrow={t("imports.protectedEyebrow")}
+            title={t("imports.pageTitle")}
+            description={t("imports.restrictedDesc")}
           />
           <section className="paper-card flex items-start gap-4 p-6">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300">
               <ShieldAlert className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="font-bold">{copy("Import access is restricted", "Quyền nhập dữ liệu bị giới hạn")}</h2>
+              <h2 className="font-bold">{t("imports.restrictedHeading")}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {copy("You can continue viewing and exporting business records. Ask an administrator or operations manager to run an import.", "Bạn vẫn có thể xem và xuất dữ liệu kinh doanh. Hãy nhờ quản trị viên hoặc quản lý vận hành thực hiện nhập dữ liệu.")}
+                {t("imports.restrictedBody")}
               </p>
             </div>
           </section>
@@ -488,25 +475,20 @@ export default function DataImportsPage() {
     <DashboardLayout>
       <div className="space-y-6">
         <PageHeader
-          eyebrow={copy("Bring your records with you", "Đưa dữ liệu hiện có vào Tenvora")}
-          title={copy("Data Import Center", "Trung tâm nhập dữ liệu")}
-          description={copy(
-            "Import Excel or CSV lists with a safe preview. Sales, purchases, inventory, balances, and AI search use the imported records immediately.",
-            "Nhập danh sách Excel hoặc CSV với bước xem trước an toàn. Bán hàng, mua hàng, tồn kho, công nợ và tìm kiếm AI sử dụng dữ liệu ngay sau khi nhập."
-          )}
+          eyebrow={t("imports.eyebrow")}
+          title={t("imports.pageTitle")}
+          description={t("imports.pageDesc")}
         />
 
-        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label={copy("Import type", "Loại dữ liệu nhập")}>
+        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label={t("imports.importType")}>
           {importKinds.map((item) => {
-            const itemDefinition = importDefinitions[item];
-            const itemCopy = isVietnamese ? vietnameseImportCopy[item] : itemDefinition;
             const Icon = importIcons[item];
             const selected = item === kind;
             return (
               <button key={item} type="button" onClick={() => selectKind(item)} className={`friendly-focus rounded-2xl border p-4 text-left transition-all ${selected ? "border-primary bg-primary/8 shadow-sm" : "bg-card hover:border-primary/35 hover:bg-muted/30"}`}>
                 <div className="flex items-start gap-3">
                   <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}><Icon size={19} /></span>
-                  <div><p className="text-sm font-bold">{itemCopy.label}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{itemCopy.description}</p></div>
+                  <div><p className="text-sm font-bold">{t(`imports.kind.${item}.label`)}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{t(`imports.kind.${item}.desc`)}</p></div>
                 </div>
               </button>
             );
@@ -516,21 +498,21 @@ export default function DataImportsPage() {
         <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <p className="text-base font-bold">{isVietnamese ? vietnameseImportCopy[kind].label : definition.label}</p>
-              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{copy("Accepted files: .xlsx and UTF-8 .csv. Download the template for recognized column names.", "Định dạng hỗ trợ: .xlsx và .csv UTF-8. Tải file mẫu để dùng đúng tên cột.")}</p>
+              <p className="text-base font-bold">{t(`imports.kind.${kind}.label`)}</p>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("imports.acceptedFiles")}</p>
             </div>
-            <Button type="button" variant="outline" onClick={() => downloadImportTemplate(definition)} className="gap-2"><Download size={16} />{copy("Download template", "Tải file mẫu")}</Button>
+            <Button type="button" variant="outline" onClick={() => downloadImportTemplate(definition)} className="gap-2"><Download size={16} />{t("imports.downloadTemplate")}</Button>
           </div>
 
           <div className="mt-5 rounded-2xl border border-dashed bg-muted/20 p-6 text-center">
             <FileSpreadsheet className="mx-auto h-9 w-9 text-primary" />
-            <p className="mt-3 text-sm font-bold">{fileName || copy("Choose an Excel or CSV file", "Chọn file Excel hoặc CSV")}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{copy("Up to 5,000 rows. Nothing is recorded until you review and import.", "Tối đa 5.000 dòng. Chưa có dữ liệu nào được ghi trước khi bạn xem lại và xác nhận nhập.")}</p>
+            <p className="mt-3 text-sm font-bold">{fileName || t("imports.chooseFile")}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t("imports.upTo5000")}</p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Button type="button" onClick={() => inputRef.current?.click()} disabled={isReading || isImporting} className="gap-2">
-                {isReading ? <Loader2 className="animate-spin" size={16} /> : <Upload size={16} />}{copy("Select file", "Chọn file")}
+                {isReading ? <Loader2 className="animate-spin" size={16} /> : <Upload size={16} />}{t("imports.selectFile")}
               </Button>
-              {fileName && <Button type="button" variant="ghost" onClick={resetFile} disabled={isImporting} className="gap-2"><RotateCcw size={15} />{copy("Start over", "Làm lại")}</Button>}
+              {fileName && <Button type="button" variant="ghost" onClick={resetFile} disabled={isImporting} className="gap-2"><RotateCcw size={15} />{t("imports.startOver")}</Button>}
             </div>
             <input ref={inputRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={handleFile} />
           </div>
@@ -543,7 +525,7 @@ export default function DataImportsPage() {
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-primary" />
                   <span className="text-sm font-bold">
-                    {copy("Smart Column Mapping (AI assisted)", "Khớp cột thông minh (Hỗ trợ bởi AI)")}
+                    {t("imports.smartMapping")}
                   </span>
                 </div>
                 <Button
@@ -553,7 +535,7 @@ export default function DataImportsPage() {
                   onClick={() => setIsMappingOpen(!isMappingOpen)}
                   className="text-xs text-primary h-7 px-2"
                 >
-                  {isMappingOpen ? copy("Hide mapping", "Ẩn khớp cột") : copy("Review / Edit mapping", "Xem / Sửa khớp cột")}
+                  {isMappingOpen ? t("imports.hideMapping") : t("imports.editMapping")}
                 </Button>
               </div>
 
@@ -571,11 +553,11 @@ export default function DataImportsPage() {
                           {field.required && <span className="text-destructive ml-1">*</span>}
                           <div className="text-[10px] text-muted-foreground">
                             {confidence === 1 ? (
-                              <span className="text-emerald-600 dark:text-emerald-400 font-medium">✓ 100% {copy("Match", "Khớp")}</span>
+                              <span className="text-emerald-600 dark:text-emerald-400 font-medium">✓ 100% {t("imports.match")}</span>
                             ) : confidence > 0.7 ? (
-                              <span className="text-amber-600 dark:text-amber-400 font-medium">⚡ 85% {copy("Heuristic match", "Khớp gần đúng")}</span>
+                              <span className="text-amber-600 dark:text-amber-400 font-medium">⚡ 85% {t("imports.heuristicMatch")}</span>
                             ) : (
-                              <span className="text-muted-foreground">{copy("Manual assignment", "Chọn thủ công")}</span>
+                              <span className="text-muted-foreground">{t("imports.manualAssign")}</span>
                             )}
                           </div>
                         </div>
@@ -585,7 +567,7 @@ export default function DataImportsPage() {
                           onChange={(e) => handleMappingChange(field.key, Number(e.target.value))}
                           className="h-8 rounded-md border border-input bg-background px-2 text-xs max-w-[160px] truncate"
                         >
-                          <option value={-1}>{copy("— Select column —", "— Chọn cột —")}</option>
+                          <option value={-1}>{t("imports.selectColumn")}</option>
                           {availableHeaders.map((header, idx) => (
                             <option key={idx} value={idx}>
                               {header || `Column ${idx + 1}`}
@@ -603,31 +585,31 @@ export default function DataImportsPage() {
           {rows.length > 0 && (
             <div className="mt-6 space-y-4">
               <div className="grid grid-cols-3 gap-3">
-                <div className="rounded-xl border bg-emerald-500/8 p-3"><p className="text-xl font-bold text-emerald-700 dark:text-emerald-300">{readyRows.length}</p><p className="text-xs text-muted-foreground">{copy("Ready rows", "Dòng sẵn sàng")}</p></div>
-                <div className="rounded-xl border bg-amber-500/8 p-3"><p className="text-xl font-bold text-amber-700 dark:text-amber-300">{skipCount}</p><p className="text-xs text-muted-foreground">{copy("Duplicates skipped", "Dòng trùng bỏ qua")}</p></div>
-                <div className="rounded-xl border bg-rose-500/8 p-3"><p className="text-xl font-bold text-rose-700 dark:text-rose-300">{errorCount}</p><p className="text-xs text-muted-foreground">{copy("Need attention", "Cần xử lý")}</p></div>
+                <div className="rounded-xl border bg-emerald-500/8 p-3"><p className="text-xl font-bold text-emerald-700 dark:text-emerald-300">{readyRows.length}</p><p className="text-xs text-muted-foreground">{t("imports.readyRows")}</p></div>
+                <div className="rounded-xl border bg-amber-500/8 p-3"><p className="text-xl font-bold text-amber-700 dark:text-amber-300">{skipCount}</p><p className="text-xs text-muted-foreground">{t("imports.duplicatesSkipped")}</p></div>
+                <div className="rounded-xl border bg-rose-500/8 p-3"><p className="text-xl font-bold text-rose-700 dark:text-rose-300">{errorCount}</p><p className="text-xs text-muted-foreground">{t("imports.needAttention")}</p></div>
               </div>
 
               <div className="max-h-108 overflow-auto rounded-xl border">
                 <table className="w-full min-w-2xl text-left text-xs">
-                  <thead className="sticky top-0 bg-muted"><tr><th className="p-3">{copy("Row", "Dòng")}</th><th className="p-3">{copy("Record", "Bản ghi")}</th><th className="p-3">{copy("Status", "Trạng thái")}</th><th className="p-3">{copy("Details", "Chi tiết")}</th></tr></thead>
+                  <thead className="sticky top-0 bg-muted"><tr><th className="p-3">{t("imports.colRow")}</th><th className="p-3">{t("imports.colRecord")}</th><th className="p-3">{t("common.status")}</th><th className="p-3">{t("imports.colDetails")}</th></tr></thead>
                   <tbody className="divide-y">
                     {analyzedRows.map((row) => {
                       const groupError = documentErrors.get(text(row.data.documentRef));
                       const state = groupError ? "error" : row.state;
-                      return <tr key={row.rowNumber} className="align-top"><td className="p-3 font-mono text-muted-foreground">{row.rowNumber}</td><td className="p-3 font-semibold">{summary(row) || "—"}</td><td className="p-3"><span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold uppercase ${state === "ready" ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" : state === "skip" ? "bg-amber-500/12 text-amber-700 dark:text-amber-300" : state === "imported" ? "bg-primary/12 text-primary" : "bg-rose-500/12 text-rose-700 dark:text-rose-300"}`}>{state}</span></td><td className="p-3 text-muted-foreground">{[...row.errors, ...row.warnings, ...(groupError ? [groupError] : [])].join(" · ") || copy("Ready to import", "Sẵn sàng nhập")}</td></tr>;
+                      return <tr key={row.rowNumber} className="align-top"><td className="p-3 font-mono text-muted-foreground">{row.rowNumber}</td><td className="p-3 font-semibold">{summary(row) || "—"}</td><td className="p-3"><span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold uppercase ${state === "ready" ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" : state === "skip" ? "bg-amber-500/12 text-amber-700 dark:text-amber-300" : state === "imported" ? "bg-primary/12 text-primary" : "bg-rose-500/12 text-rose-700 dark:text-rose-300"}`}>{state}</span></td><td className="p-3 text-muted-foreground">{[...row.errors, ...row.warnings, ...(groupError ? [groupError] : [])].join(" · ") || t("imports.readyToImport")}</td></tr>;
                     })}
                   </tbody>
                 </table>
               </div>
 
-              {isImporting && <div className="rounded-xl border bg-muted/30 p-4"><div className="flex items-center justify-between text-sm font-semibold"><span className="flex items-center gap-2"><Loader2 className="animate-spin text-primary" size={16} />{copy("Importing and validating records…", "Đang nhập và kiểm tra dữ liệu…")}</span><span>{progress.current}/{progress.total}</span></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-primary transition-all" style={{ width: `${progress.total ? (progress.current / progress.total) * 100 : 0}%` }} /></div></div>}
+              {isImporting && <div className="rounded-xl border bg-muted/30 p-4"><div className="flex items-center justify-between text-sm font-semibold"><span className="flex items-center gap-2"><Loader2 className="animate-spin text-primary" size={16} />{t("imports.importingProgress")}</span><span>{progress.current}/{progress.total}</span></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-primary transition-all" style={{ width: `${progress.total ? (progress.current / progress.total) * 100 : 0}%` }} /></div></div>}
 
-              {runResult && <div className={`flex gap-3 rounded-xl border p-4 ${runResult.failed ? "border-amber-500/30 bg-amber-500/8" : "border-emerald-500/30 bg-emerald-500/8"}`}><CheckCircle2 className="mt-0.5 shrink-0 text-emerald-600" size={18} /><div><p className="text-sm font-bold">{copy("Import finished", "Đã hoàn tất nhập dữ liệu")}</p><p className="mt-1 text-xs text-muted-foreground">{runResult.imported} {copy("imported", "đã nhập")} · {runResult.skipped} {copy("skipped", "bỏ qua")} · {runResult.failed} {copy("failed", "thất bại")}</p></div></div>}
+              {runResult && <div className={`flex gap-3 rounded-xl border p-4 ${runResult.failed ? "border-amber-500/30 bg-amber-500/8" : "border-emerald-500/30 bg-emerald-500/8"}`}><CheckCircle2 className="mt-0.5 shrink-0 text-emerald-600" size={18} /><div><p className="text-sm font-bold">{t("imports.finished")}</p><p className="mt-1 text-xs text-muted-foreground">{runResult.imported} {t("imports.importedWord")} · {runResult.skipped} {t("imports.skippedWord")} · {runResult.failed} {t("imports.failedWord")}</p></div></div>}
 
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-muted-foreground">{errorCount > 0 ? copy("Fix the source file and upload it again for rows needing attention. Valid rows can still be imported.", "Sửa file nguồn và tải lại đối với các dòng cần xử lý. Bạn vẫn có thể nhập những dòng hợp lệ.") : copy("All displayed rows passed preflight validation.", "Tất cả dòng hiển thị đã qua kiểm tra trước khi nhập.")}</p>
-                <Button type="button" onClick={executeImport} disabled={!readyRows.length || isImporting} className="shrink-0 gap-2">{isImporting ? <Loader2 className="animate-spin" size={16} /> : <Upload size={16} />}{copy(`Import ${readyRows.length} ready rows`, `Nhập ${readyRows.length} dòng hợp lệ`)}</Button>
+                <p className="text-xs text-muted-foreground">{errorCount > 0 ? t("imports.fixSourceHint") : t("imports.allValidHint")}</p>
+                <Button type="button" onClick={executeImport} disabled={!readyRows.length || isImporting} className="shrink-0 gap-2">{isImporting ? <Loader2 className="animate-spin" size={16} /> : <Upload size={16} />}{t("imports.importNReady", { count: readyRows.length })}</Button>
               </div>
             </div>
           )}

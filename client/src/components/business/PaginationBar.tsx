@@ -23,17 +23,18 @@ export function PaginationBar({
   onPageChange,
   itemName,
 }: PaginationBarProps) {
-  const { isVietnamese } = useLanguage();
+  const { t } = useLanguage();
 
   const activePage = page ?? currentPage ?? 1;
   const count = totalCount ?? totalItems ?? 0;
   const pages = totalPages ?? Math.max(1, Math.ceil(count / pageSize));
+  const resolvedItem = itemName ?? t("pagination.items");
 
   if (pages <= 1 && count <= pageSize) {
     return (
       <div className="flex items-center justify-between text-xs text-muted-foreground px-2 py-3 border-t">
         <span>
-          {isVietnamese ? `Tổng cộng ${count} ${itemName ?? "mục"}` : `Total ${count} ${itemName ?? "items"}`}
+          {t("pagination.total", { count, item: resolvedItem })}
         </span>
       </div>
     );
@@ -45,15 +46,9 @@ export function PaginationBar({
   return (
     <div className="flex items-center justify-between flex-wrap gap-3 text-xs text-muted-foreground px-2 py-3 border-t">
       <div>
-        {isVietnamese ? (
-          <span>
-            Hiển thị <strong>{startIdx}</strong> - <strong>{endIdx}</strong> trên <strong>{count}</strong> {itemName ?? "mục"}
-          </span>
-        ) : (
-          <span>
-            Showing <strong>{startIdx}</strong> - <strong>{endIdx}</strong> of <strong>{count}</strong> {itemName ?? "items"}
-          </span>
-        )}
+        <span>
+          {t("pagination.showingPrefix")} <strong>{startIdx}</strong> - <strong>{endIdx}</strong> {t("pagination.of")} <strong>{count}</strong> {resolvedItem}
+        </span>
       </div>
 
       <div className="flex items-center gap-2">
@@ -65,7 +60,7 @@ export function PaginationBar({
           className="h-8 gap-1 px-2.5 text-xs"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
-          <span>{isVietnamese ? "Trước" : "Prev"}</span>
+          <span>{t("pagination.prev")}</span>
         </Button>
 
         <span className="font-medium text-foreground px-2">
@@ -79,7 +74,7 @@ export function PaginationBar({
           onClick={() => onPageChange(activePage + 1)}
           className="h-8 gap-1 px-2.5 text-xs"
         >
-          <span>{isVietnamese ? "Sau" : "Next"}</span>
+          <span>{t("common.next")}</span>
           <ChevronRight className="h-3.5 w-3.5" />
         </Button>
       </div>

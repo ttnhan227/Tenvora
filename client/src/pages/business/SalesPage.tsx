@@ -126,11 +126,11 @@ function playCashierSound(type: "scan" | "success" | "park" = "scan") {
 }
 
 export default function SalesPage() {
-  const { isVietnamese, t } = useLanguage();
+  const { t } = useLanguage();
   const auth = useOptionalAuth();
   const user = auth?.user;
   const { canManageRecords } = useBusinessPermissions();
-  const methodLabel = (method: string) => isVietnamese ? ({ Cash: "Tiền mặt", "Bank transfer": "Chuyển khoản", Card: "Thẻ", Other: "Khác" }[method] ?? method) : method;
+  const methodLabel = (method: string) => ({ Cash: t("biz.methodCash"), "Bank transfer": t("biz.methodTransfer"), Card: t("biz.methodCard"), Other: t("biz.methodOther") }[method] ?? method);
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
   const [search, setSearch] = useState(params.get("search") ?? "");
@@ -259,10 +259,10 @@ export default function SalesPage() {
       products.map((p) => ({
         id: p.id,
         label: p.name,
-        sublabel: `/${p.unit} · ${p.trackInventory ? `${t("sales.stockShort", isVietnamese ? "Tồn" : "Stock")}: ${p.stockQuantity}` : t("products.serviceBadge")} · ${businessMoney(p.defaultPrice, p.currency)}`,
+        sublabel: `/${p.unit} · ${p.trackInventory ? `${t("sales.stockShort")}: ${p.stockQuantity}` : t("products.serviceBadge")} · ${businessMoney(p.defaultPrice, p.currency)}`,
         data: p,
       })),
-    [products, t, isVietnamese],
+    [products, t],
   );
 
   const create = useMutation({
@@ -298,20 +298,20 @@ export default function SalesPage() {
       toast.success(
         wasCorrection
           ? t("correction.saleUpdated")
-          : isVietnamese ? "Đã ghi đơn bán thành công!" : "Sale recorded successfully!",
+          : t("sales.toastSuccess"),
         {
           description: sale.outstandingBalance > 0
-            ? (isVietnamese ? `${sale.customerName} còn nợ ${businessMoney(sale.outstandingBalance, sale.currency)}.` : `${sale.customerName} now owes ${businessMoney(sale.outstandingBalance, sale.currency)}.`)
-            : (isVietnamese ? `${sale.customerName} đã thanh toán đủ.` : `${sale.customerName} paid in full.`),
+            ? t("sales.toastOwes", { name: sale.customerName, amount: businessMoney(sale.outstandingBalance, sale.currency) })
+            : t("sales.toastPaidFull", { name: sale.customerName }),
           action: {
-            label: isVietnamese ? "In phiếu" : "Receipt",
+            label: t("sales.receiptBtn"),
             onClick: () => setReceiptSale(sale),
           },
         },
       );
     },
     onError: (error) =>
-      toast.error(apiError(error, isVietnamese ? "Không thể ghi đơn bán." : "Could not record the sale.")),
+      toast.error(apiError(error, t("sales.toastError"))),
   });
 
   const openCorrectSale = (target: Sale) => {
@@ -375,10 +375,10 @@ export default function SalesPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard() });
       setPayingSale(null);
       playCashierSound("success");
-      toast.success(isVietnamese ? "Đã ghi khoản thanh toán" : "Payment recorded", { description: sale.outstandingBalance > 0 ? (isVietnamese ? `Còn lại: ${businessMoney(sale.outstandingBalance, sale.currency)}.` : `Remaining balance: ${businessMoney(sale.outstandingBalance, sale.currency)}.`) : (isVietnamese ? "Đơn bán này đã được thanh toán đủ." : "This sale is now paid in full.") });
+      toast.success(t("sales.payRecorded"), { description: sale.outstandingBalance > 0 ? t("sales.payRemaining", { amount: businessMoney(sale.outstandingBalance, sale.currency) }) : t("sales.payPaidFullDesc") });
     },
     onError: (error) =>
-      toast.error(apiError(error, isVietnamese ? "Không thể ghi khoản thanh toán." : "Could not record the payment.")),
+      toast.error(apiError(error, t("sales.payError"))),
   });
 
   const handleReversePayment = async (reason: string) => {
@@ -430,7 +430,7 @@ export default function SalesPage() {
     setCustomerId("");
     setPaymentChoice("paid");
     setPaymentAmount(0);
-    toast.success(t("sales.walkInSelected", isVietnamese ? "Đã chọn Khách lẻ (thanh toán đủ)" : "Selected Walk-in Guest (paid in full)"));
+    toast.success(t("sales.walkInSelected"));
   };
   // Barcode & Rapid item matching
   const matchedProducts = useMemo(() => {
@@ -461,11 +461,7 @@ export default function SalesPage() {
     });
 
     playCashierSound("scan");
-    toast.success(
-      isVietnamese
-        ? `+1 ${product.name} (${businessMoney(product.defaultPrice, currency)})`
-        : `+1 ${product.name} (${businessMoney(product.defaultPrice, currency)})`
-    );
+    toast.success(`+1 ${product.name} (${businessMoney(product.defaultPrice, currency)})`);
   };
 
   const handleBarcodeSubmit = (e?: React.FormEvent) => {
@@ -487,11 +483,7 @@ export default function SalesPage() {
       addProductToCart(target);
       setBarcodeQuery("");
     } else {
-      toast.error(
-        isVietnamese
-          ? `Không tìm thấy hàng hoá với mã "${barcodeQuery}".`
-          : `No product found matching "${barcodeQuery}".`
-      );
+      toast.error(t("sales.barcodeNotFound", { query: barcodeQuery }));
     }
   };
 
@@ -499,12 +491,12 @@ export default function SalesPage() {
   const handleParkOrder = () => {
     const activeItems = items.filter((i) => i.productId);
     if (activeItems.length === 0) {
-      toast.error(isVietnamese ? "Chưa có mặt hàng nào để lưu đơn." : "No items in cart to park.");
+      toast.error(t("sales.parkNoItems"));
       return;
     }
 
     const cust = customers.find((c) => c.id === customerId);
-    const custName = cust?.name || (isVietnamese ? "Khách lẻ" : "Walk-in Guest");
+    const custName = cust?.name || t("sales.walkInShort");
     const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const defaultLabel = `${custName} (${timeStr})`;
 
@@ -524,13 +516,9 @@ export default function SalesPage() {
     resetForm();
     setCreateOpen(false);
     toast.success(
-      isVietnamese
-        ? `Đã lưu đơn tạm: ${defaultLabel}`
-        : `Order parked: ${defaultLabel}`,
+      t("sales.orderParked", { label: defaultLabel }),
       {
-        description: isVietnamese
-          ? "Bạn có thể khôi phục lại đơn này bất cứ lúc nào."
-          : "You can resume this order anytime.",
+        description: t("sales.orderParkedDesc"),
       }
     );
   };
@@ -544,16 +532,12 @@ export default function SalesPage() {
     setHeldOrders((prev) => prev.filter((o) => o.id !== held.id));
     setHeldOrdersOpen(false);
     setCreateOpen(true);
-    toast.success(
-      isVietnamese
-        ? `Đã khôi phục đơn: ${held.label}`
-        : `Resumed order: ${held.label}`
-    );
+    toast.success(t("sales.orderResumed", { label: held.label }));
   };
 
   const handleDiscardOrder = (heldId: string) => {
     setHeldOrders((prev) => prev.filter((o) => o.id !== heldId));
-    toast.info(isVietnamese ? "Đã xoá đơn lưu tạm." : "Held order discarded.");
+    toast.info(t("sales.orderDiscarded"));
   };
 
   function chooseProduct(index: number, productId: string, prodData?: Product) {
@@ -569,7 +553,7 @@ export default function SalesPage() {
           )
           .filter((_, i) => i !== index),
       );
-      toast.info(t("sales.mergedDuplicateLine", isVietnamese ? "Đã gộp số lượng vào dòng sản phẩm có sẵn." : "Merged quantity into existing product line."));
+      toast.info(t("sales.mergedDuplicateLine"));
       return;
     }
     setItems(
@@ -592,10 +576,10 @@ export default function SalesPage() {
     if (missingCustomer || missingProduct) {
       const message =
         missingCustomer && missingProduct
-          ? t("sales.validationMissingBoth", isVietnamese ? "Hãy chọn khách hàng và hàng hoá cho từng dòng." : "Choose a customer and a product for every line.")
+          ? t("sales.validationMissingBoth")
           : missingCustomer
-          ? t("sales.validationMissingCustomer", isVietnamese ? "Hãy chọn khách hàng hoặc bấm Khách lẻ (Bán nhanh)." : "Choose a customer or select Walk-in Guest.")
-          : t("sales.validationMissingProduct", isVietnamese ? "Hãy chọn hàng hoá cho từng dòng." : "Choose a product for every line.");
+          ? t("sales.validationMissingCustomer")
+          : t("sales.validationMissingProduct");
       setFormError(message);
       toast.error(message);
       window.requestAnimationFrame(() => {
@@ -604,7 +588,7 @@ export default function SalesPage() {
       return;
     }
     if (walkInActive && paymentChoice !== "paid") {
-      const message = t("sales.walkInCashOnly", isVietnamese ? "Đơn khách lẻ cần thanh toán đủ. Chọn khách có tên để ghi nợ." : "Walk-in sales must be paid in full. Choose a named customer to record credit.");
+      const message = t("sales.walkInCashOnly");
       setFormError(message);
       toast.error(message);
       window.requestAnimationFrame(() => {
@@ -630,19 +614,19 @@ export default function SalesPage() {
       exportToCsv(
         `sales-${new Date().toISOString().split("T")[0]}`,
         [
-          { header: isVietnamese ? "Mã đơn bán" : "Sale Number", accessor: (s) => s.saleNumber },
-          { header: isVietnamese ? "Khách hàng" : "Customer", accessor: (s) => s.customerName },
-          { header: isVietnamese ? "Thời gian" : "Sold At", accessor: (s) => formatAppDateTime(s.soldAt) },
-          { header: isVietnamese ? "Mặt hàng" : "Items", accessor: (s) => s.items.map((i) => `${i.productName} (${i.quantity} ${i.unit})`).join("; ") },
-          { header: isVietnamese ? "Tổng tiền" : "Total Amount", accessor: (s) => s.totalAmount },
-          { header: isVietnamese ? "Đã thanh toán" : "Paid Amount", accessor: (s) => s.paidAmount },
-          { header: isVietnamese ? "Còn nợ" : "Outstanding Balance", accessor: (s) => s.outstandingBalance },
-          { header: isVietnamese ? "Trạng thái thanh toán" : "Payment Status", accessor: (s) => s.paymentStatus },
+          { header: t("sales.csvSaleNumber"), accessor: (s) => s.saleNumber },
+          { header: t("reportGen.colCustomer"), accessor: (s) => s.customerName },
+          { header: t("sales.csvSoldAt"), accessor: (s) => formatAppDateTime(s.soldAt) },
+          { header: t("sales.csvItems"), accessor: (s) => s.items.map((i) => `${i.productName} (${i.quantity} ${i.unit})`).join("; ") },
+          { header: t("sales.csvTotal"), accessor: (s) => s.totalAmount },
+          { header: t("sales.csvPaid"), accessor: (s) => s.paidAmount },
+          { header: t("reportGen.colOutstandingBalance"), accessor: (s) => s.outstandingBalance },
+          { header: t("sales.csvPaymentStatus"), accessor: (s) => s.paymentStatus },
         ],
         allSales
       );
     } catch (err) {
-      toast.error(apiError(err, isVietnamese ? "Không thể xuất CSV." : "Could not export CSV."));
+      toast.error(apiError(err, t("biz.exportError")));
     } finally {
       setExportingCsv(false);
     }
@@ -652,16 +636,12 @@ export default function SalesPage() {
     <DashboardLayout>
       <div className="space-y-6">
         <PageHeader
-          eyebrow={isVietnamese ? "Tiền bán hàng" : "Money coming in"}
+          eyebrow={t("sales.eyebrow")}
           title={t("nav.sales")}
-          description={
-            isVietnamese
-              ? "Ghi khách đã mua gì và đã thanh toán chưa. Tenvora tự theo dõi số tiền còn nợ."
-              : "Record what a customer bought and whether they paid. Tenvora keeps the running balance for you."
-          }
+          description={t("sales.pageDesc")}
           actions={
             <div className="flex flex-wrap gap-2">
-              {canManageRecords && <Button asChild variant="outline" className="gap-2"><Link to="/imports?type=sales"><FileUp className="h-4 w-4" />{isVietnamese ? "Nhập hóa đơn" : "Import invoices"}</Link></Button>}
+              {canManageRecords && <Button asChild variant="outline" className="gap-2"><Link to="/imports?type=sales"><FileUp className="h-4 w-4" />{t("biz.importInvoices")}</Link></Button>}
               {canManageRecords && heldOrders.length > 0 && (
                 <Button
                   variant="outline"
@@ -669,19 +649,19 @@ export default function SalesPage() {
                   className="gap-2 border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300 font-semibold"
                 >
                   <PauseCircle className="h-4 w-4 text-amber-600" />
-                  {isVietnamese ? `Đơn tạm (${heldOrders.length})` : `Held Orders (${heldOrders.length})`}
+                  {t("sales.heldOrdersCount", { count: heldOrders.length })}
                 </Button>
               )}
               {sales.length > 0 && (
                 <Button variant="outline" onClick={handleExportCsv} disabled={exportingCsv} className="gap-2">
                   <Download className="h-4 w-4" />
-                  {exportingCsv ? (isVietnamese ? "Đang xuất..." : "Exporting...") : (isVietnamese ? "Xuất CSV" : "Export CSV")}
+                  {exportingCsv ? t("biz.exporting") : t("biz.exportCsv")}
                 </Button>
               )}
               {canManageRecords && (
                 <Button onClick={() => setCreateOpen(true)} className="gap-2">
                   <Plus className="h-4 w-4" />
-                  {isVietnamese ? "Đơn bán mới" : "New sale"}
+                  {t("sales.newSaleBtn")}
                 </Button>
               )}
             </div>
@@ -695,16 +675,16 @@ export default function SalesPage() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder={isVietnamese ? "Tìm khách hàng, hàng hoá hoặc mã đơn" : "Search customer, product, or sale number"}
+            placeholder={t("sales.searchPlaceholder")}
             className="pl-9"
           />
         </div>
         {isLoading ? (
-          <LoadingState label={isVietnamese ? "Đang mở sổ bán hàng…" : "Opening your sales book…"} />
+          <LoadingState label={t("sales.loading")} />
         ) : isError ? (
           <QueryErrorState error={error} onRetry={() => { void refetch(); }} retrying={isFetching} />
         ) : sales.length === 0 ? (
-          <EmptyState icon={ReceiptText} title={search ? (isVietnamese ? "Không tìm thấy đơn bán phù hợp" : "No sales match that search") : (isVietnamese ? "Chưa có đơn bán" : "No sales yet")} description={search ? (isVietnamese ? "Hãy thử tên khách hàng, hàng hoá hoặc mã đơn khác." : "Try a customer name, product, or sale number.") : (isVietnamese ? "Đơn bán sẽ xuất hiện tại đây sau khi bạn ghi đơn đầu tiên. Hãy thêm khách hàng và hàng hoá trước nếu cần." : "Your sales will appear here after you record the first one. Add a customer and product first if you haven't already.")} action={!search && canManageRecords ? <Button onClick={() => setCreateOpen(true)}>{isVietnamese ? "Ghi đơn bán đầu tiên" : "Record first sale"}</Button> : undefined} />
+          <EmptyState icon={ReceiptText} title={search ? t("sales.emptySearchTitle") : t("sales.emptyTitleNew")} description={search ? t("sales.emptySearchDesc") : t("sales.emptyDescNew")} action={!search && canManageRecords ? <Button onClick={() => setCreateOpen(true)}>{t("sales.recordFirst")}</Button> : undefined} />
         ) : (
           <div className="space-y-4">
             <div className="space-y-3">
@@ -766,11 +746,11 @@ export default function SalesPage() {
                           {businessMoney(sale.totalAmount, sale.currency)}
                         </p>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          {isVietnamese ? "Đã thu" : "Paid"} {businessMoney(sale.paidAmount, sale.currency)}
+                          {t("biz.paid")} {businessMoney(sale.paidAmount, sale.currency)}
                         </p>
                         {sale.outstandingBalance > 0 && !isVoided && (
                           <p className="mt-1 font-semibold text-amber-600">
-                            {isVietnamese ? "Còn nợ" : "Owed"}{" "}
+                            {t("biz.owed")}{" "}
                             {businessMoney(
                               sale.outstandingBalance,
                               sale.currency,
@@ -785,7 +765,7 @@ export default function SalesPage() {
                             className="gap-1.5"
                           >
                             <Printer className="h-4 w-4" />
-                            {isVietnamese ? "In phiếu" : "Receipt"}
+                            {t("sales.receiptBtn")}
                           </Button>
                           {canManageRecords && sale.outstandingBalance > 0 && !isVoided && (
                             <Button
@@ -795,7 +775,7 @@ export default function SalesPage() {
                               className="gap-1.5"
                             >
                               <WalletCards className="h-4 w-4" />
-                              {isVietnamese ? "Nhận thanh toán" : "Receive payment"}
+                              {t("sales.receivePayment")}
                             </Button>
                           )}
                           {canManageRecords && !isVoided && (
@@ -825,7 +805,7 @@ export default function SalesPage() {
                                 className="gap-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                               >
                                 <Ban className="h-4 w-4" />
-                                {isVietnamese ? "Hủy đơn" : "Void"}
+                                {t("biz.void")}
                               </Button>
                             </>
                           )}
@@ -835,7 +815,7 @@ export default function SalesPage() {
                     {sale.payments.length > 0 && (
                       <div className="mt-4 border-t pt-4">
                         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          {isVietnamese ? "Lịch sử thanh toán" : "Payment history"}
+                          {t("biz.paymentHistory")}
                         </p>
                         <div className="mt-2 flex flex-wrap gap-2">
                           {sale.payments.map((payment) => (
@@ -854,7 +834,7 @@ export default function SalesPage() {
                               </span>
                               {payment.isReversed ? (
                                 <span className="no-underline rounded bg-destructive/20 px-1 py-0.5 text-[10px] font-semibold text-destructive">
-                                  {isVietnamese ? "Đã hoàn tác" : "Reversed"}
+                                  {t("biz.reversed")}
                                 </span>
                               ) : canManageRecords && !isVoided ? (
                                 <button
@@ -869,7 +849,7 @@ export default function SalesPage() {
                                       saleNumber: sale.saleNumber,
                                     })
                                   }
-                                  title={isVietnamese ? "Hoàn tác thanh toán này" : "Reverse this payment"}
+                                  title={t("biz.reversePaymentTooltip")}
                                   className="ml-1 text-muted-foreground hover:text-destructive transition-colors"
                                 >
                                   <Undo2 className="h-3.5 w-3.5" />
@@ -906,13 +886,13 @@ export default function SalesPage() {
       >
         <DialogContent className="max-h-[90vh] overflow-y-auto overflow-x-hidden sm:max-w-2xl">
           <DialogHeader className="pr-10 text-left">
-            <span className="notebook-label w-fit">{isVietnamese ? "Phiếu bán hàng" : "Digital sales slip"}</span>
+            <span className="notebook-label w-fit">{t("sales.slipLabel")}</span>
             <DialogTitle className="mt-2">
               {editingSale
                 ? `${t("correction.editOrder")} · ${editingSale.saleNumber}`
-                : isVietnamese ? "Đơn bán mới" : "New sale"}
+                : t("sales.newSaleBtn")}
             </DialogTitle>
-            <DialogDescription>{isVietnamese ? "Chọn người mua, hàng hoá, số tiền và tình trạng thanh toán." : "Just answer: who bought what, how much, and did they pay?"}</DialogDescription>
+            <DialogDescription>{t("sales.slipDesc")}</DialogDescription>
           </DialogHeader>
           {editingSale && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
@@ -925,7 +905,7 @@ export default function SalesPage() {
           <form onSubmit={submit} className="min-w-0 max-w-full space-y-5">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label>{isVietnamese ? "Ai mua hàng?" : "Who bought it?"} *</Label>
+                <Label>{t("sales.whoBought")} *</Label>
                 <Button
                   type="button"
                   variant={walkInActive ? "default" : "outline"}
@@ -939,18 +919,18 @@ export default function SalesPage() {
                   }
                 >
                   {walkInActive ? <Check className="h-3.5 w-3.5" /> : <Zap className="h-3.5 w-3.5" />}
-                  {isVietnamese ? "Khách lẻ (Bán nhanh)" : "Walk-in Guest"}
+                  {t("sales.walkInQuick")}
                 </Button>
               </div>
               {customers.length === 0 && !customerId && !isWalkIn ? (
                 <PrerequisiteNotice
                   icon={UserPlus}
-                  title={isVietnamese ? "Chưa có khách hàng để chọn" : "No customers available"}
-                  description={isVietnamese ? "Thêm khách hàng đầu tiên hoặc dùng Khách lẻ (Bán nhanh)." : "Create your first customer or use Walk-in Guest."}
+                  title={t("sales.noCustomersTitle")}
+                  description={t("sales.noCustomersDesc")}
                   action={
                     <div className="flex flex-wrap gap-2">
-                      <Button type="button" asChild><Link to="/customers?create=1&returnTo=%2Fsales%3Fcreate%3D1"><Plus />{isVietnamese ? "Thêm khách hàng" : "Create customer"}</Link></Button>
-                      <Button type="button" variant="outline" onClick={handleSelectWalkIn}><Zap className="h-4 w-4" />{isVietnamese ? "Khách lẻ (Bán nhanh)" : "Walk-in Guest"}</Button>
+                      <Button type="button" asChild><Link to="/customers?create=1&returnTo=%2Fsales%3Fcreate%3D1"><Plus />{t("sales.createCustomer")}</Link></Button>
+                      <Button type="button" variant="outline" onClick={handleSelectWalkIn}><Zap className="h-4 w-4" />{t("sales.walkInQuick")}</Button>
                     </div>
                   }
                 />
@@ -971,10 +951,10 @@ export default function SalesPage() {
                     entityType="customer"
                     placeholder={
                       isWalkIn
-                        ? (isVietnamese ? "Khách lẻ (Thanh toán đủ)" : "Walk-in Guest (Paid in full)")
-                        : (isVietnamese ? "Tìm hoặc chọn khách hàng…" : "Search or choose customer…")
+                        ? t("sales.walkInPaidFull")
+                        : t("sales.searchCustomerPlaceholder")
                     }
-                    searchPlaceholder={isVietnamese ? "Tìm tên hoặc gõ khách mới…" : "Search customer or type new name…"}
+                    searchPlaceholder={t("sales.searchCustomerInput")}
                     className="flex-1"
                   />
                 </div>
@@ -983,26 +963,24 @@ export default function SalesPage() {
                 <div className="flex items-center justify-between rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
                   <span className="flex items-center gap-1.5 font-medium">
                     <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                    {isVietnamese
-                      ? `${selectedCustomer.name} đang có số dư nợ cũ: ${businessMoney(selectedCustomer.outstandingBalance, selectedCustomer.currency)}.`
-                      : `${selectedCustomer.name} has an existing outstanding balance: ${businessMoney(selectedCustomer.outstandingBalance, selectedCustomer.currency)}.`}
+                    {t("sales.existingDebtAlert", { name: selectedCustomer.name, amount: businessMoney(selectedCustomer.outstandingBalance, selectedCustomer.currency) })}
                   </span>
                   <Link
                     to={`/customers/${selectedCustomer.id}`}
                     target="_blank"
                     className="font-bold underline hover:text-primary shrink-0 ml-2"
                   >
-                    {isVietnamese ? "Xem sổ nợ" : "View statement"}
+                    {t("sales.viewStatementLink")}
                   </Link>
                 </div>
               )}
             </div>
             <div className="min-w-0 max-w-full space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label>{isVietnamese ? "Họ mua gì?" : "What did they buy?"} *</Label>
+                <Label>{t("sales.whatBought")} *</Label>
                 {products.length > 0 && <div className="flex flex-wrap items-center gap-2">
-                  <Button type="button" size="sm" variant="ghost" asChild><Link to="/products?create=1&returnTo=%2Fsales%3Fcreate%3D1"><Plus className="mr-1 h-3 w-3" />{isVietnamese ? "Hàng mới" : "New product"}</Link></Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setItems([...items, newItem()])}><Plus className="mr-1 h-3 w-3" />{isVietnamese ? "Thêm dòng" : "Add line"}</Button>
+                  <Button type="button" size="sm" variant="ghost" asChild><Link to="/products?create=1&returnTo=%2Fsales%3Fcreate%3D1"><Plus className="mr-1 h-3 w-3" />{t("biz.newProductShort")}</Link></Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setItems([...items, newItem()])}><Plus className="mr-1 h-3 w-3" />{t("biz.addLine")}</Button>
                 </div>}
               </div>
 
@@ -1025,11 +1003,7 @@ export default function SalesPage() {
                           handleBarcodeSubmit();
                         }
                       }}
-                      placeholder={
-                        isVietnamese
-                          ? "Quét mã vạch / SKU hoặc gõ tên sản phẩm rồi Enter…"
-                          : "Scan barcode / SKU or type name & hit Enter…"
-                      }
+                      placeholder={t("sales.barcodePlaceholder")}
                       className="h-8 min-w-0 flex-1 border-0 bg-background/90 shadow-none text-xs"
                     />
                     {barcodeQuery && (
@@ -1051,13 +1025,13 @@ export default function SalesPage() {
                       disabled={!barcodeQuery.trim()}
                       className="h-8 text-xs font-semibold px-3 shrink-0"
                     >
-                      {isVietnamese ? "Thêm" : "Add"}
+                      {t("sales.addBtn")}
                     </Button>
                   </div>
                   {matchedProducts.length > 0 && barcodeQuery.trim() && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-border/50">
                       <span className="text-[10px] text-muted-foreground uppercase font-bold mr-1">
-                        {isVietnamese ? "Gợi ý:" : "Suggestions:"}
+                        {t("sales.suggestions")}
                       </span>
                       {matchedProducts.map((p) => (
                         <button
@@ -1085,9 +1059,9 @@ export default function SalesPage() {
               {products.length === 0 ? (
                 <PrerequisiteNotice
                   icon={PackagePlus}
-                  title={isVietnamese ? "Chưa có hàng hoá hoặc dịch vụ" : "No products or services available"}
-                  description={isVietnamese ? "Tạo một mặt hàng với đơn vị và giá mặc định để dùng trong đơn bán." : "Create a product with its unit and usual price before recording a sale."}
-                  action={<Button type="button" asChild><Link to="/products?create=1&returnTo=%2Fsales%3Fcreate%3D1"><Plus />{isVietnamese ? "Thêm hàng hoá" : "Create product"}</Link></Button>}
+                  title={t("sales.noProductsTitle")}
+                  description={t("sales.noProductsDesc")}
+                  action={<Button type="button" asChild><Link to="/products?create=1&returnTo=%2Fsales%3Fcreate%3D1"><Plus />{t("biz.createProduct")}</Link></Button>}
                 />
               ) : items.map((item, index) => {
                 const product = products.find((p) => p.id === item.productId);
@@ -1098,7 +1072,7 @@ export default function SalesPage() {
                   >
                     <div className="space-y-1">
                       <Label htmlFor={`sale-item-product-${index}`} className="text-xs font-medium text-muted-foreground">
-                        {isVietnamese ? "Hàng hoá" : "Product"}
+                        {t("common.product")}
                       </Label>
                       <CreatableCombobox
                         id={`sale-item-product-${index}`}
@@ -1106,17 +1080,17 @@ export default function SalesPage() {
                         onChange={(value, prod) => chooseProduct(index, value, prod)}
                         options={productOptions}
                         entityType="product"
-                        placeholder={isVietnamese ? "Tìm hoặc chọn hàng hoá…" : "Choose a product…"}
-                        searchPlaceholder={isVietnamese ? "Tìm sản phẩm hoặc gõ tên mới…" : "Search product or type new name…"}
+                        placeholder={t("sales.chooseProduct")}
+                        searchPlaceholder={t("sales.searchProductInput")}
                       />
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor={`sale-item-qty-${index}`} className="text-xs font-medium text-muted-foreground">
-                        {isVietnamese ? "Số lượng" : "Qty"}
+                        {t("sales.qtyShort")}
                       </Label>
                       <Input
                         id={`sale-item-qty-${index}`}
-                        aria-label={isVietnamese ? "Số lượng" : "Quantity"}
+                        aria-label={t("common.quantity")}
                         type="number"
                         min="0.0001"
                         step="0.0001"
@@ -1130,11 +1104,11 @@ export default function SalesPage() {
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor={`sale-item-price-${index}`} className="text-xs font-medium text-muted-foreground">
-                        {isVietnamese ? "Đơn giá" : "Unit price"}
+                        {t("sales.unitPrice")}
                       </Label>
                       <CurrencyInput
                         id={`sale-item-price-${index}`}
-                        aria-label={isVietnamese ? "Đơn giá" : "Unit price"}
+                        aria-label={t("sales.unitPrice")}
                         currency={product?.currency ?? currency}
                         allowEmptyZero={false}
                         min="0"
@@ -1169,18 +1143,18 @@ export default function SalesPage() {
                             item.quantity > product.stockQuantity ? (
                               <span className="inline-flex items-center gap-1 font-bold text-destructive bg-destructive/10 px-2 py-0.5 rounded-md">
                                 <AlertTriangle className="h-3 w-3" />
-                                {isVietnamese ? "Vượt tồn kho:" : "Exceeds stock:"} {product.stockQuantity} {product.unit} {isVietnamese ? "khả dụng" : "available"}
+                                {t("sales.exceedsStock")} {product.stockQuantity} {product.unit} {t("sales.available")}
                               </span>
                             ) : (
                               <span className="text-muted-foreground bg-muted px-2 py-0.5 rounded-md text-[11px] font-medium">
-                                {isVietnamese ? "Kho:" : "Stock:"} {product.stockQuantity} {product.unit}
+                                {t("sales.stockColon")} {product.stockQuantity} {product.unit}
                               </span>
                             )
                           )}
 
                           {product.costPrice > 0 && item.unitPrice > 0 && (
                             <span className="text-emerald-700 dark:text-emerald-400 font-semibold bg-emerald-500/10 px-2 py-0.5 rounded-md text-[11px]">
-                              {isVietnamese ? "Lãi gộp ước tính:" : "Est. line profit:"} {businessMoney((item.unitPrice - product.costPrice) * item.quantity, currency)} ({Math.round(((item.unitPrice - product.costPrice) / item.unitPrice) * 100)}%)
+                              {t("sales.estLineProfit")} {businessMoney((item.unitPrice - product.costPrice) * item.quantity, currency)} ({Math.round(((item.unitPrice - product.costPrice) / item.unitPrice) * 100)}%)
                             </span>
                           )}
                         </div>
@@ -1235,7 +1209,7 @@ export default function SalesPage() {
                   <span className="text-sm font-bold">{t("common.total")}</span>
                   {totalEstimatedCost > 0 && total > 0 && (
                     <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 mt-1">
-                      {isVietnamese ? "Lợi nhuận ước tính:" : "Est. gross profit:"} {businessMoney(totalEstimatedProfit, currency)} ({orderMarginPercent}%)
+                      {t("sales.estGrossProfit")} {businessMoney(totalEstimatedProfit, currency)} ({orderMarginPercent}%)
                     </p>
                   )}
                 </div>
@@ -1244,8 +1218,8 @@ export default function SalesPage() {
                 </span>
               </div>
             </div>
-            <fieldset className="space-y-3"><legend className="text-sm font-bold">{isVietnamese ? "Khách đã thanh toán chưa?" : "Did they pay?"}</legend><div className="grid gap-2 sm:grid-cols-3">{([
-              ["paid", isVietnamese ? "Đã trả đủ" : "Paid in full"], ["partial", isVietnamese ? "Trả một phần" : "Partly paid"], ["unpaid", isVietnamese ? "Chưa trả" : "Not paid yet"],
+            <fieldset className="space-y-3"><legend className="text-sm font-bold">{t("sales.didTheyPay")}</legend><div className="grid gap-2 sm:grid-cols-3">{([
+              ["paid", t("sales.paidInFull")], ["partial", t("sales.partlyPaid")], ["unpaid", t("sales.notPaidYet")],
             ] as const).map(([value, label]) => {
               const disabledOption = walkInActive && value !== "paid";
               return (
@@ -1262,13 +1236,13 @@ export default function SalesPage() {
             })}</div>
             {walkInActive && (
               <p className="text-xs text-muted-foreground">
-                {t("sales.walkInCashOnly", isVietnamese ? "Đơn khách lẻ cần thanh toán đủ. Chọn khách có tên để ghi nợ." : "Walk-in sales must be paid in full. Choose a named customer to record credit.")}
+                {t("sales.walkInCashOnly")}
               </p>
             )}
             </fieldset>
             {paymentChoice === "partial" && <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="initial-payment">{isVietnamese ? "Khách đã trả bao nhiêu?" : "How much did they pay?"}</Label>
+                <Label htmlFor="initial-payment">{t("sales.howMuchPaid")}</Label>
                 <CurrencyInput
                   id="initial-payment"
                   currency={currency}
@@ -1279,12 +1253,12 @@ export default function SalesPage() {
                   onValueChange={setPaymentAmount}
                 />
                 <p className="text-xs text-muted-foreground">
-                  {isVietnamese ? "Khách còn nợ:" : "They will still owe:"}{" "}
+                  {t("sales.stillOwe")}{" "}
                   {businessMoney(Math.max(0, total - paymentAmount), currency)}
                 </p>
               </div>
               <div className="space-y-2">
-                <Label>{isVietnamese ? "Phương thức thanh toán" : "Payment method"}</Label>
+                <Label>{t("biz.paymentMethod")}</Label>
                 <Select value={paymentMethod} onValueChange={setPaymentMethod}>
                   <SelectTrigger>
                     <SelectValue />
@@ -1301,14 +1275,14 @@ export default function SalesPage() {
               <div className="grid gap-3 sm:grid-cols-2 items-center rounded-xl bg-accent/40 p-3.5 border">
                 <div className="space-y-0.5">
                   <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">
-                    {isVietnamese ? "Thanh toán đủ" : "Paid in full"}
+                    {t("sales.paidInFullUpper")}
                   </p>
                   <p className="text-xl font-bold text-primary">
                     {businessMoney(total, currency)}
                   </p>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">{isVietnamese ? "Phương thức thanh toán" : "Payment method"}</Label>
+                  <Label className="text-xs font-semibold">{t("biz.paymentMethod")}</Label>
                   <Select value={paymentMethod} onValueChange={setPaymentMethod}>
                     <SelectTrigger className="h-9 text-xs bg-background">
                       <SelectValue />
@@ -1325,7 +1299,7 @@ export default function SalesPage() {
                   <div className="sm:col-span-2 grid gap-3 sm:grid-cols-2 items-end pt-2 border-t border-border/50">
                     <div className="space-y-1">
                       <Label htmlFor="cash-tendered" className="text-xs font-semibold">
-                        {t("sales.cashTendered", isVietnamese ? "Tiền khách đưa (tùy chọn)" : "Cash tendered (optional)")}
+                        {t("sales.cashTendered")}
                       </Label>
                       <CurrencyInput
                         id="cash-tendered"
@@ -1338,7 +1312,7 @@ export default function SalesPage() {
                     {cashTendered >= total && (
                       <div className="flex items-center justify-between rounded-lg bg-background px-3 py-2 border text-xs">
                         <span className="font-semibold text-muted-foreground">
-                          {t("sales.changeDue", isVietnamese ? "Tiền thối lại" : "Change due")}
+                          {t("sales.changeDue")}
                         </span>
                         <span className="tabular-nums text-sm font-bold text-primary">
                           {businessMoney(cashTendered - total, currency)}
@@ -1350,7 +1324,7 @@ export default function SalesPage() {
               </div>
             )}
             <div className="space-y-2">
-              <Label htmlFor="sale-notes">{isVietnamese ? "Ghi chú thêm" : "Anything else to remember?"} <span className="font-normal text-muted-foreground">({isVietnamese ? "không bắt buộc" : "optional"})</span></Label>
+              <Label htmlFor="sale-notes">{t("sales.notesLabel")} <span className="font-normal text-muted-foreground">({t("common.optional")})</span></Label>
               <Textarea
                 id="sale-notes"
                 value={notes}
@@ -1378,7 +1352,7 @@ export default function SalesPage() {
                     className="gap-1.5 border-dashed border-amber-300 text-amber-900 bg-amber-50/60 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 text-xs h-9"
                   >
                     <PauseCircle className="h-4 w-4 text-amber-600" />
-                    {isVietnamese ? "Lưu đơn tạm" : "Park order"}
+                    {t("sales.parkOrderBtn")}
                   </Button>
                 )}
               </div>
@@ -1395,7 +1369,7 @@ export default function SalesPage() {
                   products.length === 0
                 }
               >
-                {create.isPending ? (isVietnamese ? "Đang lưu đơn bán…" : "Saving the sale…") : (isVietnamese ? "Lưu đơn bán" : "Save sale")}
+                {create.isPending ? t("sales.savingSale") : t("sales.saveSale")}
               </Button>
             </DialogFooter>
           </form>
@@ -1409,18 +1383,16 @@ export default function SalesPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <PauseCircle className="h-5 w-5 text-amber-600" />
-              <span>{isVietnamese ? "Danh sách đơn lưu tạm" : "Held / Parked Orders"}</span>
+              <span>{t("sales.heldModalTitle")}</span>
             </DialogTitle>
             <DialogDescription>
-              {isVietnamese
-                ? "Các đơn hàng đang tạm dừng tại quầy. Bạn có thể khôi phục lại để tính tiền hoặc xoá bỏ."
-                : "Parked orders awaiting checkout. You can resume any order to finish payment."}
+              {t("sales.heldModalDesc")}
             </DialogDescription>
           </DialogHeader>
 
           {heldOrders.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
-              {isVietnamese ? "Không có đơn hàng nào đang lưu tạm." : "No parked orders."}
+              {t("sales.heldEmpty")}
             </div>
           ) : (
             <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
@@ -1435,7 +1407,7 @@ export default function SalesPage() {
                       <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                         <Clock className="h-3 w-3" />
                         {new Date(held.heldAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} ·{" "}
-                        {held.items.length} {isVietnamese ? "mặt hàng" : "items"}
+                        {held.items.length} {t("sales.itemsWord")}
                       </p>
                     </div>
                     <span className="tabular-nums font-bold text-base text-primary">
@@ -1451,7 +1423,7 @@ export default function SalesPage() {
                       className="h-8 text-xs text-destructive hover:bg-destructive/10 gap-1"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      {isVietnamese ? "Xoá" : "Discard"}
+                      {t("sales.discardBtn")}
                     </Button>
                     <Button
                       size="sm"
@@ -1459,7 +1431,7 @@ export default function SalesPage() {
                       className="h-8 text-xs gap-1.5 bg-amber-600 hover:bg-amber-700 text-white"
                     >
                       <PlayCircle className="h-3.5 w-3.5" />
-                      {isVietnamese ? "Khôi phục đơn" : "Resume"}
+                      {t("sales.resumeBtn")}
                     </Button>
                   </div>
                 </div>
@@ -1481,8 +1453,8 @@ export default function SalesPage() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{isVietnamese ? "Nhận thanh toán" : "Receive payment"}</DialogTitle>
-            <DialogDescription>{isVietnamese ? "Thêm khoản thanh toán mới mà không thay đổi lịch sử trước đó." : "Add a payment without replacing the existing payment history."}</DialogDescription>
+            <DialogTitle>{t("sales.receivePayment")}</DialogTitle>
+            <DialogDescription>{t("sales.receivePaymentDesc")}</DialogDescription>
           </DialogHeader>
           {payingSale && (
             <form
@@ -1495,7 +1467,7 @@ export default function SalesPage() {
               <div className="rounded-xl bg-secondary/60 p-4">
                 <p className="font-semibold">{payingSale.customerName}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {isVietnamese ? "Còn nợ" : "Outstanding"}{" "}
+                  {t("biz.outstanding")}{" "}
                   {businessMoney(
                     payingSale.outstandingBalance,
                     payingSale.currency,
@@ -1503,7 +1475,7 @@ export default function SalesPage() {
                 </p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="payment-amount">{isVietnamese ? "Số tiền" : "Amount"} *</Label>
+                <Label htmlFor="payment-amount">{t("common.amount")} *</Label>
                 <CurrencyInput
                   id="payment-amount"
                   autoFocus
@@ -1517,7 +1489,7 @@ export default function SalesPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label>{isVietnamese ? "Phương thức" : "Method"}</Label>
+                <Label>{t("biz.methodShort")}</Label>
                 <Select value={laterMethod} onValueChange={setLaterMethod}>
                   <SelectTrigger>
                     <SelectValue />
@@ -1539,7 +1511,7 @@ export default function SalesPage() {
                   {t("common.cancel")}
                 </Button>
                 <Button disabled={pay.isPending}>
-                  {pay.isPending ? (isVietnamese ? "Đang ghi…" : "Recording…") : (isVietnamese ? "Ghi thanh toán" : "Record payment")}
+                  {pay.isPending ? t("biz.recording") : t("biz.recordPayment")}
                 </Button>
               </DialogFooter>
             </form>

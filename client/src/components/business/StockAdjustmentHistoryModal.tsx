@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { LoadingState } from "@/components/business/BusinessUI";
 import { businessService, ProductStockMovement } from "@/services/businessService";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { resolveLocaleTag } from "@/lib/formatting";
 
 interface StockAdjustmentHistoryModalProps {
   open: boolean;
@@ -18,7 +19,8 @@ export function StockAdjustmentHistoryModal({
   productId,
   productName,
 }: StockAdjustmentHistoryModalProps) {
-  const { isVietnamese, t } = useLanguage();
+  const { language, t } = useLanguage();
+  const locale = resolveLocaleTag(language);
 
   const { data: movements = [], isLoading: loadingMovements } = useQuery<ProductStockMovement[]>({
     queryKey: ["product-movements", productId],
@@ -41,16 +43,16 @@ export function StockAdjustmentHistoryModal({
       case "purchase":
         return t("products.movementPurchase");
       case "sale_amended":
-        return t("products.movementSaleAmended", isVietnamese ? "Sửa đơn bán" : "Edited sale");
+        return t("products.movementSaleAmended");
       case "purchase_amended":
-        return t("products.movementPurchaseAmended", isVietnamese ? "Sửa đơn nhập" : "Edited purchase");
+        return t("products.movementPurchaseAmended");
       case "sale_void":
         return reason === "amended"
-          ? t("products.movementSaleAmended", isVietnamese ? "Sửa đơn bán" : "Edited sale")
+          ? t("products.movementSaleAmended")
           : t("products.movementSaleVoid");
       case "purchase_void":
         return reason === "amended"
-          ? t("products.movementPurchaseAmended", isVietnamese ? "Sửa đơn nhập" : "Edited purchase")
+          ? t("products.movementPurchaseAmended")
           : t("products.movementPurchaseVoid");
       default:
         return t("products.movementAdjustment");
@@ -63,24 +65,24 @@ export function StockAdjustmentHistoryModal({
       case "physical_count_correction":
       case "count correction":
       case "stocktake":
-        return isVietnamese ? "Kiểm kê định kỳ" : "Count correction";
+        return t("stockHist.reasonCountShort");
       case "damaged goods":
       case "damaged":
-        return isVietnamese ? "Hàng vỡ / hỏng" : "Damaged goods";
+        return t("stockHist.reasonDamagedShort");
       case "spoilage / expired":
       case "spoilage":
       case "expired":
-        return isVietnamese ? "Hết hạn / Hư hỏng" : "Spoiled / expired";
+        return t("stockHist.reasonSpoiledShort");
       case "loss / shrinkage":
       case "loss":
       case "shrinkage":
-        return isVietnamese ? "Hao hụt / Thất thoát" : "Shrinkage / loss";
+        return t("stockHist.reasonLossShort");
       case "internal use":
       case "internal_use":
-        return isVietnamese ? "Dùng nội bộ" : "Internal use";
+        return t("stockHist.reasonInternalShort");
       case "return to supplier":
       case "return_to_supplier":
-        return isVietnamese ? "Trả nhà cung cấp" : "Return to supplier";
+        return t("stockHist.reasonReturnShort");
       default:
         return reason;
     }
@@ -93,24 +95,18 @@ export function StockAdjustmentHistoryModal({
           <DialogTitle className="flex items-center gap-2">
             <History className="h-5 w-5 text-primary" />
             <span>
-              {isVietnamese
-                ? productName
-                  ? `Nhật ký điều chỉnh: ${productName}`
-                  : "Nhật ký điều chỉnh tồn kho"
-                : productName
-                ? `Stock Adjustments: ${productName}`
-                : "Stock Adjustment History"}
+              {productName
+                ? t("stockHist.titleProduct", { name: productName })
+                : t("stockHist.titleAll")}
             </span>
           </DialogTitle>
           <DialogDescription>
-            {isVietnamese
-              ? "Toàn bộ lịch sử kiểm kê, hao hụt, hư hỏng và điều chỉnh số lượng tồn kho."
-              : "Full audit trail of stock counts, spoilage, damages, and inventory adjustments."}
+            {t("stockHist.desc")}
           </DialogDescription>
         </DialogHeader>
 
         {isLoading ? (
-          <LoadingState label={isVietnamese ? "Đang tải nhật ký kho..." : "Loading adjustment records..."} />
+          <LoadingState label={t("stockHist.loading")} />
         ) : productId ? (
           movements.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
@@ -131,7 +127,7 @@ export function StockAdjustmentHistoryModal({
                       </span>
                     </div>
                     <div className="text-muted-foreground">
-                      {new Date(mov.occurredAt).toLocaleString(isVietnamese ? "vi-VN" : "en-US")}
+                      {new Date(mov.occurredAt).toLocaleString(locale)}
                     </div>
                     {mov.notes && (
                       <p className="text-muted-foreground italic text-[11px] pt-0.5">
@@ -167,7 +163,7 @@ export function StockAdjustmentHistoryModal({
         ) : adjustments.length === 0 ? (
           <div className="py-8 text-center text-sm text-muted-foreground">
             <Package className="h-8 w-8 mx-auto mb-2 opacity-40" />
-            {isVietnamese ? "Chưa có lượt điều chỉnh kho nào." : "No stock adjustment records found."}
+            {t("stockHist.empty")}
           </div>
         ) : (
           <div className="divide-y text-xs">
@@ -189,7 +185,7 @@ export function StockAdjustmentHistoryModal({
                       {reasonLabel(adj.reason)}
                     </span>
                     <span>&bull;</span>
-                    <span>{new Date(adj.adjustedAt).toLocaleString(isVietnamese ? "vi-VN" : "en-US")}</span>
+                    <span>{new Date(adj.adjustedAt).toLocaleString(locale)}</span>
                   </div>
                   {adj.notes && (
                     <p className="text-muted-foreground italic text-[11px] pt-0.5">

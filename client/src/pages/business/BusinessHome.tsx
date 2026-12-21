@@ -41,7 +41,7 @@ import { getProfileOrDefault, BusinessType } from "@/data/businessProfiles";
 
 export default function BusinessHome() {
   const { user } = useAuth();
-  const { t, isVietnamese } = useLanguage();
+  const { t } = useLanguage();
   const { canManageRecords } = useBusinessPermissions();
   const [period, setPeriod] = useState<string>("today");
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -87,12 +87,8 @@ export default function BusinessHome() {
         {/* 1. GREETING & HEADER */}
         <PageHeader
           eyebrow={t("Today at a glance")}
-          title={isVietnamese ? `Xin chào, ${displayName}` : `Good ${greeting()}, ${displayName}`}
-          description={
-            isVietnamese
-              ? `Tình hình kinh doanh hôm nay tại ${user?.companyName || "cửa hàng của bạn"}.`
-              : `Here’s what is happening at ${user?.companyName || "your business"} today.`
-          }
+          title={t(greetingKey(), { name: displayName })}
+          description={t("home.todayDescription", { company: user?.companyName || t("home.yourBusinessFallback") })}
           actions={
             <>
               <Button asChild variant="outline" className="items-center gap-1.5 border-primary/30 text-primary hover:bg-primary/10 font-bold">
@@ -233,7 +229,7 @@ export default function BusinessHome() {
                       {t("Quick actions")}
                     </h2>
                     <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
-                      {isVietnamese ? t(`profile.${profile.type}`) : profile.shortLabel}
+                      {t(`guide.${profile.type}.shortLabel`)}
                     </span>
                   </div>
 
@@ -342,7 +338,7 @@ export default function BusinessHome() {
                                 <div className="min-w-0 flex-1">
                                   <p className="truncate font-bold">{activity.title}</p>
                                   <p className="truncate text-xs text-muted-foreground">
-                                    {friendlyType(activity.type, isVietnamese)} · {activity.detail}
+                                    {friendlyType(activity.type, t)} · {activity.detail}
                                   </p>
                                 </div>
                                 <div className="text-right">
@@ -447,9 +443,9 @@ export default function BusinessHome() {
                               <div className="min-w-0">
                                 <p className="truncate text-sm font-bold">{customer.name}</p>
                                 <p className="text-xs text-muted-foreground">
-                                  {isVietnamese
-                                    ? `${customer.salesCount} đơn bán`
-                                    : `${customer.salesCount} sale${customer.salesCount === 1 ? "" : "s"}`}
+                                  {customer.salesCount === 1
+                                    ? t("home.salesCountOne")
+                                    : t("home.salesCount", { count: customer.salesCount })}
                                 </p>
                               </div>
                               <p className="tabular-nums text-sm font-bold text-amber-800 dark:text-amber-300">
@@ -552,9 +548,9 @@ function getActionIcon(iconName: string): typeof ReceiptText {
   }
 }
 
-function greeting() {
+function greetingKey() {
   const hour = new Date().getHours();
-  return hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
+  return hour < 12 ? "home.greetingMorning" : hour < 18 ? "home.greetingAfternoon" : "home.greetingEvening";
 }
 
 function capitalize(value?: string) {
@@ -566,14 +562,13 @@ function friendlyDate(value: string) {
   return formatAppDate(date, { month: "short", day: "numeric" });
 }
 
-function friendlyType(type: string, isVietnamese: boolean) {
-  if (!isVietnamese) return type.replace(/([a-z])([A-Z])/g, "$1 $2");
+function friendlyType(type: string, t: (key: string) => string) {
   const normalized = type.toLowerCase();
-  if (normalized.includes("sale")) return "Đơn bán";
-  if (normalized.includes("purchase")) return "Nhập hàng";
-  if (normalized.includes("expense")) return "Khoản chi";
-  if (normalized.includes("payment")) return "Thanh toán";
-  return type;
+  if (normalized.includes("sale")) return t("home.typeSale");
+  if (normalized.includes("purchase")) return t("home.typePurchase");
+  if (normalized.includes("expense")) return t("home.typeExpense");
+  if (normalized.includes("payment")) return t("home.typePayment");
+  return type.replace(/([a-z])([A-Z])/g, "$1 $2");
 }
 
 function activityIcon(type: string) {

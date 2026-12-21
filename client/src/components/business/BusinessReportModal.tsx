@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { resolveLocaleTag } from "@/lib/formatting";
 import { businessMoney, businessService } from "@/services/businessService";
 import {
   BusinessReportData,
@@ -41,7 +42,7 @@ export function BusinessReportModal({
   defaultPeriod = "month",
 }: BusinessReportModalProps) {
   const { user } = useAuth();
-  const { isVietnamese, t } = useLanguage();
+  const { language, t } = useLanguage();
   const [selectedPeriod, setSelectedPeriod] = useState<ReportPeriodKey>(defaultPeriod);
   const [activeTab, setActiveTab] = useState<"summary" | "sales" | "expenses" | "debts">("summary");
 
@@ -50,12 +51,17 @@ export function BusinessReportModal({
     const now = new Date();
     const year = now.getFullYear();
     const month = now.getMonth(); // 0-indexed
+    const localeCode = resolveLocaleTag(language);
 
     if (selectedPeriod === "month") {
       const from = new Date(Date.UTC(year, month, 1));
       const to = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59));
-      const label = isVietnamese ? `Tháng ${(month + 1).toString().padStart(2, "0")}/${year}` : `${now.toLocaleString("en-US", { month: "long" })} ${year}`;
-      const rangeLabel = `${from.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")} – ${to.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")}`;
+      const label = t("reports.monthLabel", {
+        month: now.toLocaleString(localeCode, { month: "long" }),
+        monthNum: (month + 1).toString().padStart(2, "0"),
+        year,
+      });
+      const rangeLabel = `${from.toLocaleDateString(localeCode)} – ${to.toLocaleDateString(localeCode)}`;
       return {
         from: from.toISOString(),
         to: to.toISOString(),
@@ -70,10 +76,12 @@ export function BusinessReportModal({
       const lastMonth = month === 0 ? 11 : month - 1;
       const from = new Date(Date.UTC(lastMonthYear, lastMonth, 1));
       const to = new Date(Date.UTC(lastMonthYear, lastMonth + 1, 0, 23, 59, 59));
-      const label = isVietnamese
-        ? `Tháng ${(lastMonth + 1).toString().padStart(2, "0")}/${lastMonthYear} (Tháng trước)`
-        : `${new Date(lastMonthYear, lastMonth, 1).toLocaleString("en-US", { month: "long" })} ${lastMonthYear} (Last month)`;
-      const rangeLabel = `${from.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")} – ${to.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")}`;
+      const label = t("reports.lastMonthLabel", {
+        month: new Date(lastMonthYear, lastMonth, 1).toLocaleString(localeCode, { month: "long" }),
+        monthNum: (lastMonth + 1).toString().padStart(2, "0"),
+        year: lastMonthYear,
+      });
+      const rangeLabel = `${from.toLocaleDateString(localeCode)} – ${to.toLocaleDateString(localeCode)}`;
       return {
         from: from.toISOString(),
         to: to.toISOString(),
@@ -87,8 +95,8 @@ export function BusinessReportModal({
       const q = Math.floor(month / 3);
       const from = new Date(Date.UTC(year, q * 3, 1));
       const to = new Date(Date.UTC(year, (q + 1) * 3, 0, 23, 59, 59));
-      const label = isVietnamese ? `Quý ${q + 1}/${year}` : `Q${q + 1} ${year}`;
-      const rangeLabel = `${from.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")} – ${to.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")}`;
+      const label = t("reports.quarterLabel", { quarter: q + 1, year });
+      const rangeLabel = `${from.toLocaleDateString(localeCode)} – ${to.toLocaleDateString(localeCode)}`;
       return {
         from: from.toISOString(),
         to: to.toISOString(),
@@ -101,8 +109,8 @@ export function BusinessReportModal({
     if (selectedPeriod === "year") {
       const from = new Date(Date.UTC(year, 0, 1));
       const to = new Date(Date.UTC(year, 11, 31, 23, 59, 59));
-      const label = isVietnamese ? `Năm ${year}` : `Year ${year}`;
-      const rangeLabel = `${from.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")} – ${to.toLocaleDateString(isVietnamese ? "vi-VN" : "en-US")}`;
+      const label = t("reports.yearLabel", { year });
+      const rangeLabel = `${from.toLocaleDateString(localeCode)} – ${to.toLocaleDateString(localeCode)}`;
       return {
         from: from.toISOString(),
         to: to.toISOString(),
@@ -117,10 +125,10 @@ export function BusinessReportModal({
       from: undefined,
       to: undefined,
       backendPeriod: "all",
-      label: isVietnamese ? "Toàn thời gian (Tổng thể)" : "All Time (Overall)",
-      rangeLabel: isVietnamese ? "Toàn bộ lịch sử kinh doanh" : "Full business history",
+      label: t("reports.allTimeOverall"),
+      rangeLabel: t("reports.fullBusinessHistory"),
     };
-  }, [selectedPeriod, isVietnamese]);
+  }, [selectedPeriod, language, t]);
 
   // Queries
   const dashboardQuery = useQuery({
@@ -172,14 +180,14 @@ export function BusinessReportModal({
   const outstandingSuppliers = dash?.outstandingSuppliers ?? purchasesList.reduce((acc, p) => acc + p.outstandingBalance, 0);
 
   const reportPayload: BusinessReportData = {
-    companyName: user?.companyName || (isVietnamese ? "Cửa hàng của bạn" : "Your Store"),
+    companyName: user?.companyName || t("reports.yourStore"),
     ownerName: user?.fullName || user?.email?.split("@")[0],
     businessType: user?.businessType,
     currency,
     period: selectedPeriod,
     periodLabel: dateRange.label,
     dateRangeLabel: dateRange.rangeLabel,
-    isVietnamese,
+    language,
     totalSales,
     salesCount: salesList.length,
     totalCollected,
@@ -202,27 +210,27 @@ export function BusinessReportModal({
   const handlePrint = () => {
     try {
       printReport(reportPayload);
-      toast.success(isVietnamese ? "Đang chuẩn bị bản in báo cáo..." : "Preparing report printout...");
+      toast.success(t("reports.toastPreparingPrint"));
     } catch {
-      toast.error(isVietnamese ? "Không thể mở trang in" : "Could not open print dialogue");
+      toast.error(t("reports.toastPrintError"));
     }
   };
 
   const handleDownloadHtml = () => {
     try {
       downloadHtmlReport(reportPayload);
-      toast.success(isVietnamese ? "Đã tải báo cáo kinh doanh HTML!" : "Downloaded HTML business statement!");
+      toast.success(t("reports.toastDownloadedHtml"));
     } catch {
-      toast.error(isVietnamese ? "Không thể tải báo cáo" : "Could not download report");
+      toast.error(t("reports.toastDownloadError"));
     }
   };
 
   const handleExportCsv = () => {
     try {
       exportReportCsv(reportPayload);
-      toast.success(isVietnamese ? "Đã xuất bảng kê CSV!" : "Exported CSV statement!");
+      toast.success(t("reports.toastExportedCsv"));
     } catch {
-      toast.error(isVietnamese ? "Không thể xuất file CSV" : "Could not export CSV");
+      toast.error(t("reports.toastExportCsvError"));
     }
   };
 
@@ -238,7 +246,7 @@ export function BusinessReportModal({
               </span>
               <div>
                 <DialogTitle className="text-xl font-bold font-serif">
-                  {isVietnamese ? "Báo cáo tổng kết kinh doanh" : "Business Performance Report"}
+                  {t("reports.modalTitle")}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-0.5">
                   {user?.companyName || "Tenvora Store"} &bull; {dateRange.label}
@@ -250,11 +258,11 @@ export function BusinessReportModal({
             <div className="flex items-center gap-1 rounded-xl border bg-muted/40 p-1 self-start sm:self-auto">
               {(
                 [
-                  { key: "month", vi: "Tháng này", en: "This Month" },
-                  { key: "last_month", vi: "Tháng trước", en: "Last Month" },
-                  { key: "quarter", vi: "Quý này", en: "This Quarter" },
-                  { key: "year", vi: "Năm nay", en: "This Year" },
-                  { key: "all", vi: "Toàn bộ", en: "All Time" },
+                  { key: "month", label: t("reports.presetMonth") },
+                  { key: "last_month", label: t("reports.presetLastMonth") },
+                  { key: "quarter", label: t("reports.presetQuarter") },
+                  { key: "year", label: t("reports.presetYear") },
+                  { key: "all", label: t("reports.presetAll") },
                 ] as const
               ).map((p) => (
                 <button
@@ -268,7 +276,7 @@ export function BusinessReportModal({
                       : "text-muted-foreground hover:text-foreground"
                   )}
                 >
-                  {isVietnamese ? p.vi : p.en}
+                  {p.label}
                 </button>
               ))}
             </div>
@@ -286,7 +294,7 @@ export function BusinessReportModal({
                   : "text-muted-foreground hover:bg-muted"
               )}
             >
-              {isVietnamese ? "Tổng quan P&L" : "Executive Summary"}
+              {t("reports.tabSummary")}
             </button>
             <button
               type="button"
@@ -298,7 +306,7 @@ export function BusinessReportModal({
                   : "text-muted-foreground hover:bg-muted"
               )}
             >
-              {isVietnamese ? `Sổ bán hàng (${salesList.length})` : `Sales (${salesList.length})`}
+              {t("reports.tabSalesCount", { count: salesList.length })}
             </button>
             <button
               type="button"
@@ -310,9 +318,7 @@ export function BusinessReportModal({
                   : "text-muted-foreground hover:bg-muted"
               )}
             >
-              {isVietnamese
-                ? `Chi phí & Nhập (${expensesList.length + purchasesList.length})`
-                : `Outflow (${expensesList.length + purchasesList.length})`}
+              {t("reports.tabOutflowCount", { count: expensesList.length + purchasesList.length })}
             </button>
             <button
               type="button"
@@ -324,7 +330,7 @@ export function BusinessReportModal({
                   : "text-muted-foreground hover:bg-muted"
               )}
             >
-              {isVietnamese ? "Sổ nợ & Phải trả" : "Debts & Payables"}
+              {t("reports.tabDebts")}
             </button>
           </div>
         </DialogHeader>
@@ -335,7 +341,7 @@ export function BusinessReportModal({
             <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-3">
               <Loader2 className="h-7 w-7 animate-spin text-primary" />
               <p className="text-sm font-medium">
-                {isVietnamese ? "Đang tổng hợp số liệu báo cáo..." : "Compiling statement data..."}
+                {t("reports.compilingData")}
               </p>
             </div>
           ) : (
@@ -345,20 +351,20 @@ export function BusinessReportModal({
                 <div className="paper-card p-4 bg-card">
                   <div className="flex items-center justify-between text-muted-foreground">
                     <span className="text-xs font-bold uppercase tracking-wider">
-                      {isVietnamese ? "Doanh thu bán" : "Gross Sales"}
+                      {t("reports.grossSales")}
                     </span>
                     <ReceiptText className="h-4 w-4 text-primary" />
                   </div>
                   <p className="text-2xl font-bold font-serif mt-2 tabular-nums">{money(totalSales)}</p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {salesList.length} {isVietnamese ? "đơn hoàn thành" : "sales completed"}
+                    {salesList.length} {t("reports.completedCount")}
                   </p>
                 </div>
 
                 <div className="paper-card p-4 bg-card">
                   <div className="flex items-center justify-between text-muted-foreground">
                     <span className="text-xs font-bold uppercase tracking-wider">
-                      {isVietnamese ? "Thực thu tiền mặt" : "Cash Inflow"}
+                      {t("reports.cashInflow")}
                     </span>
                     <ArrowDownToLine className="h-4 w-4 text-emerald-600" />
                   </div>
@@ -366,14 +372,14 @@ export function BusinessReportModal({
                     {money(totalCollected)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {isVietnamese ? "Đã thu từ khách" : "Collected from clients"}
+                    {t("reports.collectedFromClients")}
                   </p>
                 </div>
 
                 <div className="paper-card p-4 bg-card">
                   <div className="flex items-center justify-between text-muted-foreground">
                     <span className="text-xs font-bold uppercase tracking-wider">
-                      {isVietnamese ? "Chi tiêu & Nhập" : "Spend & Purchases"}
+                      {t("reports.spendAndPurchases")}
                     </span>
                     <WalletCards className="h-4 w-4 text-amber-600" />
                   </div>
@@ -398,7 +404,7 @@ export function BusinessReportModal({
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider">
-                      {isVietnamese ? "Lợi nhuận kinh doanh" : "Net Profit"}
+                      {t("reportGen.netOperatingProfit")}
                     </span>
                     <TrendingUp className={cn("h-4 w-4", netProfit >= 0 ? "text-emerald-600" : "text-destructive")} />
                   </div>
@@ -411,7 +417,7 @@ export function BusinessReportModal({
                     {money(netProfit)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {isVietnamese ? "Doanh thu - (Chi phí + Nhập)" : "Sales - (Expenses + Purchases)"}
+                    {t("reports.salesMinusOutflow")}
                   </p>
                 </div>
               </div>
@@ -421,18 +427,18 @@ export function BusinessReportModal({
                 <div className="space-y-4">
                   <div className="paper-card p-5">
                     <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-4">
-                      {isVietnamese ? "Bảng cân đối dòng tiền & Lợi nhuận" : "Cash & Profit Summary"}
+                      {t("reports.cashProfitSummary")}
                     </h3>
                     <div className="divide-y text-sm">
                       <div className="flex justify-between py-2.5">
                         <span className="text-muted-foreground">
-                          {isVietnamese ? "(+) Tổng doanh thu bán hàng" : "(+) Total Sales Revenue"}
+                          {t("reports.plusTotalSalesRevenue")}
                         </span>
                         <span className="font-bold tabular-nums">{money(totalSales)}</span>
                       </div>
                       <div className="flex justify-between py-2.5">
                         <span className="text-muted-foreground">
-                          {isVietnamese ? "    &bull; Tiền mặt thực thu từ khách" : "    &bull; Cash collected"}
+                          {"    • "}{t("reports.bulletCashCollected")}
                         </span>
                         <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {money(totalCollected)}
@@ -440,7 +446,7 @@ export function BusinessReportModal({
                       </div>
                       <div className="flex justify-between py-2.5">
                         <span className="text-muted-foreground">
-                          {isVietnamese ? "    &bull; Khách hàng còn nợ trong kỳ" : "    &bull; Outstanding client debt"}
+                          {"    • "}{t("reports.bulletClientDebt")}
                         </span>
                         <span className="font-semibold text-amber-700 dark:text-amber-400 tabular-nums">
                           {money(outstandingCustomers)}
@@ -448,18 +454,18 @@ export function BusinessReportModal({
                       </div>
                       <div className="flex justify-between py-2.5">
                         <span className="text-muted-foreground">
-                          {isVietnamese ? "(-) Chi phí hoạt động cửa hàng" : "(-) Operating Expenses"}
+                          {t("reports.minusOperatingExpenses")}
                         </span>
                         <span className="font-semibold text-destructive tabular-nums">{money(totalExpenses)}</span>
                       </div>
                       <div className="flex justify-between py-2.5">
                         <span className="text-muted-foreground">
-                          {isVietnamese ? "(-) Giá trị nhập hàng từ nhà cung cấp" : "(-) Inventory Purchases"}
+                          {t("reports.minusInventoryPurchases")}
                         </span>
                         <span className="font-semibold text-destructive tabular-nums">{money(totalPurchases)}</span>
                       </div>
                       <div className="flex justify-between py-3 font-bold text-base bg-muted/20 px-2 rounded-lg">
-                        <span>{isVietnamese ? "(=) LỢI NHUẬN THUẦN DỰ TÍNH" : "(=) ESTIMATED NET PROFIT"}</span>
+                        <span>{t("reports.eqEstimatedNetProfit")}</span>
                         <span
                           className={cn(
                             "tabular-nums font-serif text-lg",
@@ -476,25 +482,25 @@ export function BusinessReportModal({
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div className="paper-card p-4 border-amber-500/20 bg-amber-500/5">
                       <p className="text-xs font-bold text-amber-800 dark:text-amber-300 uppercase">
-                        {isVietnamese ? "Công nợ khách hàng cần thu" : "Accounts Receivable"}
+                        {t("reports.arModalTitle")}
                       </p>
                       <p className="text-xl font-bold font-serif text-amber-800 dark:text-amber-200 mt-1 tabular-nums">
                         {money(outstandingCustomers)}
                       </p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        {dash?.unpaidCustomers?.length || 0} {isVietnamese ? "khách hàng chưa trả hết" : "customers with balances"}
+                        {dash?.unpaidCustomers?.length || 0} {t("reports.arModalCount")}
                       </p>
                     </div>
 
                     <div className="paper-card p-4 border-border bg-muted/20">
                       <p className="text-xs font-bold text-foreground/80 uppercase">
-                        {isVietnamese ? "Công nợ nhà cung cấp phải trả" : "Accounts Payable"}
+                        {t("reports.apModalTitle")}
                       </p>
                       <p className="text-xl font-bold font-serif mt-1 tabular-nums">
                         {money(outstandingSuppliers)}
                       </p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        {dash?.unpaidSuppliers?.length || 0} {isVietnamese ? "nhà cung cấp cần thanh toán" : "suppliers to pay"}
+                        {dash?.unpaidSuppliers?.length || 0} {t("reports.apModalCount")}
                       </p>
                     </div>
                   </div>
@@ -506,27 +512,27 @@ export function BusinessReportModal({
                 <div className="paper-card overflow-hidden">
                   <div className="border-b p-4 bg-muted/20 flex justify-between items-center">
                     <h3 className="font-bold text-sm">
-                      {isVietnamese ? "Chi tiết các đơn bán hàng trong kỳ" : "Sales Transactions"}
+                      {t("reports.salesTransactions")}
                     </h3>
                     <span className="text-xs text-muted-foreground">
-                      {salesList.length} {isVietnamese ? "đơn" : "records"}
+                      {salesList.length} {t("reports.recordsUnit")}
                     </span>
                   </div>
                   {salesList.length === 0 ? (
                     <div className="p-8 text-center text-sm text-muted-foreground">
-                      {isVietnamese ? "Không có đơn bán nào trong kỳ được chọn." : "No sales in this period."}
+                      {t("reports.noSalesSelectedPeriod")}
                     </div>
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-xs text-left">
                         <thead className="bg-muted/40 text-muted-foreground font-bold border-b">
                           <tr>
-                            <th className="py-2.5 px-3">{isVietnamese ? "Mã đơn" : "Sale #"}</th>
-                            <th className="py-2.5 px-3">{isVietnamese ? "Ngày" : "Date"}</th>
-                            <th className="py-2.5 px-3">{isVietnamese ? "Khách hàng" : "Customer"}</th>
-                            <th className="py-2.5 px-3 text-right">{isVietnamese ? "Tổng tiền" : "Total"}</th>
-                            <th className="py-2.5 px-3 text-right">{isVietnamese ? "Đã thu" : "Paid"}</th>
-                            <th className="py-2.5 px-3 text-right">{isVietnamese ? "Còn nợ" : "Balance"}</th>
+                            <th className="py-2.5 px-3">{t("reports.colSaleNo")}</th>
+                            <th className="py-2.5 px-3">{t("reportGen.colDate")}</th>
+                            <th className="py-2.5 px-3">{t("reportGen.colCustomer")}</th>
+                            <th className="py-2.5 px-3 text-right">{t("reportGen.colTotal")}</th>
+                            <th className="py-2.5 px-3 text-right">{t("reportGen.csvPaidOut")}</th>
+                            <th className="py-2.5 px-3 text-right">{t("reportGen.colBalance")}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -553,9 +559,7 @@ export function BusinessReportModal({
                       </table>
                       {salesList.length > 30 && (
                         <div className="p-2 text-center text-xs text-muted-foreground bg-muted/10 border-t">
-                          {isVietnamese
-                            ? `Hiển thị 30 / ${salesList.length} đơn. Tải báo cáo đầy đủ để xem tất cả.`
-                            : `Showing 30 of ${salesList.length} sales. Download report for all rows.`}
+                          {t("reports.showingModalLimit", { count: salesList.length })}
                         </div>
                       )}
                     </div>
@@ -570,7 +574,7 @@ export function BusinessReportModal({
                   <div className="paper-card overflow-hidden">
                     <div className="border-b p-4 bg-muted/20 flex justify-between items-center">
                       <h3 className="font-bold text-sm">
-                        {isVietnamese ? "Chi phí vận hành" : "Operating Expenses"}
+                        {t("reports.operatingExpensesTitle")}
                       </h3>
                       <span className="text-xs font-bold tabular-nums text-destructive">
                         {money(totalExpenses)}
@@ -578,17 +582,17 @@ export function BusinessReportModal({
                     </div>
                     {expensesList.length === 0 ? (
                       <div className="p-6 text-center text-sm text-muted-foreground">
-                        {isVietnamese ? "Không có chi phí nào trong kỳ này." : "No expenses recorded in this period."}
+                        {t("reports.noExpensesPeriod")}
                       </div>
                     ) : (
                       <div className="overflow-x-auto">
                         <table className="w-full text-xs text-left">
                           <thead className="bg-muted/40 text-muted-foreground font-bold border-b">
                             <tr>
-                              <th className="py-2.5 px-3">{isVietnamese ? "Ngày" : "Date"}</th>
-                              <th className="py-2.5 px-3">{isVietnamese ? "Danh mục" : "Category"}</th>
-                              <th className="py-2.5 px-3">{isVietnamese ? "Diễn giải" : "Description"}</th>
-                              <th className="py-2.5 px-3 text-right">{isVietnamese ? "Số tiền" : "Amount"}</th>
+                              <th className="py-2.5 px-3">{t("reportGen.colDate")}</th>
+                              <th className="py-2.5 px-3">{t("reportGen.colCategory")}</th>
+                              <th className="py-2.5 px-3">{t("reportGen.colDescription")}</th>
+                              <th className="py-2.5 px-3 text-right">{t("reportGen.colAmount")}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y">
@@ -612,7 +616,7 @@ export function BusinessReportModal({
                   <div className="paper-card overflow-hidden">
                     <div className="border-b p-4 bg-muted/20 flex justify-between items-center">
                       <h3 className="font-bold text-sm">
-                        {isVietnamese ? "Nhập hàng từ nhà cung cấp" : "Inventory Purchases"}
+                        {t("reports.inventoryPurchasesTitle")}
                       </h3>
                       <span className="text-xs font-bold tabular-nums text-foreground">
                         {money(totalPurchases)}
@@ -620,19 +624,19 @@ export function BusinessReportModal({
                     </div>
                     {purchasesList.length === 0 ? (
                       <div className="p-6 text-center text-sm text-muted-foreground">
-                        {isVietnamese ? "Không có phiếu nhập hàng nào trong kỳ này." : "No purchases in this period."}
+                        {t("reports.noPurchasesPeriod")}
                       </div>
                     ) : (
                       <div className="overflow-x-auto">
                         <table className="w-full text-xs text-left">
                           <thead className="bg-muted/40 text-muted-foreground font-bold border-b">
                             <tr>
-                              <th className="py-2.5 px-3">{isVietnamese ? "Mã phiếu" : "Bill #"}</th>
-                              <th className="py-2.5 px-3">{isVietnamese ? "Ngày" : "Date"}</th>
-                              <th className="py-2.5 px-3">{isVietnamese ? "Nhà cung cấp" : "Supplier"}</th>
-                              <th className="py-2.5 px-3 text-right">{isVietnamese ? "Tổng tiền" : "Total"}</th>
-                              <th className="py-2.5 px-3 text-right">{isVietnamese ? "Đã trả" : "Paid"}</th>
-                              <th className="py-2.5 px-3 text-right">{isVietnamese ? "Còn nợ" : "Balance"}</th>
+                              <th className="py-2.5 px-3">{t("reportGen.csvBillNo")}</th>
+                              <th className="py-2.5 px-3">{t("reportGen.colDate")}</th>
+                              <th className="py-2.5 px-3">{t("reportGen.colSupplier")}</th>
+                              <th className="py-2.5 px-3 text-right">{t("reportGen.colTotal")}</th>
+                              <th className="py-2.5 px-3 text-right">{t("reportGen.colPaid")}</th>
+                              <th className="py-2.5 px-3 text-right">{t("reportGen.colBalance")}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y">
@@ -662,7 +666,7 @@ export function BusinessReportModal({
                   <div className="paper-card overflow-hidden">
                     <div className="border-b p-4 bg-amber-500/10 flex justify-between items-center">
                       <h3 className="font-bold text-sm text-amber-900 dark:text-amber-200">
-                        {isVietnamese ? "Khách hàng còn nợ tiền" : "Customer Balances"}
+                        {t("reports.customerBalancesTitle")}
                       </h3>
                       <span className="text-xs font-bold text-amber-900 dark:text-amber-200 tabular-nums">
                         {money(outstandingCustomers)}
@@ -670,7 +674,7 @@ export function BusinessReportModal({
                     </div>
                     {dash?.unpaidCustomers?.length === 0 ? (
                       <div className="p-6 text-center text-sm text-muted-foreground">
-                        {isVietnamese ? "Tuyệt vời! Không có khách hàng nào đang nợ." : "No outstanding customer debt."}
+                        {t("reports.noCustomerDebt")}
                       </div>
                     ) : (
                       <div className="divide-y text-xs">
@@ -685,7 +689,7 @@ export function BusinessReportModal({
                                 {money(c.outstandingBalance)}
                               </p>
                               <p className="text-muted-foreground text-[11px]">
-                                {c.salesCount} {isVietnamese ? "đơn mua" : "orders"}
+                                {c.salesCount} {t("reports.ordersUnit")}
                               </p>
                             </div>
                           </div>
@@ -697,13 +701,13 @@ export function BusinessReportModal({
                   <div className="paper-card overflow-hidden">
                     <div className="border-b p-4 bg-muted/30 flex justify-between items-center">
                       <h3 className="font-bold text-sm">
-                        {isVietnamese ? "Nợ phải trả nhà cung cấp" : "Supplier Payables"}
+                        {t("reports.supplierPayablesTitle")}
                       </h3>
                       <span className="text-xs font-bold tabular-nums">{money(outstandingSuppliers)}</span>
                     </div>
                     {dash?.unpaidSuppliers?.length === 0 ? (
                       <div className="p-6 text-center text-sm text-muted-foreground">
-                        {isVietnamese ? "Không có khoản nợ nhà cung cấp nào." : "No supplier debts."}
+                        {t("reports.noSupplierDebts")}
                       </div>
                     ) : (
                       <div className="divide-y text-xs">
@@ -718,7 +722,7 @@ export function BusinessReportModal({
                                 {money(s.outstandingBalance)}
                               </p>
                               <p className="text-muted-foreground text-[11px]">
-                                {s.purchaseCount} {isVietnamese ? "lần nhập" : "bills"}
+                                {s.purchaseCount} {t("reports.billsUnit")}
                               </p>
                             </div>
                           </div>
@@ -735,7 +739,7 @@ export function BusinessReportModal({
         {/* Modal Footer with Actions */}
         <DialogFooter className="p-4 border-t bg-card flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="text-xs text-muted-foreground hidden sm:block">
-            {isVietnamese ? "Định dạng in chuẩn A4, lưu trữ hoặc gửi kế toán" : "Standard A4 layout, ready for accounting"}
+            {t("reports.a4FormatNote")}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
@@ -747,7 +751,7 @@ export function BusinessReportModal({
               className="gap-1.5"
             >
               <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-              <span>{isVietnamese ? "Xuất CSV" : "Export CSV"}</span>
+              <span>{t("reports.exportCsv")}</span>
             </Button>
 
             <Button
@@ -758,7 +762,7 @@ export function BusinessReportModal({
               className="gap-1.5 font-semibold"
             >
               <Download className="h-4 w-4 text-primary" />
-              <span>{isVietnamese ? "Tải báo cáo HTML" : "Download HTML"}</span>
+              <span>{t("reports.downloadHtml")}</span>
             </Button>
 
             <Button
@@ -768,7 +772,7 @@ export function BusinessReportModal({
               className="gap-1.5 font-bold shadow-sm"
             >
               <Printer className="h-4 w-4" />
-              <span>{isVietnamese ? "In / Lưu PDF" : "Print / Save PDF"}</span>
+              <span>{t("reports.printSavePdf")}</span>
             </Button>
           </div>
         </DialogFooter>

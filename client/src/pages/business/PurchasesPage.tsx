@@ -72,9 +72,9 @@ const line = (): Line => ({
   unitCost: 0,
 });
 export default function PurchasesPage() {
-  const { isVietnamese, t } = useLanguage();
+  const { t } = useLanguage();
   const { canManageRecords } = useBusinessPermissions();
-  const methodLabel = (value: string) => isVietnamese ? ({ Cash: "Tiền mặt", "Bank transfer": "Chuyển khoản", Card: "Thẻ", Other: "Khác" }[value] ?? value) : value;
+  const methodLabel = (value: string) => ({ Cash: t("biz.methodCash"), "Bank transfer": t("biz.methodTransfer"), Card: t("biz.methodCard"), Other: t("biz.methodOther") }[value] ?? value);
   const qc = useQueryClient();
   const [params] = useSearchParams();
   const [search, setSearch] = useState(params.get("search") ?? "");
@@ -190,10 +190,10 @@ export default function PurchasesPage() {
       toast.success(
         wasCorrection
           ? t("correction.purchaseUpdated")
-          : isVietnamese ? `Đã ghi ${p.purchaseNumber}` : `${p.purchaseNumber} recorded`,
+          : t("purchases.toastRecorded", { number: p.purchaseNumber }),
       );
     },
-    onError: (e) => toast.error(apiError(e, isVietnamese ? "Không thể ghi lần nhập hàng." : "Could not record the purchase.")),
+    onError: (e) => toast.error(apiError(e, t("purchases.toastError"))),
   });
 
   const openCorrectPurchase = (target: Purchase) => {
@@ -225,9 +225,9 @@ export default function PurchasesPage() {
     onSuccess: async () => {
       await refresh();
       setPaying(null);
-      toast.success(isVietnamese ? "Đã ghi thanh toán cho nhà cung cấp" : "Supplier payment recorded");
+      toast.success(t("Supplier payment recorded"));
     },
-    onError: (e) => toast.error(apiError(e, isVietnamese ? "Không thể ghi khoản thanh toán." : "Could not record the payment.")),
+    onError: (e) => toast.error(apiError(e, t("sales.payError"))),
   });
   const patchLine = (i: number, p: Partial<Line>) =>
     setItems(items.map((v, x) => (x === i ? { ...v, ...p } : v)));
@@ -241,19 +241,19 @@ export default function PurchasesPage() {
       exportToCsv(
         `purchases-${new Date().toISOString().split("T")[0]}`,
         [
-          { header: isVietnamese ? "Mã nhập hàng" : "Purchase Number", accessor: (p) => p.purchaseNumber },
-          { header: isVietnamese ? "Nhà cung cấp" : "Supplier", accessor: (p) => p.supplierName },
-          { header: isVietnamese ? "Thời gian" : "Purchased At", accessor: (p) => formatAppDateTime(p.purchasedAt) },
-          { header: isVietnamese ? "Mặt hàng" : "Items", accessor: (p) => p.items.map((i) => `${i.description} (${i.quantity} ${i.unit})`).join("; ") },
-          { header: isVietnamese ? "Tổng tiền" : "Total Amount", accessor: (p) => p.totalAmount },
-          { header: isVietnamese ? "Đã trả" : "Paid Amount", accessor: (p) => p.paidAmount },
-          { header: isVietnamese ? "Còn nợ" : "Outstanding Balance", accessor: (p) => p.outstandingBalance },
-          { header: isVietnamese ? "Trạng thái thanh toán" : "Payment Status", accessor: (p) => p.paymentStatus },
+          { header: t("purchases.csvNumber"), accessor: (p) => p.purchaseNumber },
+          { header: t("reportGen.colSupplier"), accessor: (p) => p.supplierName },
+          { header: t("purchases.csvDate"), accessor: (p) => formatAppDateTime(p.purchasedAt) },
+          { header: t("sales.csvItems"), accessor: (p) => p.items.map((i) => `${i.description} (${i.quantity} ${i.unit})`).join("; ") },
+          { header: t("sales.csvTotal"), accessor: (p) => p.totalAmount },
+          { header: t("reportGen.colPaid"), accessor: (p) => p.paidAmount },
+          { header: t("reportGen.colOutstandingBalance"), accessor: (p) => p.outstandingBalance },
+          { header: t("sales.csvPaymentStatus"), accessor: (p) => p.paymentStatus },
         ],
         allPurchases
       );
     } catch (err) {
-      toast.error(apiError(err, isVietnamese ? "Không thể xuất CSV." : "Could not export CSV."));
+      toast.error(apiError(err, t("biz.exportError")));
     } finally {
       setExportingCsv(false);
     }
@@ -275,22 +275,22 @@ export default function PurchasesPage() {
     <DashboardLayout>
       <div className="space-y-6">
         <PageHeader
-          eyebrow={isVietnamese ? "Hàng doanh nghiệp đã mua" : "What the business bought"}
+          eyebrow={t("purchases.eyebrow")}
           title={t("nav.purchases")}
-          description={isVietnamese ? "Ghi hàng hoá hoặc dịch vụ mua từ nhà cung cấp và các khoản thanh toán đi kèm." : "Record goods or services bought from suppliers and keep every payment with the purchase."}
+          description={t("purchases.pageDesc")}
           actions={
             <div className="flex flex-wrap gap-2">
-              {canManageRecords && <Button asChild variant="outline" className="gap-2"><Link to="/imports?type=purchases"><FileUp className="h-4 w-4" />{isVietnamese ? "Nhập hóa đơn" : "Import bills"}</Link></Button>}
+              {canManageRecords && <Button asChild variant="outline" className="gap-2"><Link to="/imports?type=purchases"><FileUp className="h-4 w-4" />{t("biz.importBills")}</Link></Button>}
               {purchaseItems.length > 0 && (
                 <Button variant="outline" onClick={handleExportCsv} disabled={exportingCsv} className="gap-2">
                   <Download className="h-4 w-4" />
-                  {exportingCsv ? (isVietnamese ? "Đang xuất..." : "Exporting...") : (isVietnamese ? "Xuất CSV" : "Export CSV")}
+                  {exportingCsv ? t("biz.exporting") : t("biz.exportCsv")}
                 </Button>
               )}
               {canManageRecords && (
                 <Button onClick={() => setOpen(true)} className="gap-2">
                   <Plus className="h-4 w-4" />
-                  {isVietnamese ? "Nhập hàng mới" : "New purchase"}
+                  {t("purchases.newBtn")}
                 </Button>
               )}
             </div>
@@ -305,15 +305,15 @@ export default function PurchasesPage() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder={isVietnamese ? "Tìm nhà cung cấp, mặt hàng hoặc mã nhập" : "Search supplier, item, or purchase number"}
+            placeholder={t("purchases.searchPlaceholder")}
           />
         </div>
         {purchases.isLoading ? (
-          <LoadingState label={isVietnamese ? "Đang mở sổ nhập hàng…" : "Opening your purchase records…"} />
+          <LoadingState label={t("purchases.loading")} />
         ) : purchases.isError ? (
           <QueryErrorState error={purchases.error} onRetry={() => { void purchases.refetch(); }} retrying={purchases.isFetching} />
         ) : purchaseItems.length === 0 ? (
-          <EmptyState icon={PackageOpen} title={search ? (isVietnamese ? "Không tìm thấy lần nhập phù hợp" : "No purchases match that search") : (isVietnamese ? "Chưa có lần nhập hàng" : "No purchases yet")} description={search ? (isVietnamese ? "Hãy thử nhà cung cấp, mặt hàng hoặc mã nhập khác." : "Try a supplier, item, or purchase number.") : (isVietnamese ? "Thêm nhà cung cấp, sau đó ghi hàng đã mua và tình trạng thanh toán." : "Add a supplier first, then record what the business bought and whether it was paid.")} action={!search && canManageRecords ? <Button onClick={() => setOpen(true)}>{isVietnamese ? "Ghi lần nhập đầu tiên" : "Record first purchase"}</Button> : undefined} />
+          <EmptyState icon={PackageOpen} title={search ? t("purchases.emptySearchTitle") : t("purchases.emptyTitleNew")} description={search ? t("purchases.emptySearchDesc") : t("purchases.emptyDescNew")} action={!search && canManageRecords ? <Button onClick={() => setOpen(true)}>{t("purchases.recordFirst")}</Button> : undefined} />
         ) : (
           <div className="space-y-4">
             <div className="paper-card divide-y overflow-hidden">
@@ -331,7 +331,7 @@ export default function PurchasesPage() {
                     <div className="flex flex-col justify-between gap-4 sm:flex-row">
                       <div className="flex min-w-0 gap-4">
                         {invoiceUrl && (
-                          <a href={invoiceUrl} target="_blank" rel="noreferrer" className="friendly-focus block h-20 w-16 shrink-0 overflow-hidden rounded-lg border bg-card" aria-label={isVietnamese ? "Mở ảnh hoá đơn" : "Open invoice image"}>
+                          <a href={invoiceUrl} target="_blank" rel="noreferrer" className="friendly-focus block h-20 w-16 shrink-0 overflow-hidden rounded-lg border bg-card" aria-label={t("purchases.openInvoiceImage")}>
                             <img src={invoiceUrl} alt="" className="h-full w-full object-cover" />
                           </a>
                         )}
@@ -368,11 +368,11 @@ export default function PurchasesPage() {
                           {businessMoney(p.totalAmount, p.currency)}
                         </p>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          {isVietnamese ? "Đã trả" : "Paid"} {businessMoney(p.paidAmount, p.currency)}
+                          {t("biz.paidOut")} {businessMoney(p.paidAmount, p.currency)}
                         </p>
                         {p.outstandingBalance > 0 && !isVoided && (
                           <p className="mt-1 font-semibold text-amber-600">
-                            {isVietnamese ? "Còn nợ" : "Owed"} {businessMoney(p.outstandingBalance, p.currency)}
+                            {t("biz.owed")} {businessMoney(p.outstandingBalance, p.currency)}
                           </p>
                         )}
                         <div className="mt-3 flex flex-wrap gap-2 justify-end">
@@ -387,7 +387,7 @@ export default function PurchasesPage() {
                               }}
                             >
                               <WalletCards className="mr-2 h-4 w-4" />
-                              {isVietnamese ? "Trả nhà cung cấp" : "Pay supplier"}
+                              {t("purchases.paySupplier")}
                             </Button>
                           )}
                           {canManageRecords && !isVoided && (
@@ -408,7 +408,7 @@ export default function PurchasesPage() {
                                 className="gap-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                               >
                                 <Ban className="h-4 w-4" />
-                                {isVietnamese ? "Hủy đơn" : "Void"}
+                                {t("biz.void")}
                               </Button>
                             </>
                           )}
@@ -418,7 +418,7 @@ export default function PurchasesPage() {
                     {p.payments && p.payments.length > 0 && (
                       <div className="mt-4 border-t pt-4">
                         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          {isVietnamese ? "Lịch sử thanh toán" : "Payment history"}
+                          {t("biz.paymentHistory")}
                         </p>
                         <div className="mt-2 flex flex-wrap gap-2">
                           {p.payments.map((payment) => (
@@ -437,7 +437,7 @@ export default function PurchasesPage() {
                               </span>
                               {payment.isReversed ? (
                                 <span className="no-underline rounded bg-destructive/20 px-1 py-0.5 text-[10px] font-semibold text-destructive">
-                                  {isVietnamese ? "Đã hoàn tác" : "Reversed"}
+                                  {t("biz.reversed")}
                                 </span>
                               ) : canManageRecords && !isVoided ? (
                                 <button
@@ -452,7 +452,7 @@ export default function PurchasesPage() {
                                       purchaseNumber: p.purchaseNumber,
                                     })
                                   }
-                                  title={isVietnamese ? "Hoàn tác thanh toán này" : "Reverse this payment"}
+                                  title={t("biz.reversePaymentTooltip")}
                                   className="ml-1 text-muted-foreground hover:text-destructive transition-colors"
                                 >
                                   <Undo2 className="h-3.5 w-3.5" />
@@ -490,9 +490,9 @@ export default function PurchasesPage() {
             <DialogTitle>
               {editingPurchase
                 ? `${t("correction.editOrder")} · ${editingPurchase.purchaseNumber}`
-                : isVietnamese ? "Nhập hàng mới" : "New purchase"}
+                : t("purchases.newBtn")}
             </DialogTitle>
-            <DialogDescription>{isVietnamese ? "Ghi mặt hàng đã mua, chi phí và số tiền thanh toán ngay." : "Record what was bought, its cost, and any payment made now."}</DialogDescription>
+            <DialogDescription>{t("purchases.dialogDesc")}</DialogDescription>
           </DialogHeader>
           {editingPurchase && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
@@ -507,25 +507,25 @@ export default function PurchasesPage() {
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
               if (!supplierId || items.some((i) => !i.description || !i.unit)) {
-                toast.error(isVietnamese ? "Hãy chọn nhà cung cấp và điền đủ từng dòng." : "Choose a supplier and complete each line.");
+                toast.error(t("purchases.validationMissing"));
                 return;
               }
               create.mutate();
             }}
           >
             <div className="space-y-2">
-              <Label>{isVietnamese ? "Nhà cung cấp" : "Supplier"} *</Label>
+              <Label>{t("common.supplier")} *</Label>
               {(suppliers.data?.length ?? 0) === 0 ? (
                 <PrerequisiteNotice
                   icon={Truck}
-                  title={isVietnamese ? "Chưa có nhà cung cấp để chọn" : "No suppliers available"}
-                  description={isVietnamese ? "Thêm nhà cung cấp đầu tiên, sau đó bạn sẽ quay lại lần nhập hàng này." : "Create your first supplier, then return directly to this purchase."}
-                  action={<Button type="button" asChild><Link to="/suppliers?create=1&returnTo=%2Fpurchases%3Fcreate%3D1"><Plus />{isVietnamese ? "Thêm nhà cung cấp" : "Create supplier"}</Link></Button>}
+                  title={t("purchases.noSuppliersTitle")}
+                  description={t("purchases.noSuppliersDesc")}
+                  action={<Button type="button" asChild><Link to="/suppliers?create=1&returnTo=%2Fpurchases%3Fcreate%3D1"><Plus />{t("purchases.createSupplier")}</Link></Button>}
                 />
               ) : (
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Select value={supplierId} onValueChange={setSupplierId}>
-                    <SelectTrigger className="flex-1"><SelectValue placeholder={isVietnamese ? "Chọn nhà cung cấp" : "Choose a supplier"} /></SelectTrigger>
+                    <SelectTrigger className="flex-1"><SelectValue placeholder={t("purchases.chooseSupplier")} /></SelectTrigger>
                     <SelectContent>
                       {suppliers.data?.map((s) => (
                         <SelectItem key={s.id} value={s.id}>
@@ -537,39 +537,37 @@ export default function PurchasesPage() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <Button type="button" variant="outline" asChild><Link to="/suppliers?create=1&returnTo=%2Fpurchases%3Fcreate%3D1"><Plus />{isVietnamese ? "NCC mới" : "New supplier"}</Link></Button>
+                  <Button type="button" variant="outline" asChild><Link to="/suppliers?create=1&returnTo=%2Fpurchases%3Fcreate%3D1"><Plus />{t("purchases.newSupplierShort")}</Link></Button>
                 </div>
               )}
               {selectedSupplier && selectedSupplier.outstandingBalance > 0 && (
                 <div className="flex items-center justify-between rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
                   <span className="flex items-center gap-1.5 font-medium">
                     <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                    {isVietnamese
-                      ? `Bạn đang có công nợ phải trả cho nhà cung cấp này: ${businessMoney(selectedSupplier.outstandingBalance, selectedSupplier.currency)}.`
-                      : `You have an outstanding payable balance for this supplier: ${businessMoney(selectedSupplier.outstandingBalance, selectedSupplier.currency)}.`}
+                    {t("purchases.existingPayableAlert", { amount: businessMoney(selectedSupplier.outstandingBalance, selectedSupplier.currency) })}
                   </span>
                   <Link
                     to="/suppliers"
                     className="font-bold underline hover:text-primary shrink-0 ml-2"
                   >
-                    {isVietnamese ? "Xem số dư" : "View balances"}
+                    {t("purchases.viewBalancesLink")}
                   </Link>
                 </div>
               )}
             </div>
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <Label>{isVietnamese ? "Mặt hàng" : "Items"} *</Label>
+                <Label>{t("sales.csvItems")} *</Label>
                 <div className="flex gap-2">
-                  <Button type="button" size="sm" variant="ghost" asChild><Link to="/products?create=1&returnTo=%2Fpurchases%3Fcreate%3D1"><Plus className="mr-1 h-3 w-3" />{isVietnamese ? "Hàng mới" : "New product"}</Link></Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setItems([...items, line()])}><Plus className="mr-1 h-3 w-3" />{isVietnamese ? "Thêm dòng" : "Add line"}</Button>
+                  <Button type="button" size="sm" variant="ghost" asChild><Link to="/products?create=1&returnTo=%2Fpurchases%3Fcreate%3D1"><Plus className="mr-1 h-3 w-3" />{t("biz.newProductShort")}</Link></Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setItems([...items, line()])}><Plus className="mr-1 h-3 w-3" />{t("biz.addLine")}</Button>
                 </div>
               </div>
               {(products.data?.length ?? 0) === 0 && <PrerequisiteNotice
                 icon={PackagePlus}
-                title={isVietnamese ? "Chưa có hàng hoá để liên kết" : "No products to link yet"}
-                description={isVietnamese ? "Bạn vẫn có thể nhập mô tả thủ công, hoặc tạo hàng hoá để tái sử dụng sau này." : "You can enter an item manually, or create a reusable product now."}
-                action={<Button type="button" variant="outline" asChild><Link to="/products?create=1&returnTo=%2Fpurchases%3Fcreate%3D1"><Plus />{isVietnamese ? "Thêm hàng hoá" : "Create product"}</Link></Button>}
+                title={t("purchases.noProductsToLink")}
+                description={t("purchases.noProductsToLinkDesc")}
+                action={<Button type="button" variant="outline" asChild><Link to="/products?create=1&returnTo=%2Fpurchases%3Fcreate%3D1"><Plus />{t("biz.createProduct")}</Link></Button>}
               />}
               {items.map((it, i) => (
                 <div
@@ -577,21 +575,21 @@ export default function PurchasesPage() {
                   className="grid gap-3 rounded-xl border p-3 sm:grid-cols-[1fr_90px_100px_130px_auto]"
                 >
                   <Input
-                    aria-label={isVietnamese ? "Mô tả mặt hàng" : "Item description"}
-                    placeholder={isVietnamese ? "Mặt hàng" : "Item"}
+                    aria-label={t("purchases.itemDescLabel")}
+                    placeholder={t("common.item")}
                     value={it.description}
                     onChange={(e) =>
                       patchLine(i, { description: e.target.value })
                     }
                   />
                   <Input
-                    aria-label={isVietnamese ? "Đơn vị" : "Unit"}
-                    placeholder={isVietnamese ? "Đơn vị" : "Unit"}
+                    aria-label={t("common.unit")}
+                    placeholder={t("common.unit")}
                     value={it.unit}
                     onChange={(e) => patchLine(i, { unit: e.target.value })}
                   />
                   <Input
-                    aria-label={isVietnamese ? "Số lượng" : "Quantity"}
+                    aria-label={t("common.quantity")}
                     type="number"
                     min=".0001"
                     step="any"
@@ -601,7 +599,7 @@ export default function PurchasesPage() {
                     }
                   />
                   <Input
-                    aria-label={isVietnamese ? "Đơn giá" : "Unit cost"}
+                    aria-label={t("sales.unitPrice")}
                     type="number"
                     min="0"
                     step="any"
@@ -638,13 +636,13 @@ export default function PurchasesPage() {
                       }}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder={isVietnamese ? "Liên kết hàng hoá (không bắt buộc)" : "Link product (optional)"} />
+                        <SelectValue placeholder={t("purchases.linkProductOptional")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="none">{isVietnamese ? "Không liên kết hàng hoá" : "No linked product"}</SelectItem>
+                        <SelectItem value="none">{t("purchases.noLinkedProduct")}</SelectItem>
                         {products.data?.map((p) => (
                           <SelectItem key={p.id} value={p.id}>
-                            {p.name} · {p.trackInventory ? `${isVietnamese ? "Kho" : "Stock"}: ${p.stockQuantity} ${p.unit}` : ""} · {isVietnamese ? "Giá vốn cũ:" : "Prior cost:"} {businessMoney(p.costPrice, p.currency)}
+                            {p.name} · {p.trackInventory ? `${t("purchases.stockShort")}: ${p.stockQuantity} ${p.unit}` : ""} · {t("purchases.priorCostLabel")} {businessMoney(p.costPrice, p.currency)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -654,11 +652,11 @@ export default function PurchasesPage() {
               ))}
             </div>
             <div className="rounded-xl bg-secondary/60 p-4 flex justify-between">
-              <span>{isVietnamese ? "Tổng tiền nhập" : "Purchase total"}</span>
+              <span>{t("purchases.totalLabel")}</span>
               <strong>{businessMoney(total, currency)}</strong>
             </div>
             <div className="space-y-3">
-              <div className="grid grid-cols-3 gap-2" role="group" aria-label={isVietnamese ? "Hình thức thanh toán" : "Payment mode"}>
+              <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("purchases.paymentModeLabel")}>
                 {(
                   [
                     { key: "paid", label: t("purchase.payFull") },
@@ -687,7 +685,7 @@ export default function PurchasesPage() {
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="purchase-paid">{isVietnamese ? "Trả ngay" : "Paid now"}</Label>
+                  <Label htmlFor="purchase-paid">{t("purchases.paidNow")}</Label>
                   <CurrencyInput
                     id="purchase-paid"
                     currency={currency}
@@ -704,7 +702,7 @@ export default function PurchasesPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>{isVietnamese ? "Phương thức" : "Method"}</Label>
+                  <Label>{t("biz.methodShort")}</Label>
                   <Select value={method} onValueChange={setMethod}>
                     <SelectTrigger>
                       <SelectValue />
@@ -721,7 +719,7 @@ export default function PurchasesPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="purchase-notes">{isVietnamese ? "Ghi chú" : "Notes"}</Label>
+              <Label htmlFor="purchase-notes">{t("common.notes")}</Label>
               <Textarea
                 id="purchase-notes"
                 value={notes}
@@ -729,8 +727,8 @@ export default function PurchasesPage() {
               />
             </div>
             <RecordImageField
-              label={isVietnamese ? "Ảnh hoá đơn nhà cung cấp" : "Supplier invoice image"}
-              helpText={isVietnamese ? "Chụp hoặc chọn hoá đơn giấy để lưu cùng lần nhập hàng." : "Take or choose a paper invoice to keep with this purchase."}
+              label={t("purchases.invoiceImageLabel")}
+              helpText={t("purchases.invoiceImageHelp")}
               value={invoiceImageDataUrl}
               onChange={(value) => setInvoiceImageDataUrl(value)}
             />
@@ -743,7 +741,7 @@ export default function PurchasesPage() {
                 {t("common.cancel")}
               </Button>
               <Button disabled={create.isPending || !suppliers.data?.length}>
-                {create.isPending ? (isVietnamese ? "Đang ghi…" : "Recording…") : (isVietnamese ? "Ghi lần nhập" : "Record purchase")}
+                {create.isPending ? t("biz.recording") : t("purchases.recordPurchaseBtn")}
               </Button>
             </DialogFooter>
           </form>
@@ -753,8 +751,8 @@ export default function PurchasesPage() {
       <Dialog open={!!paying} onOpenChange={(v) => !v && setPaying(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{isVietnamese ? "Trả nhà cung cấp" : "Pay supplier"}</DialogTitle>
-            <DialogDescription>{isVietnamese ? "Thêm khoản thanh toán vào số dư của lần nhập này." : "Add a payment against this purchase balance."}</DialogDescription>
+            <DialogTitle>{t("purchases.paySupplier")}</DialogTitle>
+            <DialogDescription>{t("purchases.paySupplierDesc")}</DialogDescription>
           </DialogHeader>
           {paying && (
             <form
@@ -767,12 +765,12 @@ export default function PurchasesPage() {
               <div className="rounded-xl bg-secondary/60 p-4">
                 <p className="font-semibold">{paying.supplierName}</p>
                 <p className="text-sm text-muted-foreground">
-                  {isVietnamese ? "Còn nợ" : "Outstanding"}{" "}
+                  {t("biz.outstanding")}{" "}
                   {businessMoney(paying.outstandingBalance, paying.currency)}
                 </p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="supplier-payment">{isVietnamese ? "Số tiền" : "Amount"} *</Label>
+                <Label htmlFor="supplier-payment">{t("common.amount")} *</Label>
                 <CurrencyInput
                   id="supplier-payment"
                   currency={paying.currency}
@@ -785,7 +783,7 @@ export default function PurchasesPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="supplier-payment-method">{isVietnamese ? "Phương thức" : "Payment method"}</Label>
+                <Label htmlFor="supplier-payment-method">{t("biz.paymentMethod")}</Label>
                 <Select value={payMethod} onValueChange={setPayMethod}>
                   <SelectTrigger id="supplier-payment-method">
                     <SelectValue />
@@ -807,7 +805,7 @@ export default function PurchasesPage() {
                 >
                   {t("common.cancel")}
                 </Button>
-                <Button disabled={pay.isPending}>{isVietnamese ? "Ghi thanh toán" : "Record payment"}</Button>
+                <Button disabled={pay.isPending}>{t("biz.recordPayment")}</Button>
               </DialogFooter>
             </form>
           )}

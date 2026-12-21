@@ -51,7 +51,7 @@ export function CreatableCombobox<T = any>({
   id,
   className,
 }: CreatableComboboxProps<T>) {
-  const { t, isVietnamese } = useLanguage();
+  const { t } = useLanguage();
   const qc = useQueryClient();
   const baseId = React.useId();
   const listboxId = `${baseId}-listbox`;
@@ -64,7 +64,7 @@ export function CreatableCombobox<T = any>({
   // Quick Create Form States
   const [createName, setCreateName] = useState("");
   const [createPhone, setCreatePhone] = useState("");
-  const [createUnit, setCreateUnit] = useState(isVietnamese ? "cái" : "item");
+  const [createUnit, setCreateUnit] = useState(t("products.defaultUnit"));
   const [createPrice, setCreatePrice] = useState<number | string>("");
   const [createCost, setCreateCost] = useState<number | string>("");
   const [createTermsDays, setCreateTermsDays] = useState<number | string>("");
@@ -117,7 +117,7 @@ export function CreatableCombobox<T = any>({
   const handleStartQuickCreate = (name: string) => {
     setCreateName(name);
     setCreatePhone("");
-    setCreateUnit(isVietnamese ? "cái" : "item");
+    setCreateUnit(t("products.defaultUnit"));
     setCreatePrice("");
     setCreateCost("");
     setCreateTermsDays("");
@@ -161,7 +161,7 @@ export function CreatableCombobox<T = any>({
         const costNum = createCost !== "" ? Number(createCost) : undefined;
         const res = await businessService.createProduct({
           name: createName.trim(),
-          unit: createUnit || (isVietnamese ? "cái" : "item"),
+          unit: createUnit || t("products.defaultUnit"),
           defaultPrice: priceNum,
           costPrice: costNum,
         });

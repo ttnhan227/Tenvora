@@ -43,7 +43,7 @@ const createEmptyProduct = (defaultUnit: string): ProductInput => ({
 });
 
 export default function ProductsPage() {
-  const { isVietnamese, t } = useLanguage();
+  const { t } = useLanguage();
   const { canManageRecords } = useBusinessPermissions();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -81,7 +81,7 @@ export default function ProductsPage() {
       setPage(1);
     }
   }, [params]);
-  const defaultUnit = t("products.defaultUnit", isVietnamese ? "cái" : "item");
+  const defaultUnit = t("products.defaultUnit");
   const [dialogOpen, setDialogOpen] = useState(params.get("create") === "1");
   const [editing, setEditing] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
@@ -161,15 +161,7 @@ export default function ProductsPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.productsSummary });
       queryClient.invalidateQueries({ queryKey: queryKeys.productCategories });
       setDialogOpen(false);
-      toast.success(
-        editing
-          ? isVietnamese
-            ? "Đã cập nhật hàng hoá"
-            : "Product updated"
-          : isVietnamese
-          ? "Đã thêm hàng hoá"
-          : "Product added"
-      );
+      toast.success(editing ? t("products.toastUpdated") : t("products.toastAdded"));
       if (!editing && returnTo?.startsWith("/") && !returnTo.startsWith("//")) {
         navigate(returnTo);
       }
@@ -181,7 +173,7 @@ export default function ProductsPage() {
         queryClient.invalidateQueries({ queryKey: queryKeys.products });
         queryClient.invalidateQueries({ queryKey: queryKeys.productsSummary });
       }
-      toast.error(apiError(error, isVietnamese ? "Không thể lưu hàng hoá." : "Could not save the product."));
+      toast.error(apiError(error, t("products.toastSaveError")));
     },
   });
 
@@ -194,17 +186,11 @@ export default function ProductsPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.productCategories });
       setDeletingProduct(null);
       toast.success(
-        result.deletedPermanently
-          ? isVietnamese
-            ? "Đã xoá hàng hoá"
-            : "Product deleted"
-          : isVietnamese
-          ? "Đã lưu trữ hàng hoá để bảo toàn lịch sử giao dịch"
-          : "Product archived to preserve transaction history"
+        result.deletedPermanently ? t("products.toastDeleted") : t("products.toastArchived")
       );
     },
     onError: (error) =>
-      toast.error(apiError(error, isVietnamese ? "Không thể xoá hàng hoá." : "Could not delete the product.")),
+      toast.error(apiError(error, t("products.toastDeleteError"))),
   });
 
   const openCreate = () => {
@@ -253,21 +239,21 @@ export default function ProductsPage() {
       exportToCsv<Product>(
         `products-${new Date().toISOString().split("T")[0]}`,
         [
-          { header: isVietnamese ? "Tên hàng hoá" : "Product Name", accessor: (p) => p.name },
-          { header: isVietnamese ? "Mã SKU" : "SKU", accessor: (p) => p.sku ?? "" },
+          { header: t("products.csvName"), accessor: (p) => p.name },
+          { header: t("products.csvSku"), accessor: (p) => p.sku ?? "" },
           { header: t("products.category"), accessor: (p) => p.category ?? "" },
-          { header: isVietnamese ? "Đơn vị" : "Unit", accessor: (p) => p.unit },
-          { header: isVietnamese ? "Giá bán" : "Selling Price", accessor: (p) => p.defaultPrice },
-          { header: isVietnamese ? "Giá vốn" : "Cost Price", accessor: (p) => p.costPrice ?? 0 },
-          { header: isVietnamese ? "Tồn kho" : "Stock Quantity", accessor: (p) => p.stockQuantity ?? 0 },
-          { header: isVietnamese ? "Định mức tối thiểu" : "Min Stock Alert", accessor: (p) => p.minStockLevel ?? "" },
-          { header: isVietnamese ? "Trạng thái" : "Status", accessor: (p) => (p.isActive ? "Active" : "Inactive") },
-          { header: isVietnamese ? "Ghi chú" : "Notes", accessor: (p) => p.notes ?? "" },
+          { header: t("products.unitLabel"), accessor: (p) => p.unit },
+          { header: t("products.csvSellingPrice"), accessor: (p) => p.defaultPrice },
+          { header: t("products.csvCostPrice"), accessor: (p) => p.costPrice ?? 0 },
+          { header: t("products.csvStockQty"), accessor: (p) => p.stockQuantity ?? 0 },
+          { header: t("products.csvMinStock"), accessor: (p) => p.minStockLevel ?? "" },
+          { header: t("common.status"), accessor: (p) => (p.isActive ? "Active" : "Inactive") },
+          { header: t("common.notes"), accessor: (p) => p.notes ?? "" },
         ],
         allProductsList
       );
     } catch (err) {
-      toast.error(apiError(err, isVietnamese ? "Không thể xuất CSV." : "Could not export CSV."));
+      toast.error(apiError(err, t("biz.exportError")));
     } finally {
       setExportingCsv(false);
     }
@@ -278,19 +264,15 @@ export default function ProductsPage() {
       <div className="space-y-6">
         <PageHeader
           actionsFullWidth
-          eyebrow={isVietnamese ? "Hàng hoá bạn bán" : "What you sell"}
-          title={isVietnamese ? "Hàng hoá & Tồn kho" : "Products & Inventory"}
-          description={
-            isVietnamese
-              ? "Quản lý danh mục hàng hoá, giá vốn, giá bán và theo dõi mức tồn kho tự động."
-              : "Manage product catalog, cost price, selling price, and track automated stock inventory."
-          }
+          eyebrow={t("products.eyebrow")}
+          title={t("products.pageTitle")}
+          description={t("products.pageDesc")}
           actions={
             <div className="flex w-full flex-wrap items-center gap-2 lg:flex-nowrap">
               {canManageRecords && (
                 <Button onClick={openCreate} className="h-10 shrink-0 gap-2 sm:order-last lg:ml-auto">
                   <Plus className="h-4 w-4" />
-                  {isVietnamese ? "Thêm hàng hoá" : "Add product"}
+                  {t("products.addBtn")}
                 </Button>
               )}
               <Button
@@ -300,20 +282,20 @@ export default function ProductsPage() {
                 className="h-9 sm:h-10 shrink-0 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground"
               >
                 <History className="h-4 w-4" />
-                {isVietnamese ? "Nhật ký kho" : "Stock Adjustments"}
+                {t("products.stockAdjustmentsBtn")}
               </Button>
               {canManageRecords && (
                 <Button asChild variant="outline" size="sm" className="h-9 sm:h-10 shrink-0 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground">
                   <Link to="/imports?type=products">
                     <Upload className="h-4 w-4" />
-                    {isVietnamese ? "Nhập CSV" : "Import Excel / CSV"}
+                    {t("products.importCsvBtn")}
                   </Link>
                 </Button>
               )}
               {products.length > 0 && (
                 <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={exportingCsv} className="h-9 sm:h-10 shrink-0 gap-1.5 text-xs sm:text-sm text-muted-foreground sm:text-foreground">
                   <Download className="h-4 w-4" />
-                  {exportingCsv ? (isVietnamese ? "Đang xuất..." : "Exporting...") : (isVietnamese ? "Xuất CSV" : "Export CSV")}
+                  {exportingCsv ? t("biz.exporting") : t("biz.exportCsv")}
                 </Button>
               )}
             </div>
@@ -326,13 +308,13 @@ export default function ProductsPage() {
             <div className="paper-card p-4 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-muted-foreground">
-                  {isVietnamese ? "Tổng định giá tồn kho (Giá vốn)" : "Inventory Valuation (Cost)"}
+                  {t("products.kpiValuationCost")}
                 </p>
                 <p className="text-xl font-bold tabular-nums text-foreground mt-1">
                   {businessMoney(kpiMetrics.totalCostValuation, kpiMetrics.currency)}
                 </p>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  {isVietnamese ? "Giá trị bán lẻ ước tính:" : "Est. retail value:"}{" "}
+                  {t("products.kpiRetailEst")}{" "}
                   {businessMoney(kpiMetrics.totalRetailValuation, kpiMetrics.currency)}
                 </p>
               </div>
@@ -344,16 +326,16 @@ export default function ProductsPage() {
             <div className="paper-card p-4 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-muted-foreground">
-                  {isVietnamese ? "Mặt hàng đang kinh doanh" : "Active Catalog"}
+                  {t("products.kpiActiveCatalog")}
                 </p>
                 <p className="text-xl font-bold tabular-nums text-foreground mt-1">
                   {kpiMetrics.activeProducts}{" "}
                   <span className="text-xs font-normal text-muted-foreground">
-                    / {kpiMetrics.totalProducts} {isVietnamese ? "mã hàng" : "items"}
+                    / {kpiMetrics.totalProducts} {t("products.kpiItemsUnit")}
                   </span>
                 </p>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  {isVietnamese ? "Theo dõi số lượng kho tự động" : "Tracked automated stock"}
+                  {t("products.kpiTrackedStock")}
                 </p>
               </div>
               <div className="h-10 w-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
@@ -364,25 +346,25 @@ export default function ProductsPage() {
             <div className="paper-card p-4 flex items-center justify-between gap-3 sm:col-span-2 xl:col-span-1">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-muted-foreground">
-                  {isVietnamese ? "Cảnh báo nhập hàng" : "Restock Alerts"}
+                  {t("products.kpiRestockAlerts")}
                 </p>
                 <p className="text-xl font-bold tabular-nums mt-1">
                   {kpiMetrics.outOfStockCount > 0 || kpiMetrics.lowStockCount > 0 ? (
                     <span className="text-amber-600 dark:text-amber-400">
                       {kpiMetrics.outOfStockCount + kpiMetrics.lowStockCount}{" "}
                       <span className="text-xs font-semibold">
-                        {isVietnamese ? "cần bổ sung" : "need restock"}
+                        {t("products.kpiNeedRestock")}
                       </span>
                     </span>
                   ) : (
                     <span className="text-emerald-600 dark:text-emerald-400 text-base font-semibold">
-                      {isVietnamese ? "Kho ổn định" : "Stock healthy"}
+                      {t("products.kpiStockHealthy")}
                     </span>
                   )}
                 </p>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  {kpiMetrics.outOfStockCount} {isVietnamese ? "hết hàng" : "out of stock"} ·{" "}
-                  {kpiMetrics.lowStockCount} {isVietnamese ? "dưới mức an toàn" : "below min"}
+                  {kpiMetrics.outOfStockCount} {t("products.kpiOutOfStock")} ·{" "}
+                  {kpiMetrics.lowStockCount} {t("products.kpiBelowMin")}
                 </p>
               </div>
               <div
@@ -408,7 +390,7 @@ export default function ProductsPage() {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder={isVietnamese ? "Tìm hàng hoá, dịch vụ hoặc mã SKU" : "Search products, services, or SKU"}
+              placeholder={t("products.searchPlaceholder")}
               className="pl-9"
             />
           </div>
@@ -447,9 +429,9 @@ export default function ProductsPage() {
             <div className="inline-flex rounded-xl border bg-muted/40 p-1">
               {(
                 [
-                  { key: "active", vi: "Đang kinh doanh", en: "Active" },
-                  { key: "archived", vi: "Đã ngưng", en: "Inactive" },
-                  { key: "all", vi: "Tất cả", en: "All" },
+                  { key: "active", label: t("products.filterActive") },
+                  { key: "archived", label: t("products.filterInactive") },
+                  { key: "all", label: t("common.all") },
                 ] as const
               ).map((f) => (
                 <button
@@ -465,7 +447,7 @@ export default function ProductsPage() {
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  {isVietnamese ? f.vi : f.en}
+                  {f.label}
                 </button>
               ))}
             </div>
@@ -515,31 +497,15 @@ export default function ProductsPage() {
         )}
 
         {isLoading ? (
-          <LoadingState label={isVietnamese ? "Đang mở danh sách hàng hoá…" : "Opening your product list…"} />
+          <LoadingState label={t("products.loading")} />
         ) : isError ? (
           <QueryErrorState error={error} onRetry={() => { void refetch(); }} retrying={isFetching} />
         ) : products.length === 0 ? (
           <EmptyState
             icon={Package}
-            title={
-              search
-                ? isVietnamese
-                  ? "Không tìm thấy hàng hoá phù hợp"
-                  : "No products match that search"
-                : isVietnamese
-                ? "Doanh nghiệp của bạn bán gì?"
-                : "What does your business sell?"
-            }
-            description={
-              search
-                ? isVietnamese
-                  ? "Hãy thử tên hoặc mã hàng hoá khác."
-                  : "Try the product name or code."
-                : isVietnamese
-                ? "Thêm hàng hoá hoặc dịch vụ cùng giá bán, giá vốn và số lượng tồn kho khởi tạo."
-                : "Add your products or services with their selling price, cost price, and initial stock."
-            }
-            action={!search && canManageRecords && <Button onClick={openCreate}>{isVietnamese ? "Thêm hàng hoá đầu tiên" : "Add first product"}</Button>}
+            title={search ? t("products.emptySearchTitle") : t("products.emptyTitleNew")}
+            description={search ? t("products.emptySearchDesc") : t("products.emptyDescNew")}
+            action={!search && canManageRecords && <Button onClick={openCreate}>{t("products.addFirst")}</Button>}
           />
         ) : (
           <div className="space-y-4">
@@ -570,7 +536,7 @@ export default function ProductsPage() {
                       <div className="min-w-0">
                         <h2 className="font-bold text-base">{product.name}</h2>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {product.sku || (isVietnamese ? "Chưa có mã hàng" : "No SKU")} · {isVietnamese ? "mỗi" : "per"} {product.unit}
+                          {product.sku || t("products.noSku")} · {t("products.perUnit")} {product.unit}
                         </p>
                         {product.category && (
                           <span className="mt-1.5 inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
@@ -586,8 +552,8 @@ export default function ProductsPage() {
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => setAdjustModalProduct(product)}
-                                title={isVietnamese ? "Kiểm kho / Điều chỉnh tồn" : "Stock check / Adjust"}
-                                aria-label={`${isVietnamese ? "Điều chỉnh tồn kho" : "Adjust stock"} ${product.name}`}
+                                title={t("products.adjustTitle")}
+                                aria-label={`${t("stockAdj.modalTitle")} ${product.name}`}
                               >
                                 <SlidersHorizontal size={15} />
                               </Button>
@@ -596,8 +562,8 @@ export default function ProductsPage() {
                               variant="ghost"
                               size="icon"
                               onClick={() => openEdit(product)}
-                              title={isVietnamese ? "Sửa hàng hoá" : "Edit product"}
-                              aria-label={`${isVietnamese ? "Sửa" : "Edit"} ${product.name}`}
+                              title={t("products.editTitle")}
+                              aria-label={`${t("common.edit")} ${product.name}`}
                             >
                               <Pencil size={15} />
                             </Button>
@@ -606,8 +572,8 @@ export default function ProductsPage() {
                               size="icon"
                               onClick={() => setDeletingProduct(product)}
                               className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                              title={isVietnamese ? "Xoá hàng hoá" : "Delete product"}
-                              aria-label={`${isVietnamese ? "Xoá" : "Delete"} ${product.name}`}
+                              title={t("products.deleteTitle")}
+                              aria-label={`${t("common.delete")} ${product.name}`}
                             >
                               <Trash2 size={15} />
                             </Button>
@@ -618,13 +584,13 @@ export default function ProductsPage() {
 
                     <div className="mt-5 space-y-1">
                       <div className="flex items-baseline justify-between">
-                        <span className="text-xs text-muted-foreground">{isVietnamese ? "Giá bán" : "Selling Price"}</span>
+                        <span className="text-xs text-muted-foreground">{t("products.csvSellingPrice")}</span>
                         <span className="tabular-nums text-xl font-bold text-foreground">
                           {businessMoney(product.defaultPrice, product.currency)}
                         </span>
                       </div>
                       <div className="flex items-baseline justify-between text-xs text-muted-foreground">
-                        <span>{isVietnamese ? "Giá vốn" : "Cost Price"}</span>
+                        <span>{t("products.csvCostPrice")}</span>
                         <span className="tabular-nums font-medium">
                           {businessMoney(product.costPrice ?? 0, product.currency)}
                         </span>
@@ -635,9 +601,9 @@ export default function ProductsPage() {
                         if (costPrice <= 0) {
                           return (
                             <div className="flex items-center justify-between text-xs pt-1.5 border-t border-muted/30">
-                              <span className="text-muted-foreground">{isVietnamese ? "Lãi gộp định mức" : "Gross Margin"}</span>
+                              <span className="text-muted-foreground">{t("products.grossMargin")}</span>
                               <span className="font-medium text-muted-foreground">
-                                {t("products.noCostPrice", isVietnamese ? "Chưa nhập giá vốn" : "Cost price not set")}
+                                {t("products.noCostPrice")}
                               </span>
                             </div>
                           );
@@ -646,7 +612,7 @@ export default function ProductsPage() {
                         const marginPercent = defaultPrice > 0 ? Math.round((grossProfit / defaultPrice) * 100) : 0;
                         return (
                           <div className="flex items-center justify-between text-xs pt-1.5 border-t border-muted/30">
-                            <span className="text-muted-foreground">{isVietnamese ? "Lãi gộp định mức" : "Gross Margin"}</span>
+                            <span className="text-muted-foreground">{t("products.grossMargin")}</span>
                             <span
                               className={`font-semibold tabular-nums ${
                                 marginPercent >= 20
@@ -673,16 +639,16 @@ export default function ProductsPage() {
                         ) : isOutOfStock ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 text-destructive px-2 py-0.5 font-bold">
                             <AlertTriangle className="h-3 w-3" />
-                            {isVietnamese ? "Hết hàng" : "Out of stock"}
+                            {t("products.outOfStock")}
                           </span>
                         ) : isLowStock ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 px-2 py-0.5 font-bold">
                             <AlertTriangle className="h-3 w-3" />
-                            {isVietnamese ? `Sắp hết: ${stock} ${product.unit}` : `Low stock: ${stock} ${product.unit}`}
+                            {t("products.lowStockBadge", { qty: stock, unit: product.unit })}
                           </span>
                         ) : (
                           <span className="text-muted-foreground font-medium">
-                            {isVietnamese ? `Tồn kho: ${stock} ${product.unit}` : `Stock: ${stock} ${product.unit}`}
+                            {t("products.stockBadge", { qty: stock, unit: product.unit })}
                           </span>
                         )}
                       </div>
@@ -692,11 +658,11 @@ export default function ProductsPage() {
                           onClick={() => setHistoryModalProduct(product)}
                           className="text-[11px] text-muted-foreground hover:text-foreground underline underline-offset-2"
                         >
-                          {isVietnamese ? "Lịch sử" : "History"}
+                          {t("products.historyLink")}
                         </button>
                         {!product.isActive && (
                           <span className="text-xs font-bold text-amber-700">
-                            {isVietnamese ? "Không hoạt động" : "Inactive"}
+                            {t("common.inactive")}
                           </span>
                         )}
                       </div>
@@ -713,7 +679,7 @@ export default function ProductsPage() {
               totalCount={totalCount}
               pageSize={20}
               onPageChange={setPage}
-              itemName={isVietnamese ? "sản phẩm" : "products"}
+              itemName={t("products.paginationItems")}
             />
           </div>
         )}
@@ -724,43 +690,35 @@ export default function ProductsPage() {
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              {editing
-                ? isVietnamese
-                  ? "Sửa hàng hoá hoặc dịch vụ"
-                  : "Edit product or service"
-                : isVietnamese
-                ? "Thêm hàng hoá hoặc dịch vụ"
-                : "Add product or service"}
+              {editing ? t("products.dialogEditTitle") : t("products.dialogAddTitle")}
             </DialogTitle>
             <DialogDescription>
-              {isVietnamese
-                ? "Lưu thông tin bán hàng, tồn kho và ảnh nhận diện cho mặt hàng này."
-                : "Keep this item's sales, inventory, and identifying image together."}
+              {t("products.dialogDesc")}
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={submit} className="space-y-4">
             <RecordImageField
-              label={isVietnamese ? "Ảnh hàng hoá" : "Product image"}
-              helpText={isVietnamese ? "JPEG, PNG hoặc WebP. Ảnh lớn sẽ tự động được thu nhỏ." : "JPEG, PNG, or WebP. Large images are resized automatically."}
+              label={t("products.imageLabel")}
+              helpText={t("products.imageHelp")}
               value={form.imageDataUrl}
               onChange={(value, removed) => setForm({ ...form, imageDataUrl: value, removeImage: removed })}
             />
             <div className="space-y-2">
-              <Label htmlFor="product-name">{isVietnamese ? "Tên hàng hoá" : "Name"} *</Label>
+              <Label htmlFor="product-name">{t("products.csvName")} *</Label>
               <Input
                 id="product-name"
                 required
                 autoFocus
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder={isVietnamese ? "Ví dụ: Cà phê Robusta rang mộc" : "e.g. Roasted Coffee Beans"}
+                placeholder={t("products.namePlaceholder")}
               />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="product-sku">{isVietnamese ? "Mã SKU / Mã vạch" : "SKU or barcode"}</Label>
+                <Label htmlFor="product-sku">{t("products.skuLabel")}</Label>
                 <Input
                   id="product-sku"
                   value={form.sku}
@@ -769,13 +727,13 @@ export default function ProductsPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="product-unit">{isVietnamese ? "Đơn vị tính" : "Unit"} *</Label>
+                <Label htmlFor="product-unit">{t("products.unitLabel")} *</Label>
                 <Input
                   id="product-unit"
                   required
                   value={form.unit}
                   onChange={(e) => setForm({ ...form, unit: e.target.value })}
-                  placeholder={isVietnamese ? "kg, gói, chai, giờ…" : "kg, box, hour…"}
+                  placeholder={t("products.unitPlaceholder")}
                 />
               </div>
             </div>
@@ -804,7 +762,7 @@ export default function ProductsPage() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="product-price">{isVietnamese ? "Giá bán" : "Selling price"} *</Label>
+                <Label htmlFor="product-price">{t("products.csvSellingPrice")} *</Label>
                 <CurrencyInput
                   id="product-price"
                   required
@@ -816,7 +774,7 @@ export default function ProductsPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="product-cost">{isVietnamese ? "Giá vốn nhập" : "Cost price"}</Label>
+                <Label htmlFor="product-cost">{t("products.costLabelForm")}</Label>
                 <CurrencyInput
                   id="product-cost"
                   currency={editing?.currency ?? kpiMetrics?.currency ?? "VND"}
@@ -831,7 +789,7 @@ export default function ProductsPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               {editing ? (
                 <div className="space-y-2">
-                  <Label>{isVietnamese ? "Số lượng tồn kho" : "Stock quantity"}</Label>
+                  <Label>{t("products.stockQtyLabel")}</Label>
                   <div className="flex items-center justify-between rounded-xl border p-2.5 bg-muted/30">
                     <span className="font-bold text-sm text-foreground">
                       {editing.stockQuantity ?? 0} {editing.unit}
@@ -847,13 +805,13 @@ export default function ProductsPage() {
                       className="h-7 text-xs gap-1"
                     >
                       <SlidersHorizontal className="h-3.5 w-3.5" />
-                      <span>{isVietnamese ? "Điều chỉnh kho" : "Adjust"}</span>
+                      <span>{t("products.adjustShort")}</span>
                     </Button>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <Label htmlFor="product-stock">{isVietnamese ? "Số lượng tồn kho ban đầu" : "Initial stock quantity"}</Label>
+                  <Label htmlFor="product-stock">{t("products.initialStockLabel")}</Label>
                   <Input
                     id="product-stock"
                     type="number"
@@ -866,7 +824,7 @@ export default function ProductsPage() {
                 </div>
               )}
               <div className="space-y-2">
-                <Label htmlFor="product-min-stock">{isVietnamese ? "Cảnh báo khi dưới mức" : "Min stock alert level"}</Label>
+                <Label htmlFor="product-min-stock">{t("products.minStockLabel")}</Label>
                 <Input
                   id="product-min-stock"
                   type="number"
@@ -880,12 +838,12 @@ export default function ProductsPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="product-notes">{isVietnamese ? "Ghi chú" : "Notes"}</Label>
+              <Label htmlFor="product-notes">{t("common.notes")}</Label>
               <Textarea
                 id="product-notes"
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                placeholder={isVietnamese ? "Thông số, xuất xứ, nhà cung cấp gợi ý…" : "Specs, origin, notes…"}
+                placeholder={t("products.notesPlaceholder")}
               />
             </div>
 
@@ -898,9 +856,9 @@ export default function ProductsPage() {
                   className="h-4 w-4 rounded border-input text-primary accent-primary cursor-pointer focus:ring-2 focus:ring-ring focus:ring-offset-2"
                 />
                 <div className="space-y-0.5">
-                  <span className="font-medium">{isVietnamese ? "Theo dõi tồn kho tự động" : "Track inventory automatically"}</span>
+                  <span className="font-medium">{t("products.trackAutoLabel")}</span>
                   <p className="text-xs text-muted-foreground">
-                    {isVietnamese ? "Trừ kho khi bán và cộng kho khi nhập hàng." : "Deduct stock on sale and add on purchase."}
+                    {t("products.trackAutoDesc")}
                   </p>
                 </div>
               </label>
@@ -913,7 +871,7 @@ export default function ProductsPage() {
                     onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
                     className="h-4 w-4 rounded border-input text-primary accent-primary cursor-pointer focus:ring-2 focus:ring-ring focus:ring-offset-2"
                   />
-                  {isVietnamese ? "Đang kinh doanh (có sẵn cho đơn bán mới)" : "Available for new sales"}
+                  {t("products.availableForSales")}
                 </label>
               )}
             </div>
@@ -923,7 +881,7 @@ export default function ProductsPage() {
                 {t("common.cancel")}
               </Button>
               <Button disabled={save.isPending}>
-                {save.isPending ? t("common.saving") : isVietnamese ? "Lưu hàng hoá" : "Save product"}
+                {save.isPending ? t("common.saving") : t("products.saveBtn")}
               </Button>
             </DialogFooter>
           </form>
@@ -933,7 +891,7 @@ export default function ProductsPage() {
       <SafeDeleteDialog
         open={!!deletingProduct}
         onOpenChange={(open) => !open && setDeletingProduct(null)}
-        recordType={isVietnamese ? "hàng hoá" : "product"}
+        recordType={t("products.recordType")}
         recordName={deletingProduct?.name ?? ""}
         historyAware
         isPending={remove.isPending}

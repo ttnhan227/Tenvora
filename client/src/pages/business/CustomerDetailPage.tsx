@@ -27,12 +27,10 @@ import { useBusinessPermissions } from "@/hooks/useBusinessPermissions";
 
 export default function CustomerDetailPage() {
   const { user } = useAuth();
-  const { isVietnamese, t } = useLanguage();
+  const { t } = useLanguage();
   const { canManageRecords } = useBusinessPermissions();
   const methodLabel = (method: string) =>
-    isVietnamese
-      ? ({ Cash: "Tiền mặt", "Bank transfer": "Chuyển khoản", Card: "Thẻ", Other: "Khác" }[method] ?? method)
-      : method;
+    ({ Cash: t("biz.methodCash"), "Bank transfer": t("biz.methodTransfer"), Card: t("biz.methodCard"), Other: t("biz.methodOther") }[method] ?? method);
 
   const { id = "" } = useParams();
   const queryClient = useQueryClient();
@@ -89,19 +87,15 @@ export default function CustomerDetailPage() {
       queryClient.invalidateQueries({ queryKey: ["sales-paged"] });
       queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
       setSale(null);
-      toast.success(isVietnamese ? "Đã ghi khoản thanh toán" : "Payment recorded", {
+      toast.success(t("sales.payRecorded"), {
         description:
           updated.outstandingBalance > 0
-            ? isVietnamese
-              ? `Còn lại: ${businessMoney(updated.outstandingBalance, updated.currency)}.`
-              : `Remaining balance: ${businessMoney(updated.outstandingBalance, updated.currency)}.`
-            : isVietnamese
-            ? "Đơn bán này đã được thanh toán đủ."
-            : "This sale is now paid in full.",
+            ? t("sales.payRemaining", { amount: businessMoney(updated.outstandingBalance, updated.currency) })
+            : t("sales.payPaidFullDesc"),
       });
     },
     onError: (error) =>
-      toast.error(apiError(error, isVietnamese ? "Không thể ghi khoản thanh toán." : "Could not record payment.")),
+      toast.error(apiError(error, t("sales.payError"))),
   });
 
   const accountPayment = useMutation({
@@ -120,14 +114,16 @@ export default function CustomerDetailPage() {
       queryClient.invalidateQueries({ queryKey: ["sales-paged"] });
       queryClient.invalidateQueries({ queryKey: ["business-dashboard"] });
       setAccountPaymentOpen(false);
-      toast.success(isVietnamese ? "Đã phân bổ thanh toán công nợ" : "Account payment allocated", {
-        description: isVietnamese
-          ? `Đã phân bổ ${businessMoney(result.totalAllocated, query.data?.customer.currency ?? "USD")} qua ${result.affectedSales.length} đơn bán. Số dư còn lại: ${businessMoney(result.remainingBalance, query.data?.customer.currency ?? "USD")}.`
-          : `Allocated ${businessMoney(result.totalAllocated, query.data?.customer.currency ?? "USD")} across ${result.affectedSales.length} sales. Remaining balance: ${businessMoney(result.remainingBalance, query.data?.customer.currency ?? "USD")}.`,
+      toast.success(t("custDetail.allocSuccessTitle"), {
+        description: t("custDetail.allocSuccessDesc", {
+          allocated: businessMoney(result.totalAllocated, query.data?.customer.currency ?? "USD"),
+          count: result.affectedSales.length,
+          remaining: businessMoney(result.remainingBalance, query.data?.customer.currency ?? "USD"),
+        }),
       });
     },
     onError: (error) =>
-      toast.error(apiError(error, isVietnamese ? "Không thể ghi thanh toán công nợ." : "Could not allocate account payment.")),
+      toast.error(apiError(error, t("custDetail.allocError"))),
   });
 
   const openPayment = (selected: Sale) => {
@@ -172,7 +168,7 @@ export default function CustomerDetailPage() {
       queryClient.invalidateQueries({ queryKey: ["business-customers"] });
       queryClient.invalidateQueries({ queryKey: ["business-customers-paged"] });
       setEditOpen(false);
-      toast.success(isVietnamese ? "Đã cập nhật khách hàng" : "Customer updated");
+      toast.success(t("customers.toastUpdated"));
     },
     onError: (e) => {
       const info = (e as { response?: { status?: number; data?: { code?: string } } });
@@ -181,7 +177,7 @@ export default function CustomerDetailPage() {
         queryClient.invalidateQueries({ queryKey: ["business-customers"] });
         queryClient.invalidateQueries({ queryKey: ["business-customers-paged"] });
       }
-      toast.error(apiError(e, isVietnamese ? "Không thể cập nhật khách hàng." : "Could not update customer."));
+      toast.error(apiError(e, t("customers.toastUpdateError")));
     },
   });
 
@@ -200,7 +196,7 @@ export default function CustomerDetailPage() {
   if (query.isLoading)
     return (
       <DashboardLayout>
-        <LoadingState label={isVietnamese ? "Đang mở sổ khách hàng…" : "Opening this customer's record…"} />
+        <LoadingState label={t("custDetail.loading")} />
       </DashboardLayout>
     );
 
@@ -211,15 +207,11 @@ export default function CustomerDetailPage() {
       <DashboardLayout>
         <EmptyState
           icon={ReceiptText}
-          title={isVietnamese ? "Không tìm thấy khách hàng" : "Customer not found"}
-          description={
-            isVietnamese
-              ? "Khách hàng có thể đã bị xoá hoặc đường dẫn không đúng."
-              : "This customer may have been removed or the link may be incorrect."
-          }
+          title={t("custDetail.notFoundTitle")}
+          description={t("custDetail.notFoundDesc")}
           action={
             <Button asChild variant="outline">
-              <Link to="/customers">{isVietnamese ? "Về danh sách khách hàng" : "Back to customers"}</Link>
+              <Link to="/customers">{t("custDetail.backToList")}</Link>
             </Button>
           }
         />
@@ -234,13 +226,13 @@ export default function CustomerDetailPage() {
         <Button asChild variant="ghost" className="-ml-3">
           <Link to="/customers">
             <ArrowLeft className="h-4 w-4 mr-1" />
-            {isVietnamese ? "Khách hàng" : "Customers"}
+            {t("nav.customers")}
           </Link>
         </Button>
 
         <header className="flex flex-col gap-5">
           <div>
-            <span className="notebook-label">{isVietnamese ? "Sổ khách hàng" : "Customer record"}</span>
+            <span className="notebook-label">{t("custDetail.eyebrow")}</span>
             <h1 className="page-title mt-3">{customer.name}</h1>
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
               {customer.phone && (
@@ -270,7 +262,7 @@ export default function CustomerDetailPage() {
               className="gap-2"
             >
               <FileText className="h-4 w-4" />
-              {isVietnamese ? "Sao kê công nợ" : "Account statement"}
+              {t("custDetail.statementBtn")}
             </Button>
             {canManageRecords && (
               <Button
@@ -280,7 +272,7 @@ export default function CustomerDetailPage() {
                 className="gap-2"
               >
                 <Pencil className="h-4 w-4" />
-                {t("customers.editCustomer", isVietnamese ? "Sửa khách hàng" : "Edit customer")}
+                {t("customers.editCustomer")}
               </Button>
             )}
             {customer.outstandingBalance > 0 && (
@@ -291,12 +283,12 @@ export default function CustomerDetailPage() {
                   className="gap-2 border-sky-300 hover:border-sky-400 hover:bg-sky-50 dark:border-sky-800 dark:hover:bg-sky-950/40 text-sky-700 dark:text-sky-300 font-medium"
                 >
                   <MessageCircle className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                  {isVietnamese ? "Nhắc nợ Zalo / SMS" : "Remind via Zalo/SMS"}
+                  {t("custDetail.remindBtn")}
                 </Button>
                 {canManageRecords && (
                   <Button variant="outline" onClick={openAccountPayment} className="gap-2">
                     <WalletCards className="h-4 w-4" />
-                    {isVietnamese ? "Thu nợ tổng thể" : "Pay on Account"}
+                    {t("custDetail.payOnAccount")}
                   </Button>
                 )}
               </>
@@ -305,7 +297,7 @@ export default function CustomerDetailPage() {
               <Button asChild className="gap-2 lg:ml-auto">
                 <Link to={`/sales?create=1&customer=${customer.id}`}>
                   <Plus className="h-4 w-4" />
-                  {isVietnamese ? "Đơn bán mới" : "New sale"}
+                  {t("sales.newSaleBtn")}
                 </Link>
               </Button>
             )}
@@ -314,34 +306,30 @@ export default function CustomerDetailPage() {
 
         <section className="grid gap-4 sm:grid-cols-3">
           <MoneyCard
-            label={isVietnamese ? "Số dư hiện tại" : "Current balance"}
+            label={t("custDetail.currentBalance")}
             value={businessMoney(customer.outstandingBalance, customer.currency)}
             detail={
               customer.outstandingBalance > 0
-                ? isVietnamese
-                  ? "Còn phải thu"
-                  : "Still to collect"
-                : isVietnamese
-                ? "Không còn nợ"
-                : "Nothing outstanding"
+                ? t("custDetail.stillToCollect")
+                : t("custDetail.nothingOutstanding")
             }
             icon={WalletCards}
             tone={customer.outstandingBalance > 0 ? "attention" : "good"}
           />
           <MoneyCard
-            label={isVietnamese ? "Tổng tiền bán" : "Total sales"}
+            label={t("customers.csvTotalSales")}
             value={businessMoney(customer.totalSales, customer.currency)}
             detail={
-              isVietnamese
-                ? `${customer.salesCount} đơn bán đã ghi`
-                : `${customer.salesCount} recorded sale${customer.salesCount === 1 ? "" : "s"}`
+              customer.salesCount === 1
+                ? t("custDetail.recordedSalesOne")
+                : t("custDetail.recordedSalesCount", { count: customer.salesCount })
             }
             icon={ReceiptText}
           />
           <MoneyCard
-            label={isVietnamese ? "Tiền đã nhận" : "Money received"}
+            label={t("Money received")}
             value={businessMoney(customer.totalPaid, customer.currency)}
-            detail={isVietnamese ? "Từ tất cả khoản thanh toán" : "Across all payments"}
+            detail={t("custDetail.acrossAllPayments")}
             icon={WalletCards}
             tone="good"
           />
@@ -349,9 +337,9 @@ export default function CustomerDetailPage() {
 
         <section>
           <div className="mb-4">
-            <h2 className="text-xl font-bold">{isVietnamese ? "Đơn bán và thanh toán" : "Sales and payments"}</h2>
+            <h2 className="text-xl font-bold">{t("custDetail.salesAndPayments")}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {isVietnamese ? "Bản ghi mới nhất hiển thị trước." : "Newest records first, like a clear running notebook."}
+              {t("custDetail.newestFirst")}
             </p>
           </div>
 
@@ -359,11 +347,11 @@ export default function CustomerDetailPage() {
             <EmptyState
               compact
               icon={ReceiptText}
-              title={isVietnamese ? "Khách hàng này chưa có đơn bán" : "No sales for this customer"}
-              description={isVietnamese ? "Đơn bán và khoản thanh toán sẽ xuất hiện tại đây." : "Their sales and payments will appear here."}
+              title={t("custDetail.noSalesTitle")}
+              description={t("custDetail.noSalesDesc")}
               action={canManageRecords ? (
                 <Button asChild>
-                  <Link to={`/sales?create=1&customer=${customer.id}`}>{isVietnamese ? "Ghi đơn bán" : "Record a sale"}</Link>
+                  <Link to={`/sales?create=1&customer=${customer.id}`}>{t("custDetail.recordSaleBtn")}</Link>
                 </Button>
               ) : undefined}
             />
@@ -403,17 +391,17 @@ export default function CustomerDetailPage() {
                     <div className="sm:text-right">
                       <p className="tabular-nums text-xl font-bold">{businessMoney(entry.totalAmount, entry.currency)}</p>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        {isVietnamese ? "Đã nhận" : "Received"} {businessMoney(entry.paidAmount, entry.currency)}
+                        {t("custDetail.receivedShort")} {businessMoney(entry.paidAmount, entry.currency)}
                       </p>
                       <div className="mt-3 flex flex-wrap gap-2 justify-end">
                         <Button size="sm" variant="ghost" onClick={() => setReceiptSale(entry)} className="gap-1.5">
                           <Printer className="h-3.5 w-3.5" />
-                          {isVietnamese ? "In phiếu" : "Receipt"}
+                          {t("sales.receiptBtn")}
                         </Button>
                         {canManageRecords && entry.outstandingBalance > 0 && entry.status !== "Voided" && (
                           <Button size="sm" variant="outline" onClick={() => openPayment(entry)} className="gap-1.5">
                             <WalletCards className="h-3.5 w-3.5" />
-                            {isVietnamese ? "Nhận thanh toán" : "Receive payment"}
+                            {t("sales.receivePayment")}
                           </Button>
                         )}
                         {canManageRecords && entry.status !== "Voided" && (
@@ -440,7 +428,7 @@ export default function CustomerDetailPage() {
                               className="gap-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                             >
                               <Ban className="h-3.5 w-3.5" />
-                              {isVietnamese ? "Hủy đơn" : "Void"}
+                              {t("biz.void")}
                             </Button>
                           </>
                         )}
@@ -450,7 +438,7 @@ export default function CustomerDetailPage() {
 
                   {entry.payments.length > 0 && (
                     <div className="mt-5 rounded-xl bg-secondary/55 p-4">
-                      <p className="micro-label">{isVietnamese ? "Thanh toán đã nhận" : "Payments received"}</p>
+                      <p className="micro-label">{t("custDetail.paymentsReceived")}</p>
                       <div className="mt-2 divide-y">
                         {entry.payments.map((item) => (
                           <div key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm">
@@ -464,7 +452,7 @@ export default function CustomerDetailPage() {
                               </span>
                               {item.isReversed ? (
                                 <span className="rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">
-                                  {isVietnamese ? "Đã hoàn tác" : "Reversed"}
+                                  {t("biz.reversed")}
                                 </span>
                               ) : canManageRecords ? (
                                 <button
@@ -479,7 +467,7 @@ export default function CustomerDetailPage() {
                                       saleNumber: entry.saleNumber,
                                     })
                                   }
-                                  title={isVietnamese ? "Hoàn tác thanh toán này" : "Reverse this payment"}
+                                  title={t("biz.reversePaymentTooltip")}
                                   className="text-muted-foreground hover:text-destructive transition-colors"
                                 >
                                   <Undo2 className="h-3.5 w-3.5" />
@@ -502,14 +490,12 @@ export default function CustomerDetailPage() {
       <Dialog open={!!sale} onOpenChange={(open) => !open && setSale(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <span className="notebook-label w-fit">{isVietnamese ? "Phiếu thanh toán" : "Payment receipt"}</span>
+            <span className="notebook-label w-fit">{t("custDetail.paymentReceiptLabel")}</span>
             <DialogTitle className="mt-2">
-              {isVietnamese ? `Nhận thanh toán từ ${customer.name}` : `Receive payment from ${customer.name}`}
+              {t("custDetail.receiveFromTitle", { name: customer.name })}
             </DialogTitle>
             <DialogDescription>
-              {isVietnamese
-                ? "Ghi số tiền đã nhận cho đơn hàng này."
-                : "Record the amount received for this sale."}
+              {t("custDetail.receiveFromDesc")}
             </DialogDescription>
           </DialogHeader>
           {sale && (
@@ -522,13 +508,13 @@ export default function CustomerDetailPage() {
             >
               <div className="rounded-2xl border bg-[hsl(var(--warning)/.1)] p-4 text-sm">
                 <p className="text-muted-foreground">
-                  {isVietnamese ? `Đang nợ cho ${sale.saleNumber}` : `Currently owed for ${sale.saleNumber}`}
+                  {t("custDetail.currentlyOwedFor", { number: sale.saleNumber })}
                 </p>
                 <strong className="mt-1 block text-xl">{businessMoney(sale.outstandingBalance, sale.currency)}</strong>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="customer-payment">
-                  {isVietnamese ? "Khách đã trả bao nhiêu?" : "How much did they pay?"} *
+                  {t("sales.howMuchPaid")} *
                 </Label>
                 <CurrencyInput
                   id="customer-payment"
@@ -543,7 +529,7 @@ export default function CustomerDetailPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label>{isVietnamese ? "Phương thức thanh toán" : "Payment method"}</Label>
+                <Label>{t("biz.paymentMethod")}</Label>
                 <Select value={method} onValueChange={setMethod}>
                   <SelectTrigger>
                     <SelectValue />
@@ -561,13 +547,7 @@ export default function CustomerDetailPage() {
                   {t("common.cancel")}
                 </Button>
                 <Button disabled={payment.isPending}>
-                  {payment.isPending
-                    ? isVietnamese
-                      ? "Đang lưu thanh toán…"
-                      : "Saving payment…"
-                    : isVietnamese
-                    ? "Lưu thanh toán"
-                    : "Save payment"}
+                  {payment.isPending ? t("custDetail.savingPayment") : t("custDetail.savePayment")}
                 </Button>
               </DialogFooter>
             </form>
@@ -575,18 +555,16 @@ export default function CustomerDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Account-level Lump-Sum FIFO Payment Dialog */}
+      {/* Account-level Lump-Sum Payment Dialog */}
       <Dialog open={accountPaymentOpen} onOpenChange={setAccountPaymentOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <span className="notebook-label w-fit">{isVietnamese ? "Thu nợ tổng thể" : "Account Payment"}</span>
+            <span className="notebook-label w-fit">{t("custDetail.payOnAccount")}</span>
             <DialogTitle className="mt-2">
-              {isVietnamese ? `Thu nợ gộp từ ${customer.name}` : `Receive lump-sum payment from ${customer.name}`}
+              {t("custDetail.lumpSumTitle", { name: customer.name })}
             </DialogTitle>
             <DialogDescription>
-              {isVietnamese
-                ? "Số tiền sẽ tự động được cấn trừ từ đơn bán cũ nhất đến mới nhất."
-                : "The payment will automatically settle the oldest unpaid sales first."}
+              {t("custDetail.lumpSumDesc")}
             </DialogDescription>
           </DialogHeader>
 
@@ -599,7 +577,7 @@ export default function CustomerDetailPage() {
           >
             <div className="rounded-2xl border bg-[hsl(var(--warning)/.1)] p-4 text-sm">
               <p className="text-muted-foreground">
-                {isVietnamese ? "Tổng công nợ hiện tại của khách" : "Total outstanding debt"}
+                {t("customers.currentOutstanding")}
               </p>
               <strong className="mt-1 block text-2xl font-bold">
                 {businessMoney(customer.outstandingBalance, customer.currency)}
@@ -608,7 +586,7 @@ export default function CustomerDetailPage() {
 
             <div className="space-y-2">
               <Label htmlFor="account-payment-amount">
-                {isVietnamese ? "Số tiền khách trả" : "Payment amount"} *
+                {t("customers.paymentAmountLabel")} *
               </Label>
               <CurrencyInput
                 id="account-payment-amount"
@@ -624,7 +602,7 @@ export default function CustomerDetailPage() {
             </div>
 
             <div className="space-y-2">
-              <Label>{isVietnamese ? "Phương thức" : "Payment method"}</Label>
+              <Label>{t("biz.methodShort")}</Label>
               <Select value={accountMethod} onValueChange={setAccountMethod}>
                 <SelectTrigger>
                   <SelectValue />
@@ -639,7 +617,7 @@ export default function CustomerDetailPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="account-ref">{isVietnamese ? "Mã giao dịch / Tham chiếu" : "Reference / Transaction ID"}</Label>
+              <Label htmlFor="account-ref">{t("custDetail.refLabel")}</Label>
               <Input
                 id="account-ref"
                 value={accountRef}
@@ -649,12 +627,12 @@ export default function CustomerDetailPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="account-notes">{isVietnamese ? "Ghi chú" : "Notes"}</Label>
+              <Label htmlFor="account-notes">{t("common.notes")}</Label>
               <Textarea
                 id="account-notes"
                 value={accountNotes}
                 onChange={(e) => setAccountNotes(e.target.value)}
-                placeholder={isVietnamese ? "Nội dung chuyển khoản, thoả thuận nợ…" : "Notes or payment agreement…"}
+                placeholder={t("custDetail.notesPlaceholder")}
               />
             </div>
 
@@ -663,13 +641,7 @@ export default function CustomerDetailPage() {
                 {t("common.cancel")}
               </Button>
               <Button disabled={accountPayment.isPending}>
-                {accountPayment.isPending
-                  ? isVietnamese
-                    ? "Đang phân bổ…"
-                    : "Allocating…"
-                  : isVietnamese
-                  ? "Xác nhận thu nợ"
-                  : "Confirm payment"}
+                {accountPayment.isPending ? t("custDetail.allocating") : t("customers.confirmCollectBtn")}
               </Button>
             </DialogFooter>
           </form>
@@ -680,9 +652,9 @@ export default function CustomerDetailPage() {
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{t("customers.editCustomer", isVietnamese ? "Sửa khách hàng" : "Edit customer")}</DialogTitle>
+            <DialogTitle>{t("customers.editCustomer")}</DialogTitle>
             <DialogDescription>
-              {isVietnamese ? "Cập nhật tên, số điện thoại hoặc ghi chú của khách hàng." : "Update this customer's contact details or notes."}
+              {t("custDetail.editCustomerDesc")}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -694,12 +666,12 @@ export default function CustomerDetailPage() {
             className="space-y-4"
           >
             <div className="space-y-2">
-              <Label htmlFor="detail-edit-name">{isVietnamese ? "Tên khách hàng" : "Customer name"} *</Label>
+              <Label htmlFor="detail-edit-name">{t("customers.name")} *</Label>
               <Input id="detail-edit-name" required value={editName} onChange={(e) => setEditName(e.target.value)} />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="detail-edit-phone">{isVietnamese ? "Số điện thoại" : "Phone"}</Label>
+                <Label htmlFor="detail-edit-phone">{t("reportGen.colPhone")}</Label>
                 <Input id="detail-edit-phone" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
               </div>
               <div className="space-y-2">
@@ -708,11 +680,11 @@ export default function CustomerDetailPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="detail-edit-address">{isVietnamese ? "Địa chỉ" : "Address"}</Label>
+              <Label htmlFor="detail-edit-address">{t("common.address")}</Label>
               <Input id="detail-edit-address" value={editAddress} onChange={(e) => setEditAddress(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="detail-edit-notes">{isVietnamese ? "Ghi chú" : "Notes"}</Label>
+              <Label htmlFor="detail-edit-notes">{t("common.notes")}</Label>
               <Textarea id="detail-edit-notes" rows={2} value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
             </div>
             <DialogFooter>
@@ -720,9 +692,7 @@ export default function CustomerDetailPage() {
                 {t("common.cancel")}
               </Button>
               <Button type="submit" disabled={updateCustomerMutation.isPending}>
-                {updateCustomerMutation.isPending
-                  ? (isVietnamese ? "Đang lưu…" : "Saving…")
-                  : t("common.save")}
+                {updateCustomerMutation.isPending ? t("common.saving") : t("common.save")}
               </Button>
             </DialogFooter>
           </form>
@@ -804,7 +774,7 @@ export default function CustomerDetailPage() {
               queryClient.invalidateQueries({ queryKey: ["business-dashboard"] }),
             ]);
             setVoidingSale(null);
-            toast.success(isVietnamese ? "Đã hủy đơn bán" : "Sale voided");
+            toast.success(t("customerDetail.saleVoided"));
           }}
         />
       )}

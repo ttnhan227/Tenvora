@@ -55,21 +55,10 @@ const categories = [
 ];
 
 export default function BusinessExpensesPage() {
-  const { isVietnamese, t } = useLanguage();
+  const { t } = useLanguage();
   const { canManageRecords } = useBusinessPermissions();
   const categoryLabel = (value: string) =>
-    isVietnamese
-      ? ({
-          Transportation: "Đi lại",
-          Utilities: "Điện nước",
-          Supplies: "Vật tư",
-          Rent: "Tiền thuê",
-          Wages: "Tiền công",
-          Marketing: "Quảng cáo",
-          Maintenance: "Bảo trì",
-          Miscellaneous: "Khác",
-        }[value] ?? value)
-      : value;
+    categories.includes(value) ? t(`expenses.cat.${value}`) : value;
 
   const [params] = useSearchParams();
   const qc = useQueryClient();
@@ -115,18 +104,10 @@ export default function BusinessExpensesPage() {
         receiptImageDataUrl: undefined,
         removeReceiptImage: false,
       });
-      toast.success(
-        editing
-          ? isVietnamese
-            ? "Đã cập nhật khoản chi"
-            : "Expense updated"
-          : isVietnamese
-          ? "Đã ghi khoản chi"
-          : "Expense recorded"
-      );
+      toast.success(editing ? t("expenses.toastUpdated") : t("expenses.toastRecorded"));
     },
     onError: (e) =>
-      toast.error(apiError(e, isVietnamese ? "Không thể lưu khoản chi." : "Could not save the expense.")),
+      toast.error(apiError(e, t("expenses.toastSaveError"))),
   });
 
   const deleteMutation = useMutation({
@@ -134,10 +115,10 @@ export default function BusinessExpensesPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["business-expenses"] });
       qc.invalidateQueries({ queryKey: ["business-dashboard"] });
-      toast.success(isVietnamese ? "Đã xoá khoản chi" : "Expense deleted");
+      toast.success(t("expenses.toastDeleted"));
     },
     onError: (e) =>
-      toast.error(apiError(e, isVietnamese ? "Không thể xoá khoản chi." : "Could not delete expense.")),
+      toast.error(apiError(e, t("expenses.toastDeleteError"))),
   });
 
   const openCreate = () => {
@@ -187,11 +168,11 @@ export default function BusinessExpensesPage() {
     exportToCsv(
       `expenses-${new Date().toISOString().split("T")[0]}`,
       [
-        { header: isVietnamese ? "Hạng mục" : "Category", accessor: (e) => e.category },
-        { header: isVietnamese ? "Số tiền" : "Amount", accessor: (e) => e.amount },
-        { header: isVietnamese ? "Tiền tệ" : "Currency", accessor: (e) => e.currency },
-        { header: isVietnamese ? "Ngày chi" : "Expense Date", accessor: (e) => e.expenseDate.slice(0, 10) },
-        { header: isVietnamese ? "Mô tả" : "Description", accessor: (e) => e.description ?? "" },
+        { header: t("reportGen.colCategory"), accessor: (e) => e.category },
+        { header: t("reportGen.colAmount"), accessor: (e) => e.amount },
+        { header: t("reportGen.currency"), accessor: (e) => e.currency },
+        { header: t("Expense date"), accessor: (e) => e.expenseDate.slice(0, 10) },
+        { header: t("reportGen.colDescription"), accessor: (e) => e.description ?? "" },
       ],
       expenses
     );
@@ -204,20 +185,16 @@ export default function BusinessExpensesPage() {
     <DashboardLayout>
       <div className="space-y-6">
         <PageHeader
-          eyebrow={isVietnamese ? "Chi tiêu hằng ngày" : "Everyday spending"}
+          eyebrow={t("expenses.eyebrow")}
           title={t("nav.expenses")}
-          description={
-            isVietnamese
-              ? "Ghi nhanh tiền đi lại, thuê mặt bằng, vật tư và các chi phí kinh doanh khác."
-              : "Quickly note transport, rent, supplies, and other business costs—no accounting setup needed."
-          }
+          description={t("expenses.pageDesc")}
           actions={
             <div className="flex flex-wrap gap-2">
-              {canManageRecords && <Button asChild variant="outline" className="gap-2"><Link to="/imports?type=expenses"><FileUp className="h-4 w-4" />{isVietnamese ? "Nhập chi phí" : "Import expenses"}</Link></Button>}
+              {canManageRecords && <Button asChild variant="outline" className="gap-2"><Link to="/imports?type=expenses"><FileUp className="h-4 w-4" />{t("expenses.importBtn")}</Link></Button>}
               {(query.data ?? []).length > 0 && (
                 <Button variant="outline" onClick={handleExportCsv} className="gap-2">
                   <Download className="h-4 w-4" />
-                  {isVietnamese ? "Xuất CSV" : "Export CSV"}
+                  {t("biz.exportCsv")}
                 </Button>
               )}
               {canManageRecords && (
@@ -232,7 +209,7 @@ export default function BusinessExpensesPage() {
               )}
               {canManageRecords && <Button onClick={openCreate} className="gap-2">
                 <Plus className="h-4 w-4" />
-                {isVietnamese ? "Thêm khoản chi" : "Add expense"}
+                {t("expenses.addBtn")}
               </Button>}
             </div>
           }
@@ -246,7 +223,7 @@ export default function BusinessExpensesPage() {
                 className="pl-9"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={isVietnamese ? "Tìm mô tả hoặc hạng mục" : "Search description or category"}
+                placeholder={t("expenses.searchPlaceholder")}
               />
             </div>
             <Select value={category} onValueChange={setCategory}>
@@ -254,7 +231,7 @@ export default function BusinessExpensesPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">{isVietnamese ? "Tất cả hạng mục" : "All categories"}</SelectItem>
+                <SelectItem value="all">{t("products.categoryFilterAll")}</SelectItem>
                 {categories.map((x) => (
                   <SelectItem key={x} value={x}>
                     {categoryLabel(x)}
@@ -266,14 +243,14 @@ export default function BusinessExpensesPage() {
 
           {(query.data ?? []).length > 0 && (
             <div className="text-sm font-medium text-muted-foreground">
-              {isVietnamese ? "Tổng chi:" : "Total:"}{" "}
+              {t("expenses.totalColon")}{" "}
               <span className="font-bold text-foreground">{businessMoney(totalExpenseSum, currency)}</span>
             </div>
           )}
         </div>
 
         {query.isLoading ? (
-          <LoadingState label={isVietnamese ? "Đang mở sổ chi tiêu…" : "Opening your expense records…"} />
+          <LoadingState label={t("expenses.loading")} />
         ) : query.isError ? (
           <QueryErrorState error={query.error} onRetry={() => { void query.refetch(); }} retrying={query.isFetching} />
         ) : (query.data ?? []).length === 0 ? (
@@ -281,23 +258,15 @@ export default function BusinessExpensesPage() {
             icon={Receipt}
             title={
               search || category !== "all"
-                ? isVietnamese
-                  ? "Không có khoản chi phù hợp"
-                  : "No expenses match those filters"
-                : isVietnamese
-                ? "Chưa có khoản chi"
-                : "No expenses yet"
+                ? t("expenses.emptySearchTitle")
+                : t("expenses.emptyTitleNew")
             }
             description={
               search || category !== "all"
-                ? isVietnamese
-                  ? "Hãy xoá tìm kiếm hoặc chọn tất cả hạng mục."
-                  : "Try clearing the search or choosing all categories."
-                : isVietnamese
-                ? "Các khoản đi lại, điện nước, vật tư và chi phí hằng ngày sẽ xuất hiện tại đây."
-                : "Transportation, utilities, supplies, and other everyday costs will appear here."
+                ? t("expenses.emptySearchDesc")
+                : t("expenses.emptyDescNew")
             }
-            action={!search && category === "all" && <Button onClick={openCreate}>{isVietnamese ? "Thêm khoản chi đầu tiên" : "Add first expense"}</Button>}
+            action={!search && category === "all" && <Button onClick={openCreate}>{t("expenses.addFirst")}</Button>}
           />
         ) : (
           <div className="overflow-hidden rounded-[28px] border bg-card p-2 shadow-sm">
@@ -313,14 +282,14 @@ export default function BusinessExpensesPage() {
                   <div className="min-w-0 border-l-2 border-rose-500/25 pl-4">
                     <div className="flex items-center gap-3">
                       {receiptUrl && (
-                        <a href={receiptUrl} target="_blank" rel="noreferrer" className="friendly-focus block h-11 w-11 shrink-0 overflow-hidden rounded-lg border" aria-label={isVietnamese ? "Mở ảnh biên lai" : "Open receipt image"}>
+                        <a href={receiptUrl} target="_blank" rel="noreferrer" className="friendly-focus block h-11 w-11 shrink-0 overflow-hidden rounded-lg border" aria-label={t("expenses.openReceiptImage")}>
                           <img src={receiptUrl} alt="" className="h-full w-full object-cover" />
                         </a>
                       )}
                       <div className="min-w-0">
                         <p className="text-xs font-bold uppercase tracking-[0.12em] text-rose-700 dark:text-rose-300">{categoryLabel(e.category)}</p>
                         <p className="mt-1 truncate text-sm text-muted-foreground">
-                          {e.description || (isVietnamese ? "Không có mô tả" : "No description")}
+                          {e.description || t("expenses.noDescription")}
                         </p>
                       </div>
                     </div>
@@ -334,7 +303,7 @@ export default function BusinessExpensesPage() {
                         variant="ghost"
                         size="icon"
                         onClick={() => openEdit(e)}
-                        aria-label={isVietnamese ? "Sửa" : "Edit"}
+                        aria-label={t("common.edit")}
                       >
                         <Pencil className="h-4 w-4" />
                       </Button>}
@@ -343,7 +312,7 @@ export default function BusinessExpensesPage() {
                         size="icon"
                         onClick={() => setDeletingExpense(e)}
                         className="text-destructive hover:text-destructive"
-                        aria-label={isVietnamese ? "Xoá" : "Delete"}
+                        aria-label={t("common.delete")}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>}
@@ -362,18 +331,10 @@ export default function BusinessExpensesPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {editing
-                ? isVietnamese
-                  ? "Sửa khoản chi"
-                  : "Edit expense"
-                : isVietnamese
-                ? "Thêm khoản chi"
-                : "Add expense"}
+              {editing ? t("expenses.editTitle") : t("expenses.addBtn")}
             </DialogTitle>
             <DialogDescription>
-              {isVietnamese
-                ? "Ghi chi phí kinh doanh cùng hạng mục, số tiền và ngày chi."
-                : "Record a business cost with its category, amount, and date."}
+              {t("expenses.dialogDesc")}
             </DialogDescription>
           </DialogHeader>
 
@@ -385,7 +346,7 @@ export default function BusinessExpensesPage() {
             }}
           >
             <div className="space-y-2">
-              <Label>{isVietnamese ? "Hạng mục" : "Category"} *</Label>
+              <Label>{t("reportGen.colCategory")} *</Label>
               <Select
                 value={form.category}
                 onValueChange={(v) => setForm({ ...form, category: v })}
@@ -404,15 +365,15 @@ export default function BusinessExpensesPage() {
             </div>
 
             <RecordImageField
-              label={isVietnamese ? "Ảnh biên lai / hoá đơn" : "Receipt or invoice image"}
-              helpText={isVietnamese ? "Chụp hoặc chọn ảnh chứng từ. Ảnh lớn sẽ tự động được thu nhỏ." : "Take or choose a document photo. Large images are resized automatically."}
+              label={t("expenses.receiptImageLabel")}
+              helpText={t("expenses.receiptImageHelp")}
               value={form.receiptImageDataUrl}
               onChange={(value, removed) => setForm({ ...form, receiptImageDataUrl: value, removeReceiptImage: removed })}
             />
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="expense-amount">{isVietnamese ? "Số tiền" : "Amount"} *</Label>
+                <Label htmlFor="expense-amount">{t("common.amount")} *</Label>
                 <CurrencyInput
                   id="expense-amount"
                   currency={editing?.currency ?? currency}
@@ -424,7 +385,7 @@ export default function BusinessExpensesPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="expense-date">{isVietnamese ? "Ngày" : "Date"} *</Label>
+                <Label htmlFor="expense-date">{t("reportGen.colDate")} *</Label>
                 <Input
                   id="expense-date"
                   type="date"
@@ -439,14 +400,14 @@ export default function BusinessExpensesPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="expense-description">{isVietnamese ? "Mô tả chi tiết" : "Description"}</Label>
+              <Label htmlFor="expense-description">{t("expenses.descLabel")}</Label>
               <Textarea
                 id="expense-description"
                 value={form.description}
                 onChange={(e) =>
                   setForm({ ...form, description: e.target.value })
                 }
-                placeholder={isVietnamese ? "Nội dung chi tiêu, người nhận tiền…" : "Expense purpose, payee…"}
+                placeholder={t("expenses.descPlaceholder")}
               />
             </div>
 
@@ -460,16 +421,10 @@ export default function BusinessExpensesPage() {
               </Button>
               <Button disabled={saveMutation.isPending}>
                 {saveMutation.isPending
-                  ? isVietnamese
-                    ? "Đang lưu…"
-                    : "Saving…"
+                  ? t("common.saving")
                   : editing
-                  ? isVietnamese
-                    ? "Lưu thay đổi"
-                    : "Save changes"
-                  : isVietnamese
-                  ? "Ghi khoản chi"
-                  : "Record expense"}
+                  ? t("common.save")
+                  : t("expenses.recordBtn")}
               </Button>
             </DialogFooter>
           </form>
@@ -479,7 +434,7 @@ export default function BusinessExpensesPage() {
       <SafeDeleteDialog
         open={!!deletingExpense}
         onOpenChange={(open) => !open && setDeletingExpense(null)}
-        recordType={isVietnamese ? "khoản chi" : "expense"}
+        recordType={t("expenses.recordType")}
         recordName={deletingExpense ? `${businessMoney(deletingExpense.amount, deletingExpense.currency)} · ${categoryLabel(deletingExpense.category)}` : ""}
         isPending={deleteMutation.isPending}
         onConfirm={() => deletingExpense && deleteMutation.mutate(deletingExpense.id)}

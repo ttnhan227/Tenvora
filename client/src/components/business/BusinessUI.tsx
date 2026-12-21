@@ -40,11 +40,11 @@ export function EmptyState({ icon: Icon, title, description, action, compact = f
 }
 
 export function LoadingState({ label }: { label?: string }) {
-  const { isVietnamese } = useLanguage();
+  const { t } = useLanguage();
   return (
     <div role="status" className="paper-card flex min-h-48 flex-col items-center justify-center gap-3 p-8 text-muted-foreground">
       <LoaderCircle className="h-6 w-6 animate-spin text-primary" />
-      <p className="text-sm font-medium">{label ?? (isVietnamese ? "Đang mở sổ ghi chép…" : "Opening your records…")}</p>
+      <p className="text-sm font-medium">{label ?? t("businessUi.loadingRecords")}</p>
     </div>
   );
 }
@@ -104,7 +104,7 @@ export function MoneyCard({ label, value, detail, icon: Icon, tone = "plain", fe
 }
 
 export function StatusPill({ status }: { status: string }) {
-  const { isVietnamese, t } = useLanguage();
+  const { t } = useLanguage();
   const normalized = status.toLowerCase();
   const tone = normalized === "paid" || normalized === "active"
     ? "border-[hsl(var(--success)/.25)] bg-[hsl(var(--success)/.1)] text-[hsl(var(--success))]"
@@ -113,13 +113,16 @@ export function StatusPill({ status }: { status: string }) {
       : normalized === "voided" || normalized === "replaced"
         ? "border-border bg-muted text-muted-foreground"
         : "border-[hsl(var(--destructive)/.2)] bg-[hsl(var(--destructive)/.08)] text-destructive";
-  const localized =
-    normalized === "voided"
-      ? t("receipt.statusVoided", isVietnamese ? "Đã huỷ" : "Voided")
-      : normalized === "replaced"
-      ? t("correction.replacedBadge", isVietnamese ? "Đã thay thế" : "Replaced")
-      : isVietnamese
-      ? ({ paid: "Đã thanh toán", "partially paid": "Thanh toán một phần", unpaid: "Chưa thanh toán", active: "Đang hoạt động", disabled: "Đã vô hiệu hoá", archived: "Đã lưu trữ" }[normalized] ?? status)
-      : status;
+  const statusMap: Record<string, string> = {
+    voided: t("receipt.statusVoided"),
+    replaced: t("correction.replacedBadge"),
+    paid: t("receipt.statusPaid"),
+    "partially paid": t("receipt.statusPartial"),
+    unpaid: t("receipt.statusUnpaid"),
+    active: t("common.active"),
+    disabled: t("businessUi.statusDisabled"),
+    archived: t("common.archived"),
+  };
+  const localized = statusMap[normalized] ?? status;
   return <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold", tone)}><span className="h-1.5 w-1.5 rounded-full bg-current" />{localized}</span>;
 }

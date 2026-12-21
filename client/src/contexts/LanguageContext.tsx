@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from "react";
-import { translationsMap, type SupportedLanguage, enTranslations } from "@/locales";
+import { translationsMap, translate, type SupportedLanguage } from "@/locales";
 import { formatMoney, resolveLocaleTag } from "@/lib/formatting";
 
 export type Language = SupportedLanguage;
@@ -45,13 +45,6 @@ interface LanguageProviderProps {
   fixedLanguage?: Language;
 }
 
-function interpolate(template: string, params?: Record<string, string | number>): string {
-  if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (_, key) => {
-    return key in params ? String(params[key]) : `{${key}}`;
-  });
-}
-
 export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children, defaultLanguage, fixedLanguage }) => {
   const [preferredLanguage, setLanguageState] = useState<Language>(() => {
     try {
@@ -85,29 +78,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children, de
     key: string,
     paramsOrFallback?: Record<string, string | number> | string,
     fallback?: string
-  ): string => {
-    let params: Record<string, string | number> | undefined;
-    let explicitFallback: string | undefined = fallback;
-
-    if (typeof paramsOrFallback === "string") {
-      explicitFallback = paramsOrFallback;
-    } else if (typeof paramsOrFallback === "object" && paramsOrFallback !== null) {
-      params = paramsOrFallback;
-    }
-
-    const dict = translationsMap[language] || translationsMap.en;
-    if (key in dict) {
-      return interpolate(dict[key], params);
-    }
-
-    // Fallback to canonical English dictionary
-    if (language !== "en" && key in translationsMap.en) {
-      return interpolate(translationsMap.en[key], params);
-    }
-
-    const raw = explicitFallback ?? key;
-    return interpolate(raw, params);
-  }, [language]);
+  ): string => translate(language, key, paramsOrFallback, fallback), [language]);
 
   const formatCurrency = useCallback((amount: number, currency = "VND"): string => {
     return formatMoney(amount, currency, language);
@@ -156,12 +127,8 @@ const defaultLanguageContext: LanguageContextType = {
   canChangeLanguage: true,
   setLanguage: () => {},
   isVietnamese: false,
-  t: (key: string, paramsOrFallback?: Record<string, string | number> | string, fallback?: string) => {
-    const explicitFallback = typeof paramsOrFallback === "string" ? paramsOrFallback : fallback;
-    const params = typeof paramsOrFallback === "object" && paramsOrFallback !== null ? paramsOrFallback : undefined;
-    const raw = enTranslations[key] ?? explicitFallback ?? key;
-    return interpolate(raw, params);
-  },
+  t: (key: string, paramsOrFallback?: Record<string, string | number> | string, fallback?: string) =>
+    translate("en", key, paramsOrFallback, fallback),
   formatCurrency: (amount: number, currency = "VND") => `${amount.toLocaleString("en-US")} ${currency}`,
   formatNumber: (value: number) => value.toLocaleString("en-US"),
   formatDate: (date: Date | string) => new Date(date).toLocaleDateString("en-US"),

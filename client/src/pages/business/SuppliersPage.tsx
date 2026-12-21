@@ -44,7 +44,7 @@ const empty = {
 };
 
 export default function SuppliersPage() {
-  const { isVietnamese, t } = useLanguage();
+  const { t } = useLanguage();
   const { canManageRecords } = useBusinessPermissions();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -117,7 +117,7 @@ export default function SuppliersPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.suppliersPaged });
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard() });
       setOpen(false);
-      toast.success(editing ? (isVietnamese ? "Đã cập nhật nhà cung cấp" : "Supplier updated") : (isVietnamese ? "Đã thêm nhà cung cấp" : "Supplier added"));
+      toast.success(editing ? t("suppliers.toastUpdated") : t("suppliers.toastAdded"));
       if (!editing && returnTo?.startsWith("/") && !returnTo.startsWith("//")) navigate(returnTo);
     },
     onError: (e) => {
@@ -126,7 +126,7 @@ export default function SuppliersPage() {
         queryClient.invalidateQueries({ queryKey: queryKeys.suppliers });
         queryClient.invalidateQueries({ queryKey: queryKeys.suppliersPaged });
       }
-      const msg = apiError(e, isVietnamese ? "Không thể lưu nhà cung cấp." : "Could not save the supplier.");
+      const msg = apiError(e, t("suppliers.toastSaveError"));
       setFormError(msg);
       toast.error(msg);
     },
@@ -139,11 +139,9 @@ export default function SuppliersPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.suppliersPaged });
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard() });
       setDeletingSupplier(null);
-      toast.success(result.deletedPermanently
-        ? isVietnamese ? "Đã xoá nhà cung cấp" : "Supplier deleted"
-        : isVietnamese ? "Đã lưu trữ nhà cung cấp để bảo toàn lịch sử giao dịch" : "Supplier archived to preserve transaction history");
+      toast.success(result.deletedPermanently ? t("suppliers.toastDeleted") : t("suppliers.toastArchived"));
     },
-    onError: (error) => toast.error(apiError(error, isVietnamese ? "Không thể xoá nhà cung cấp." : "Could not delete the supplier.")),
+    onError: (error) => toast.error(apiError(error, t("suppliers.toastDeleteError"))),
   });
   const edit = (s: Supplier) => {
     setEditing(s);
@@ -180,18 +178,18 @@ export default function SuppliersPage() {
       exportToCsv(
         `suppliers-${new Date().toISOString().split("T")[0]}`,
         [
-          { header: isVietnamese ? "Tên nhà cung cấp" : "Supplier Name", accessor: (s) => s.name },
-          { header: isVietnamese ? "Số điện thoại" : "Phone", accessor: (s) => s.phone ?? "" },
+          { header: t("suppliers.name"), accessor: (s) => s.name },
+          { header: t("reportGen.colPhone"), accessor: (s) => s.phone ?? "" },
           { header: "Email", accessor: (s) => s.email ?? "" },
-          { header: isVietnamese ? "Địa chỉ" : "Address", accessor: (s) => s.address ?? "" },
-          { header: isVietnamese ? "Tổng tiền mua" : "Total Purchases", accessor: (s) => s.totalPurchases },
-          { header: isVietnamese ? "Đã thanh toán" : "Total Paid", accessor: (s) => s.totalPaid },
-          { header: isVietnamese ? "Còn nợ" : "Outstanding Balance", accessor: (s) => s.outstandingBalance },
+          { header: t("common.address"), accessor: (s) => s.address ?? "" },
+          { header: t("customers.csvTotalSales"), accessor: (s) => s.totalPurchases },
+          { header: t("customers.csvTotalPaid"), accessor: (s) => s.totalPaid },
+          { header: t("reportGen.colOutstandingBalance"), accessor: (s) => s.outstandingBalance },
         ],
         allSuppliers
       );
     } catch (err) {
-      toast.error(apiError(err, isVietnamese ? "Không thể xuất CSV." : "Could not export CSV."));
+      toast.error(apiError(err, t("biz.exportError")));
     } finally {
       setExportingCsv(false);
     }
@@ -201,25 +199,21 @@ export default function SuppliersPage() {
     <DashboardLayout>
       <div className="space-y-6">
         <PageHeader
-          eyebrow={isVietnamese ? "Người bạn nhập hàng" : "People you buy from"}
+          eyebrow={t("suppliers.eyebrow")}
           title={t("nav.suppliers")}
-          description={
-            isVietnamese
-              ? "Quản lý thông tin liên hệ, lần nhập hàng, thanh toán và số tiền còn nợ."
-              : "Keep contact details, purchases, payments, and what you still owe in one place."
-          }
+          description={t("suppliers.pageDesc")}
           actions={
             <div className="flex flex-wrap gap-2">
-              {canManageRecords && <Button asChild variant="outline" className="gap-2"><Link to="/imports?type=suppliers"><FileUp className="h-4 w-4" />{isVietnamese ? "Nhập danh sách" : "Import list"}</Link></Button>}
+              {canManageRecords && <Button asChild variant="outline" className="gap-2"><Link to="/imports?type=suppliers"><FileUp className="h-4 w-4" />{t("biz.importList")}</Link></Button>}
               {suppliers.length > 0 && (
                 <Button variant="outline" onClick={handleExportCsv} disabled={exportingCsv} className="gap-2">
                   <Download className="h-4 w-4" />
-                  {exportingCsv ? (isVietnamese ? "Đang xuất..." : "Exporting...") : (isVietnamese ? "Xuất CSV" : "Export CSV")}
+                  {exportingCsv ? t("biz.exporting") : t("biz.exportCsv")}
                 </Button>
               )}
               {canManageRecords && <Button onClick={create} className="gap-2">
                 <Plus className="h-4 w-4" />
-                {isVietnamese ? "Thêm nhà cung cấp" : "Add supplier"}
+                {t("suppliers.addBtn")}
               </Button>}
             </div>
           }
@@ -234,7 +228,7 @@ export default function SuppliersPage() {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder={isVietnamese ? "Tìm tên, điện thoại hoặc email" : "Search name, phone, or email"}
+              placeholder={t("biz.searchContactShort")}
             />
           </div>
 
@@ -267,7 +261,7 @@ export default function SuppliersPage() {
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              {isVietnamese ? "Đang giao dịch" : "Active"}
+              {t("biz.activeTrading")}
             </button>
             <button
               type="button"
@@ -281,7 +275,7 @@ export default function SuppliersPage() {
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              {isVietnamese ? "Đã lưu trữ" : "Archived"}
+              {t("common.archived")}
             </button>
             <button
               type="button"
@@ -295,7 +289,7 @@ export default function SuppliersPage() {
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              {isVietnamese ? "Tất cả" : "All"}
+              {t("common.all")}
             </button>
           </div>
           </div>
@@ -315,11 +309,11 @@ export default function SuppliersPage() {
           </div>
         )}
         {isLoading ? (
-          <LoadingState label={isVietnamese ? "Đang mở danh sách nhà cung cấp…" : "Opening your supplier list…"} />
+          <LoadingState label={t("suppliers.loading")} />
         ) : isError ? (
           <QueryErrorState error={error} onRetry={() => { void refetch(); }} retrying={isFetching} />
         ) : suppliers.length === 0 ? (
-          <EmptyState icon={Truck} title={search ? (isVietnamese ? "Không tìm thấy nhà cung cấp phù hợp" : "No suppliers match that search") : (isVietnamese ? "Chưa có nhà cung cấp" : "No suppliers yet")} description={search ? (isVietnamese ? "Hãy thử tên, số điện thoại hoặc email khác." : "Try a name, phone number, or email address.") : (isVietnamese ? "Thêm người hoặc doanh nghiệp bạn nhập hàng. Số dư sẽ tự cập nhật theo các lần nhập hàng và thanh toán." : "Add the people and businesses you buy from. Their balance will update automatically when you record purchases and payments.")} action={!search && canManageRecords && <Button onClick={create}>{isVietnamese ? "Thêm nhà cung cấp đầu tiên" : "Add first supplier"}</Button>} />
+          <EmptyState icon={Truck} title={search ? t("suppliers.emptySearchTitle") : t("suppliers.emptyTitleNew")} description={search ? t("suppliers.emptySearchDesc") : t("suppliers.emptyDescNew")} action={!search && canManageRecords && <Button onClick={create}>{t("suppliers.addFirst")}</Button>} />
         ) : (
           <div className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -331,7 +325,7 @@ export default function SuppliersPage() {
                     <div className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-sky-500/70 via-primary/50 to-transparent" />
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{isVietnamese ? "Đối tác cung ứng" : "Supply partner"}</p>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{t("suppliers.supplyPartner")}</p>
                         <Link
                           to={`/suppliers/${s.id}`}
                           className="mt-2 block truncate text-lg font-bold hover:text-primary hover:underline focus-visible:outline-none focus-visible:underline"
@@ -342,10 +336,10 @@ export default function SuppliersPage() {
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300"><Truck size={18} /></span>
                     </div>
                     <div className="mt-4 flex flex-wrap items-center gap-2">
-                        {s.status === "Archived" && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-400">{isVietnamese ? "Đã lưu trữ" : "Archived"}</span>}
+                        {s.status === "Archived" && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-400">{t("common.archived")}</span>}
                       <p className="text-sm text-muted-foreground">
                         {[s.phone, s.email].filter(Boolean).join(" · ") ||
-                          (isVietnamese ? "Chưa có thông tin liên hệ" : "No contact details")}
+                          t("biz.noContactDetails")}
                       </p>
                     </div>
                     <div className="mt-auto flex items-end justify-between gap-4 border-t pt-4">
@@ -361,7 +355,7 @@ export default function SuppliersPage() {
                         {businessMoney(s.outstandingBalance, s.currency)}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                          {isVietnamese ? `${s.purchaseCount} lần nhập hàng` : `${s.purchaseCount} purchases`}
+                          {t("suppliers.purchaseCount", { count: s.purchaseCount })}
                       </p>
                       </div>
                       <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -381,16 +375,16 @@ export default function SuppliersPage() {
                             size="sm"
                             asChild
                             className="h-8 gap-1 text-xs font-semibold"
-                            title={isVietnamese ? "Nhập hàng từ NCC này" : "Create purchase order"}
+                            title={t("suppliers.createOrderTitle")}
                           >
                             <Link to={`/purchases?create=1&supplier=${s.id}`}>
                               <Plus className="h-3.5 w-3.5" />
-                              {isVietnamese ? "Nhập hàng" : "Purchase"}
+                              {t("suppliers.purchaseBtn")}
                             </Link>
                           </Button>
                         )}
-                        {canManageRecords && <Button variant="ghost" size="icon" aria-label={`${isVietnamese ? "Sửa" : "Edit"} ${s.name}`} onClick={() => edit(s)}><Pencil size={16} /></Button>}
-                        {canManageRecords && <Button variant="ghost" size="icon" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`${isVietnamese ? "Xoá" : "Delete"} ${s.name}`} onClick={() => setDeletingSupplier(s)}><Trash2 size={16} /></Button>}
+                        {canManageRecords && <Button variant="ghost" size="icon" aria-label={`${t("common.edit")} ${s.name}`} onClick={() => edit(s)}><Pencil size={16} /></Button>}
+                        {canManageRecords && <Button variant="ghost" size="icon" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`${t("common.delete")} ${s.name}`} onClick={() => setDeletingSupplier(s)}><Trash2 size={16} /></Button>}
                       </div>
                     </div>
                   </article>
@@ -409,9 +403,9 @@ export default function SuppliersPage() {
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              {editing ? (isVietnamese ? "Sửa nhà cung cấp" : "Edit supplier") : (isVietnamese ? "Thêm nhà cung cấp" : "Add supplier")}
+              {editing ? t("suppliers.editTitle") : t("suppliers.addBtn")}
             </DialogTitle>
-            <DialogDescription>{isVietnamese ? "Lưu thông tin liên hệ và số dư nhập hàng của nhà cung cấp." : "Keep supplier contact details and purchase balances together."}</DialogDescription>
+            <DialogDescription>{t("suppliers.dialogDesc")}</DialogDescription>
           </DialogHeader>
           <form
             className="space-y-4"
@@ -422,7 +416,7 @@ export default function SuppliersPage() {
             }}
           >
             <div className="space-y-2">
-              <Label htmlFor="supplier-name">{isVietnamese ? "Tên" : "Name"} *</Label>
+              <Label htmlFor="supplier-name">{t("Name")} *</Label>
               <Input
                 id="supplier-name"
                 required
@@ -434,12 +428,12 @@ export default function SuppliersPage() {
             {editing && (
               <label className="flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm hover:bg-muted/40">
                 <input type="checkbox" checked={form.status === "Active"} onChange={(e) => setForm({ ...form, status: e.target.checked ? "Active" : "Archived" })} />
-                {isVietnamese ? "Đang giao dịch (có sẵn cho lần nhập hàng mới)" : "Active and available for new purchases"}
+                {t("suppliers.activeForPurchases")}
               </label>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="supplier-phone">{isVietnamese ? "Điện thoại" : "Phone"}</Label>
+                <Label htmlFor="supplier-phone">{t("common.phone")}</Label>
                 <Input
                   id="supplier-phone"
                   value={form.phone}
@@ -457,7 +451,7 @@ export default function SuppliersPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="supplier-address">{isVietnamese ? "Địa chỉ" : "Address"}</Label>
+              <Label htmlFor="supplier-address">{t("common.address")}</Label>
               <Input
                 id="supplier-address"
                 value={form.address}
@@ -465,7 +459,7 @@ export default function SuppliersPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="supplier-notes">{isVietnamese ? "Ghi chú" : "Notes"}</Label>
+              <Label htmlFor="supplier-notes">{t("common.notes")}</Label>
               <Textarea
                 id="supplier-notes"
                 value={form.notes}
@@ -486,7 +480,7 @@ export default function SuppliersPage() {
                 {t("common.cancel")}
               </Button>
               <Button disabled={save.isPending}>
-                {save.isPending ? t("common.saving") : (isVietnamese ? "Lưu nhà cung cấp" : "Save supplier")}
+                {save.isPending ? t("common.saving") : t("suppliers.saveBtn")}
               </Button>
             </DialogFooter>
           </form>
@@ -504,7 +498,7 @@ export default function SuppliersPage() {
       <SafeDeleteDialog
         open={!!deletingSupplier}
         onOpenChange={(open) => !open && setDeletingSupplier(null)}
-        recordType={isVietnamese ? "nhà cung cấp" : "supplier"}
+        recordType={t("suppliers.recordType")}
         recordName={deletingSupplier?.name ?? ""}
         historyAware
         isPending={remove.isPending}
