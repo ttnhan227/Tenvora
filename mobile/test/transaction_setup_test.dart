@@ -95,6 +95,12 @@ void main() {
         repository.fails = false;
         await tester.tap(find.text('Try again'));
         await tester.pumpAndSettle();
+        if (sale) {
+          final walkInChip = find.widgetWithText(FilterChip, 'Walk-in guest');
+          await tester.ensureVisible(walkInChip);
+          await tester.tap(walkInChip);
+          await tester.pumpAndSettle();
+        }
         final setup = find.widgetWithText(
           FilledButton,
           sale ? 'Customers' : 'Suppliers',

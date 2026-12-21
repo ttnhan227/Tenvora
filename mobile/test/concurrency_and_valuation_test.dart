@@ -14,6 +14,22 @@ class _FakeConcurrencyRepository extends TenvoraRepository {
   String? lastUpdatedProductId;
   Json? lastUpdatedProductInput;
 
+  Product? stubProduct;
+
+  @override
+  Future<PagedResult<Product>> products({
+    String search = '',
+    int page = 1,
+    bool? active = true,
+    String? stock,
+    String? category,
+  }) async => PagedResult(
+    items: stubProduct == null ? const [] : [stubProduct!],
+    totalCount: stubProduct == null ? 0 : 1,
+    page: 1,
+    totalPages: stubProduct == null ? 0 : 1,
+  );
+
   @override
   Future<Product> updateProduct(String id, Json input) async {
     lastUpdatedProductId = id;
@@ -57,15 +73,14 @@ class _FakeConcurrencyRepository extends TenvoraRepository {
   });
 
   @override
-  Future<DebtAgingReport> debtAging() async =>
-      DebtAgingReport.fromJson({
-        'currency': 'VND',
-        'asOfDate': '2026-12-20T00:00:00Z',
-        'totalReceivables': 100000,
-        'totalOverdue': 0,
-        'buckets': [],
-        'topOverdueCustomers': [],
-      });
+  Future<DebtAgingReport> debtAging() async => DebtAgingReport.fromJson({
+    'currency': 'VND',
+    'asOfDate': '2026-12-20T00:00:00Z',
+    'totalReceivables': 100000,
+    'totalOverdue': 0,
+    'buckets': [],
+    'topOverdueCustomers': [],
+  });
 }
 
 void main() {
@@ -111,54 +126,59 @@ void main() {
     expect(supplier.updatedAt, ts);
   });
 
-  testWidgets('ProductFormScreen forwards expectedUpdatedAtUtc on update', (
-    tester,
-  ) async {
-    final store = SessionStore();
-    final repo = _FakeConcurrencyRepository(store);
-    final app =
-        AppController(repository: repo, sessionStore: store)
-          ..initializing = false
-          ..user = UserProfile.fromJson({
-            'id': 'u1',
-            'tenantId': 't1',
-            'email': 'owner@example.test',
-            'role': 'TenantAdmin',
-            'preferredCurrency': 'VND',
-          });
+  testWidgets(
+    'ProductsScreen edit form forwards expectedUpdatedAtUtc on update',
+    (tester) async {
+      final store = SessionStore();
+      final repo = _FakeConcurrencyRepository(store);
+      final app =
+          AppController(repository: repo, sessionStore: store)
+            ..initializing = false
+            ..user = UserProfile.fromJson({
+              'id': 'u1',
+              'tenantId': 't1',
+              'email': 'owner@example.test',
+              'role': 'TenantAdmin',
+              'preferredCurrency': 'VND',
+            });
 
-    final product = Product.fromJson({
-      'id': 'prod-1',
-      'name': 'Tea',
-      'unit': 'box',
-      'defaultPrice': 50000,
-      'costPrice': 30000,
-      'stockQuantity': 10,
-      'currency': 'VND',
-      'isActive': true,
-      'trackInventory': true,
-      'updatedAt': '2026-12-19T12:00:00Z',
-    });
+      final product = Product.fromJson({
+        'id': 'prod-1',
+        'name': 'Tea',
+        'unit': 'box',
+        'defaultPrice': 50000,
+        'costPrice': 30000,
+        'stockQuantity': 10,
+        'currency': 'VND',
+        'isActive': true,
+        'trackInventory': true,
+        'updatedAt': '2026-12-19T12:00:00Z',
+      });
+      repo.stubProduct = product;
 
-    await tester.pumpWidget(
-      AppScope(
-        controller: app,
-        child: MaterialApp(home: ProductFormScreen(product: product)),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        AppScope(
+          controller: app,
+          child: const MaterialApp(home: ProductsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    final saveBtn = find.text('Save changes');
-    await tester.ensureVisible(saveBtn);
-    await tester.tap(saveBtn);
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Tea'));
+      await tester.pumpAndSettle();
 
-    expect(repo.lastUpdatedProductId, 'prod-1');
-    expect(
-      repo.lastUpdatedProductInput?['expectedUpdatedAtUtc'],
-      '2026-12-19T12:00:00Z',
-    );
-  });
+      final saveBtn = find.text('Save product');
+      await tester.ensureVisible(saveBtn);
+      await tester.tap(saveBtn);
+      await tester.pumpAndSettle();
+
+      expect(repo.lastUpdatedProductId, 'prod-1');
+      expect(
+        repo.lastUpdatedProductInput?['expectedUpdatedAtUtc'],
+        '2026-12-19T12:00:00Z',
+      );
+    },
+  );
 
   testWidgets('ReportsScreen displays Gross profit and Inventory valuation', (
     tester,
@@ -177,7 +197,10 @@ void main() {
           });
 
     await tester.pumpWidget(
-      AppScope(controller: app, child: const MaterialApp(home: ReportsScreen())),
+      AppScope(
+        controller: app,
+        child: const MaterialApp(home: ReportsScreen()),
+      ),
     );
     await tester.pumpAndSettle();
 

@@ -523,9 +523,7 @@ class _CaptureReceiptSheetState extends State<CaptureReceiptSheet> {
                                 ),
                               )
                               : const Icon(Icons.check_circle_outline),
-                      label: Text(
-                        tr(context, 'Confirm & Record', 'Lưu phiếu'),
-                      ),
+                      label: Text(tr(context, 'Confirm & Record', 'Lưu phiếu')),
                     ),
                     const SizedBox(height: 8),
                     TextButton(

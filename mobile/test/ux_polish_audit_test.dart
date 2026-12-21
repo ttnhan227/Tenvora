@@ -72,12 +72,8 @@ class _UxPolishFakeRepository extends TenvoraRepository {
     int pageSize = 20,
     DateTime? from,
     DateTime? to,
-  }) async => const PagedResult(
-    items: [],
-    totalCount: 0,
-    page: 1,
-    totalPages: 1,
-  );
+  }) async =>
+      const PagedResult(items: [], totalCount: 0, page: 1, totalPages: 1);
 
   @override
   Future<Sale> createSale(Map<String, dynamic> input) async {

@@ -468,8 +468,13 @@ class _SaleFormScreenState extends State<SaleFormScreen> with ActionGuard {
             }
             _dueDate = editing.dueDate;
             _notes.text = editing.notes ?? '';
-          } else if (!_isWalkIn && _customer != null && _customer!.isWalkIn) {
-            _paymentMode = _SalePaymentMode.paid;
+          } else if (!_isWalkIn) {
+            if (_customer == null && _customers.isNotEmpty) {
+              _customer = _customers.first;
+            }
+            if (_customer != null && _customer!.isWalkIn) {
+              _paymentMode = _SalePaymentMode.paid;
+            }
           }
           _loading = false;
         });

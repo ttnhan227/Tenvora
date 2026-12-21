@@ -717,14 +717,18 @@ class Dashboard {
       period: '${json['period'] ?? 'today'}',
       periodSales: sales,
       periodCogs: cogs,
-      periodPayments: jsonDouble(json['periodPayments'] ?? json['todayPayments']),
+      periodPayments: jsonDouble(
+        json['periodPayments'] ?? json['todayPayments'],
+      ),
       periodPurchases: jsonDouble(
         json['periodPurchases'] ?? json['todayPurchases'],
       ),
       periodSupplierPayments: jsonDouble(
         json['periodSupplierPayments'] ?? json['todaySupplierPayments'],
       ),
-      periodExpenses: jsonDouble(json['periodExpenses'] ?? json['todayExpenses']),
+      periodExpenses: jsonDouble(
+        json['periodExpenses'] ?? json['todayExpenses'],
+      ),
       periodNetProfit: jsonDouble(json['periodNetProfit']),
       periodGrossProfit:
           json['periodGrossProfit'] == null

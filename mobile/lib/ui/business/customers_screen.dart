@@ -1486,9 +1486,7 @@ class _CustomerPaymentDialog extends StatefulWidget {
 
 class _CustomerPaymentDialogState extends State<_CustomerPaymentDialog> {
   late final String _currency =
-      widget.customer.currency.isNotEmpty
-          ? widget.customer.currency
-          : 'VND';
+      widget.customer.currency.isNotEmpty ? widget.customer.currency : 'VND';
   late final _amount = TextEditingController(
     text: editableMoneyText(widget.customer.outstandingBalance, _currency),
   );
